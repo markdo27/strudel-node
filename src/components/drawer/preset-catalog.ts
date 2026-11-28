@@ -6,7 +6,7 @@ import {
   getSuggestedPresetsForStage,
   type TransitionKitDef,
 } from '../../presets/transition-kits';
-import { ROLE_BADGES } from '../nodes/knob-defs';
+import { ROLE_WORDS, roleKeyForSound } from '../role-colors';
 import { DRAWER_LABELS } from '../ui-labels';
 
 export type DrawerTabId = 'suggested' | 'drums' | 'synth' | 'fx' | 'kits';
@@ -38,7 +38,7 @@ function kitPreviewId(kit: TransitionKitDef): string | null {
 function presetItem(preset: NodePresetDef): DrawerItem {
   const base = { id: preset.id, name: preset.name, description: preset.description };
   if (preset.kind === 'fx') return { ...base, kind: 'fx', tag: DRAWER_LABELS.fxTag, previewPresetId: null };
-  const tag = ROLE_BADGES[preset.role] ?? preset.role.toUpperCase();
+  const tag = ROLE_WORDS[roleKeyForSound(preset.soundType, preset.role, preset.params)];
   return { ...base, kind: 'sound', tag, previewPresetId: preset.id };
 }
 

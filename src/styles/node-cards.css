@@ -285,6 +285,16 @@
   background: rgba(255, 210, 31, 0.5);
 }
 
+/* On a sound card the lit steps and fills take the sound's role colour; yellow stays for focus. */
+.node-card.sound-card.live .st.on,
+.node-card.sound-card.live .slider-fill {
+  background: var(--role, var(--accent));
+}
+
+.node-card.sound-card.live .st.soft {
+  background: var(--role-fill, rgba(255, 210, 31, 0.5));
+}
+
 .st.playhead {
   outline: 1px solid var(--ink);
   outline-offset: -1px;
@@ -408,4 +418,44 @@
   font-size: 9px;
   color: var(--ink-3);
   text-transform: uppercase;
+}
+
+/* ---------- Role colour: each sound card carries its instrument's muted colour ---------- */
+
+.sound-card::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 14px;
+  right: 14px;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: var(--role, transparent);
+  opacity: 0.85;
+}
+
+.sound-card .led {
+  background: var(--role-fill, var(--ink-3));
+}
+
+.sound-card .led::after {
+  background: var(--role, var(--accent));
+  box-shadow: 0 0 9px var(--role, rgba(255, 210, 31, 0.8));
+}
+
+.node-card.sound-card.live .led {
+  background: var(--role, var(--accent));
+  box-shadow: 0 0 6px var(--role, rgba(255, 210, 31, 0.6));
+}
+
+.role-badge.role-tinted {
+  color: var(--role-ink, var(--ink-2));
+  border-color: var(--role-fill, var(--line-strong));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sound-card .led::after {
+    box-shadow: none;
+    transition: none;
+  }
 }

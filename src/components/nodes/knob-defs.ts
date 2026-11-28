@@ -175,6 +175,7 @@ export const DEEP_CONTROLS: Record<SoundNodeType, readonly ControlDef[]> = {
       options: [
         { value: 'fm9_drone', label: 'Deep Drone' },
         { value: 'dub_minor', label: 'Dub Minor' },
+        { value: 'dub_m9', label: 'Dub Minor 9' },
         { value: 'berlin_tension', label: 'Berlin Tension' },
         { value: 'hypnotic_fifth', label: 'Hypnotic Fifth' },
       ],
@@ -271,10 +272,11 @@ export const FX_CONTROLS: Record<FxNodeType, FxCardDef> = {
   },
 };
 
+/** Drawer tags per musical role, in the words a musician uses (same words as role-colors.ts). */
 export const ROLE_BADGES: Record<string, string> = {
-  pulse: 'PULSE',
-  top: 'TOP',
+  pulse: 'KICK',
+  top: 'HATS',
   perc: 'PERC',
   bass: 'BASS',
-  space: 'SPACE',
+  space: 'PAD',
 };

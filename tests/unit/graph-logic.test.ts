@@ -231,19 +231,23 @@ describe('flow graph', () => {
     expect(acid?.type === 'sound' && acid.data.tone).toBe('live');
   });
 
-  it('draws only cables, none into a stage, flagged active, hovered, selected and splice target', () => {
+  it('draws only cables, none into a stage, plus display cables into master, flagged active, hovered, selected and splice target', () => {
     const doc = berlin();
     const stageIds = new Set(doc.nodes.filter((n) => n.kind === 'stage').map((n) => n.id));
     const edges = buildFlowEdges(
       flowInput(doc, { hoveredNodeId: 'pad-main', selectedEdgeId: 'edge-11', spliceEdgeId: 'edge-9' }),
     );
     expect(edges.every((e) => e.type === 'cable' && !stageIds.has(e.target))).toBe(true);
+    const display = edges.filter((e) => e.data?.virtual);
+    expect(display.length).toBeGreaterThan(0);
+    expect(display.every((e) => e.target === 'master' && e.selectable === false && e.deletable === false)).toBe(true);
+    const real = edges.filter((e) => !e.data?.virtual);
     const cable = (id: string) => {
       const edge = edges.find((e) => e.id === id);
       if (!edge || edge.type !== 'cable' || !edge.data) throw new Error(`cable ${id} missing`);
       return edge;
     };
-    expect(edges.map((e) => e.id).sort()).toEqual(['edge-1', 'edge-11', 'edge-13', 'edge-19', 'edge-9']);
+    expect(real.map((e) => e.id).sort()).toEqual(['edge-1', 'edge-11', 'edge-13', 'edge-19', 'edge-9']);
     expect(cable('edge-1').data?.active).toBe(true);
     expect(cable('edge-13').data?.active).toBe(true);
     expect(cable('edge-9').data?.active).toBe(false);

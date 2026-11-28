@@ -45,6 +45,15 @@ export function getCableVisualState(input: CableVisualInput): CableVisualState {
   };
 }
 
+/**
+ * A display-only cable into MASTER OUT: faint and dashed, brighter when its sound plays in
+ * the part in focus. While the set plays the dashes flow toward master.
+ */
+function MasterCable({ id, path, active, spliceTarget }: { id: string; path: string; active: boolean; spliceTarget: boolean }) {
+  const className = ['master-cable', active ? 'active' : '', spliceTarget ? 'splice-target' : ''].filter(Boolean).join(' ');
+  return <BaseEdge id={id} path={path} className={className} interactionWidth={0} />;
+}
+
 function SignalCableEdgeView({
   id,
   sourceX,
@@ -57,6 +66,9 @@ function SignalCableEdgeView({
   selected,
 }: EdgeProps<CableFlowEdge>) {
   const [path] = getBezierPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition });
+  if (data?.virtual) {
+    return <MasterCable id={id} path={path} active={data.active} spliceTarget={data.spliceTarget} />;
+  }
   const visual = getCableVisualState({
     belongsToActiveStage: data?.active ?? false,
     hovered: data?.hovered ?? false,

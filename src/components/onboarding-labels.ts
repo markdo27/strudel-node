@@ -22,8 +22,9 @@ export const PROJECT_LABELS = {
 
 export const WIRING_LABELS = {
   legendRegion: 'How sound flows on this screen',
-  lanes: ['SOUNDS', 'FX (optional)', 'MASTER'],
-  arrow: '→',
+  help: '?',
+  helpTitle: 'How this screen works',
+  flowHint: 'Every sound ends at MASTER OUT. The faint cables show where it goes. Drop an FX on one to shape that sound.',
   legendHint: 'Shape how each sound comes out here. Which part of the song it plays in is set on TRACKS.',
   selectHint: 'Drag on empty canvas to select many cards. Scroll or right-drag to move around, Ctrl + scroll to zoom.',
   dragFromSound: 'Drop on an FX card to shape this sound. The FX then plays wherever the sound played.',
@@ -52,31 +53,15 @@ export const TOUR_LABELS = {
   steps: {
     tabs: {
       title: 'Two screens, one song',
-      body: 'TRACKS shows how the song is built: which sound plays in which part. SOUND is where you shape how each sound comes out. Switch here any time.',
+      body: 'TRACKS shows which sound plays in which part of the song. SOUND is where you shape how each sound comes out. Switch here, or press V.',
     },
     tracks: {
-      title: 'Switch sounds on per part',
-      body: 'Each row is a sound, each column a part of the song. Click a cell to play that sound in that part. When a sound runs through FX, ▾ picks the clean or the FX version.',
-    },
-    parts: {
-      title: 'Parts are your song',
-      body: 'They play left to right, wider columns last longer. Click a part name to jump to it, set its length below, drag a column to move it, + STAGE adds a new one.',
-    },
-    drawer: {
-      title: 'Pick your sounds',
-      body: 'The drawer holds kicks, hats, bass lines, pads and FX. Drag one onto the SOUND screen, or press + Add to drop it straight into the part you are on.',
-    },
-    sound: {
-      title: 'One card, one instrument',
-      body: 'Turn the knobs, click the steps to change the rhythm, press DEEP for more. To shape it, drag the ● on its right edge onto an FX card, or drop an FX from the drawer onto the card.',
+      title: 'Click a cell',
+      body: 'Each row is a sound, each column a part of the song. Click a cell to switch that sound on in that part. Click it again to switch it off.',
     },
     play: {
       title: 'Press play',
-      body: 'PLAY or the Space bar starts the music. LOOP repeats the part you picked, SONG walks through every part like a full track.',
-    },
-    project: {
-      title: 'Start fresh, tidy up, take it out',
-      body: 'SET starts a new empty song, loads a starter set or replays this tour. On SOUND, drag a box on empty canvas to select many cards, then press Delete. EXPORT saves your set or sends it to Ableton Live 12.',
+      body: 'PLAY or the Space bar starts the music. Keys 1 to 9 jump between parts. Press ? any time to see every shortcut.',
     },
   },
 } as const;

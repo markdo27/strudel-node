@@ -1,11 +1,12 @@
-import type { DragEvent } from 'react';
-import { liveEngine } from '../../audio/live-engine';
+import { useState, type DragEvent } from 'react';
 import type { StageBars } from '../../model/schema';
 import type { StageSpan } from '../../model/arrangement';
 import { usePatchStore } from '../../store/usePatchStore';
 import { releaseFocusAfterPointerClick } from '../keyboard';
 import { ENERGY_SEGMENTS, STAGE_BAR_OPTIONS, stageNumberLabel } from '../nodes/stage-logic';
 import { STAGE_LABELS } from '../ui-labels';
+import { launchPart } from './launch-part';
+import { PartNameInput } from './PartNameInput';
 import { TRACKS_LABELS as L } from './tracks-labels';
 
 /** Carries the dragged stage id between column headers; nothing else uses this type. */
@@ -38,14 +39,10 @@ function moveBy(order: readonly string[], id: string, step: number): string[] {
   return target ? reorderedStages(order, id, target) : [...order];
 }
 
-function launch(stageId: string): void {
-  usePatchStore.getState().setActiveStage(stageId);
-  if (liveEngine.isPlaying()) liveEngine.queueStage(stageId);
-}
-
 /** A column head on TRACKS: launch the part, set its length, move or remove it. */
 export function StageHeader({ span, index, count, energy, focused, queued, stageOrder }: StageHeaderProps) {
   const store = usePatchStore.getState;
+  const [renaming, setRenaming] = useState(false);
   const onDrop = (event: DragEvent) => {
     const movedId = event.dataTransfer.getData(STAGE_DRAG_TYPE);
     if (!movedId) return;
@@ -57,7 +54,7 @@ export function StageHeader({ span, index, count, energy, focused, queued, stage
     <div
       className={['track-stage', focused ? 'focus' : '', queued ? 'queued' : ''].filter(Boolean).join(' ')}
       role="columnheader"
-      draggable={true}
+      draggable={!renaming}
       title={L.dragTitle}
       onDragStart={(event) => {
         event.dataTransfer.setData(STAGE_DRAG_TYPE, span.id);
@@ -69,22 +66,36 @@ export function StageHeader({ span, index, count, energy, focused, queued, stage
       onDrop={onDrop}
     >
       <div className="track-stage-top">
-        <button
-          type="button"
-          className="track-stage-launch"
-          aria-label={L.launch(span.label)}
-          title={L.launchTitle}
-          onClick={(event) => {
-            launch(span.id);
-            releaseFocusAfterPointerClick(event);
-          }}
-        >
-          <span className="track-stage-num">{stageNumberLabel(index + 1)}</span>
-          <span className="track-stage-name">{span.label}</span>
-        </button>
+        {renaming ? (
+          <PartNameInput stageId={span.id} label={span.label} onDone={() => setRenaming(false)} />
+        ) : (
+          <button
+            type="button"
+            className="track-stage-launch"
+            aria-label={L.launch(span.label)}
+            title={L.launchTitle}
+            onClick={(event) => {
+              launchPart(span.id);
+              releaseFocusAfterPointerClick(event);
+            }}
+            onDoubleClick={() => setRenaming(true)}
+          >
+            <span className="track-stage-num">{stageNumberLabel(index + 1)}</span>
+            <span className="track-stage-name">{span.label}</span>
+          </button>
+        )}
         {queued ? <span className="queued-tag">{STAGE_LABELS.next}</span> : null}
         {/* Shown on hover or keyboard focus only; still in the tab order. */}
         <span className="track-stage-tools">
+          <button
+            type="button"
+            className="track-icon"
+            aria-label={L.duplicateTitle(span.label)}
+            title={L.duplicateTitle(span.label)}
+            onClick={() => store().duplicateStage(span.id)}
+          >
+            {L.duplicate}
+          </button>
           <button
             type="button"
             className="track-icon"

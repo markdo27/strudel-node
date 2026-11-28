@@ -6,6 +6,10 @@
 .modal-body { overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 .export-section { padding: 18px 22px 20px; border-bottom: 1px solid var(--line); }
 .export-section:last-child { border-bottom: none; }
+.export-group-head { padding: 16px 22px 0; border-bottom: none; }
+.export-group-head h3 { margin: 0 0 4px; font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); }
+.export-group-head p { margin: 0; color: var(--ink-3); font-size: 11px; line-height: 1.5; }
+.export-group-head + .export-section { padding-top: 12px; }
 .export-section h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
 .export-section p { margin: 0 0 14px; color: var(--ink-2); font-size: 12px; line-height: 1.55; }
 .export-section .modal-note { font-size: 11px; color: var(--ink-3); margin-top: 10px; }
@@ -25,3 +29,17 @@
 .export-progress { height: 4px; border-radius: 2px; overflow: hidden; background: var(--line); }
 .export-progress > span { display: block; height: 100%; background: var(--accent); transition: width .2s ease; }
 @media (prefers-reduced-motion: reduce) { .export-progress > span { transition: none; } .modal-backdrop { backdrop-filter: none; } }
+
+/* ---------- Keyboard shortcuts list ("?") ---------- */
+.shortcuts-modal { width: 560px; }
+.shortcuts-body { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 28px; padding: 18px 22px 20px; }
+.shortcuts-group h3 { margin: 0 0 8px; font: 600 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.shortcuts-group dl { margin: 0 0 14px; }
+.shortcut-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.shortcut-row dt { flex: none; }
+.shortcut-row dd { margin: 0; font-size: 12px; color: var(--ink-2); text-align: right; }
+.shortcut-keys { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.shortcut-key-wrap { display: inline-flex; gap: 4px; align-items: center; }
+.shortcut-key { min-width: 22px; padding: 2px 6px; font: 600 11px var(--mono); text-align: center; color: var(--ink); background: #0d0d10; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 5px; }
+.shortcut-or { font-size: 10px; color: var(--ink-3); }
+.shortcuts-foot { grid-column: 1 / -1; margin: 2px 0 0; font-size: 11px; color: var(--ink-3); }

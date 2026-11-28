@@ -1,5 +1,6 @@
 import { PROJECT_LABELS, SELECTION_LABELS, TOUR_LABELS, WIRING_LABELS } from './onboarding-labels';
-import { PART_STRIP_LABELS, TRACKS_LABELS, VIEW_LABELS } from './tracks/tracks-labels';
+import { LEVEL_LABELS, PART_STRIP_LABELS, TRACKS_LABELS, VIEW_LABELS } from './tracks/tracks-labels';
+import { SHORTCUT_LABELS } from './shortcuts/shortcut-labels';
 import { NEW_SONG_LABELS } from '../store/new-song';
 
 import type { ScaleName } from '../model/schema';
@@ -17,6 +18,8 @@ export const TRANSPORT_LABELS = {
   loading: 'LOADING',
   playTitle: 'Play (Space)',
   stopTitle: 'Stop (Space)',
+  paused: 'Audio paused',
+  pausedTitle: 'Audio paused, click to resume',
   playModeGroup: 'Play mode',
   loop: 'LOOP',
   loopTitle: 'Keep looping the part you picked',
@@ -64,10 +67,10 @@ export const SOUND_CARD_LABELS = {
   muteTitle: 'Mute',
   solo: 'S',
   soloTitle: 'Solo',
-  inspire: 'Inspire',
-  inspireTitle: 'Inspire: try a fresh variation',
-  deep: 'Deep',
-  deepTitle: 'Show every control',
+  inspire: 'Vary',
+  inspireTitle: 'Vary: try a fresh take on this sound',
+  deep: 'More',
+  deepTitle: 'More: show every control',
   customSound: 'Custom sound',
   sustained: 'Sustained',
   preset: (sound: string) => `${sound} preset`,
@@ -76,7 +79,7 @@ export const SOUND_CARD_LABELS = {
 } as const;
 
 export const DEEP_PANEL_LABELS = {
-  head: 'Deep Controls',
+  head: 'More controls',
   note: 'Note',
   accent: 'Accent',
   slide: 'Slide',
@@ -94,14 +97,14 @@ export const FX_CARD_LABELS = {
 
 export const MASTER_LABELS = {
   title: 'MASTER OUT',
-  hot: 'HOT',
-  live: 'LIVE',
-  idle: 'IDLE',
+  hot: 'LOUD',
+  live: 'PLAYING',
+  idle: 'READY',
   volume: 'Volume',
   sidechain: (on: boolean) => `SIDECHAIN: ${on ? 'ON' : 'OFF'}`,
   sidechainTitle: 'Let the kick push the other sounds down so it always cuts through',
-  chain: 'SMOOTH + SAFE',
-  chainTitle: 'Smooths the whole mix and keeps it from getting too loud',
+  chain: 'Limiter on',
+  chainTitle: 'The limiter keeps the whole mix from getting too loud',
 } as const;
 
 export const STAGE_LABELS = {
@@ -128,6 +131,8 @@ export const ADD_STAGE_LABELS = {
 export const CANVAS_LABELS = {
   fitView: 'FIT VIEW',
   fitViewTitle: 'Show the whole set',
+  empty: 'Add a kick from the list on the left. It shows up here as a card you can shape.',
+  emptyArrow: '←',
 } as const;
 
 export const TOAST_LABELS = {
@@ -209,7 +214,7 @@ export const EXPORT_LABELS = {
   title: 'Save, share and export',
   close: 'x',
   closeTitle: 'Close (Esc)',
-  fileHead: 'Set file',
+  fileHead: 'Save file',
   fileNote: 'Keep your set as a .json file and open it again later.',
   saveFile: 'Save as file',
   openFile: 'Open a file',
@@ -225,7 +230,7 @@ export const EXPORT_LABELS = {
   copied: 'Link copied to the clipboard.',
   copyFallback: 'Copy the link above by hand (Ctrl+C).',
   linkTooBig: 'This set is too big for a link. Save it as a file instead.',
-  recordHead: 'Record a take (.wav)',
+  recordHead: 'Record .wav',
   recordNote: 'Records exactly what you hear from the master output while the set plays.',
   record: 'Record',
   recordTitle: 'Start recording what you hear',
@@ -236,6 +241,8 @@ export const EXPORT_LABELS = {
   take: (time: string) => `Take ready: ${time}`,
   emptyTake: 'Nothing was captured. Let it play a little longer and record again.',
   downloadWav: 'Download .wav',
+  producersHead: 'For producers',
+  producersNote: 'Take the set into a music app: stems, MIDI and the pattern code.',
   abletonHead: 'Ableton Live 12',
   abletonNote: 'Audio stems, MIDI and song markers, ready for Ableton Live 12.',
   abletonPause: 'Export pauses playback. Press Play to jam again.',
@@ -307,5 +314,7 @@ export const ALL_UI_LABELS = {
   TOUR_LABELS,
   VIEW_LABELS,
   TRACKS_LABELS,
+  LEVEL_LABELS,
   PART_STRIP_LABELS,
+  SHORTCUT_LABELS,
 } as const;

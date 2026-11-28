@@ -3,6 +3,7 @@ import type { TopologyAnalysis } from '../../model/topology';
 import type { NodeTone } from '../nodes/node-parts';
 import { HANDLE_IN, HANDLE_OUT, type CableFlowEdge, type StudioFlowEdge, type StudioFlowNode } from './flow-types';
 import { collectBranch, type GraphBranch } from './highlight';
+import { masterCables } from './master-cables';
 
 export interface NodeSize {
   width: number;
@@ -163,7 +164,30 @@ export function buildFlowEdges(input: FlowGraphInput): StudioFlowEdge[] {
         spliceTarget: edge.id === input.spliceEdgeId,
       },
     }),
-  );
+  ).concat(virtualMasterEdges(input));
+}
+
+/** Faint cables into MASTER OUT; they cannot be picked or deleted, only dropped onto. */
+function virtualMasterEdges(input: FlowGraphInput): CableFlowEdge[] {
+  const focus = input.topology.activeNodeIdsForStage(input.focusStageId);
+  return masterCables(input.doc).map((cable) => ({
+    id: cable.id,
+    source: cable.source,
+    target: cable.target,
+    sourceHandle: HANDLE_OUT,
+    targetHandle: HANDLE_IN,
+    type: 'cable',
+    selectable: false,
+    deletable: false,
+    focusable: false,
+    zIndex: 0,
+    data: {
+      active: focus.has(cable.source),
+      hovered: false,
+      spliceTarget: cable.id === input.spliceEdgeId,
+      virtual: true,
+    },
+  }));
 }
 
 

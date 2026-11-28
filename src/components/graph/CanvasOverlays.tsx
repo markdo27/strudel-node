@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { Panel, useConnection, type ConnectionState } from '@xyflow/react';
 import { usePatchStore } from '../../store/usePatchStore';
 import { releaseFocusAfterPointerClick } from '../keyboard';
 import { SELECTION_LABELS as S, WIRING_LABELS as W } from '../onboarding-labels';
+import { CANVAS_LABELS } from '../ui-labels';
 
 /** What kind of cable is being dragged right now, or null when none is. */
 export type WiringFrom = 'sound' | 'fx' | 'target' | null;
@@ -24,21 +26,47 @@ const WIRING_HINTS: Record<Exclude<WiringFrom, null>, string> = {
   target: W.dragToInput,
 };
 
-/** The sound to FX to stage to master path, always in view so the next wire is obvious. */
-export function LaneLegend() {
-  const lastLane = W.lanes.length - 1;
+/** A "?" in the toolbar: how sound flows here, kept out of the way of the cards. */
+export function CanvasHelp() {
+  const [open, setOpen] = useState(false);
   return (
-    <Panel position="top-left" className="lane-legend" aria-label={W.legendRegion}>
-      <div className="lane-legend-row">
-        {W.lanes.map((lane, index) => (
-          <span key={lane} className="lane-legend-step">
-            <span className={`lane-chip lane-${index}`}>{lane}</span>
-            {index < lastLane ? <span className="lane-arrow">{W.arrow}</span> : null}
-          </span>
-        ))}
-      </div>
-      <p className="lane-legend-hint">{W.legendHint}</p>
-      <p className="lane-legend-hint">{W.selectHint}</p>
+    <div className="canvas-help">
+      <button
+        type="button"
+        className={`btn canvas-help-btn ${open ? 'on' : ''}`}
+        aria-expanded={open}
+        aria-label={W.helpTitle}
+        title={W.helpTitle}
+        onClick={(event) => {
+          setOpen((value) => !value);
+          releaseFocusAfterPointerClick(event);
+        }}
+      >
+        {W.help}
+      </button>
+      {open ? (
+        <div className="canvas-help-pop" role="note" aria-label={W.legendRegion}>
+          <p>{W.flowHint}</p>
+          <p>{W.legendHint}</p>
+          <p>{W.selectHint}</p>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** An empty canvas points at the drawer, the same way an empty TRACKS screen does. */
+export function CanvasEmpty() {
+  const empty = usePatchStore((s) => !s.doc.nodes.some((node) => node.kind === 'sound'));
+  if (!empty) return null;
+  return (
+    <Panel position="top-left" className="canvas-empty">
+      <p className="tracks-empty">
+        <span className="tracks-empty-arrow" aria-hidden="true">
+          {CANVAS_LABELS.emptyArrow}
+        </span>
+        {CANVAS_LABELS.empty}
+      </p>
     </Panel>
   );
 }

@@ -3,9 +3,10 @@ import { useReactFlow } from '@xyflow/react';
 import type { FxNode, NodePosition, PatchDocument, SoundNode } from '../../model/schema';
 import { usePatchStore } from '../../store/usePatchStore';
 import { findDrawerItem } from '../drawer/preset-catalog';
-import { cableGeometries, sizeOf } from './canvas-hooks';
+import { findDropCable, sizeOf } from './canvas-hooks';
 import type { NodeSize } from './flow-graph';
-import { PRESET_DRAG_MIME, findNearestCable, type Point } from './splice';
+import { masterCableSource } from './master-cables';
+import { PRESET_DRAG_MIME, type Point } from './splice';
 
 /** An FX dropped this close to a sound or FX card (flow units) goes right after that card. */
 export const CARD_DROP_REACH = 24;
@@ -37,7 +38,8 @@ function cardUnder(doc: PatchDocument, measured: ReadonlyMap<string, NodeSize>, 
 /**
  * Where a preset dragged from the drawer goes on the SOUND screen (stages live on TRACKS).
  * A sound or kit lands at the drop point and plays in the stage in focus. An FX dropped on a
- * card goes right after it, near a cable it splices in, otherwise it waits on its own.
+ * card goes right after it, near a cable it splices in (a faint cable into master puts it after
+ * that cable's source), otherwise it waits on its own.
  */
 export function planPresetDrop(
   doc: PatchDocument,
@@ -53,7 +55,9 @@ export function planPresetDrop(
   if (item.kind === 'sound') return { kind: 'sound', presetId: item.id, stageId: focusStageId, position };
   const afterId = cardUnder(doc, measured, point);
   if (afterId) return { kind: 'attach', presetId: item.id, afterId };
-  const edgeId = findNearestCable(point, cableGeometries(doc, measured));
+  const edgeId = findDropCable(point, doc, measured);
+  const masterSource = edgeId ? masterCableSource(edgeId) : null;
+  if (masterSource) return { kind: 'attach', presetId: item.id, afterId: masterSource };
   if (edgeId) return { kind: 'splice', presetId: item.id, edgeId };
   return { kind: 'fx', presetId: item.id, stageId: undefined, position };
 }

@@ -97,8 +97,8 @@ test('real live audio, deep controls, stage jumps and keyboard transport', async
   await openScreen(page, 'SOUND');
   const acid = page.locator('.react-flow__node[data-id="acid-main"]');
   await acid.getByRole('button', { name: 'Show every control' }).click();
-  await expect(acid).toContainText('Deep Controls');
-  await acid.getByRole('button', { name: 'Inspire: try a fresh variation' }).click();
+  await expect(acid).toContainText('More controls');
+  await acid.getByRole('button', { name: 'Vary: try a fresh take on this sound' }).click();
   await page.getByRole('button', { name: 'SONG', exact: true }).click();
   await openScreen(page, 'TRACKS');
   for (const stage of ['BUILD', 'MAIN', 'BREAK']) {

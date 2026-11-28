@@ -1,8 +1,8 @@
-import { liveEngine } from '../../audio/live-engine';
 import { stageSpans } from '../../model/arrangement';
 import { usePatchStore } from '../../store/usePatchStore';
 import { useViewStore } from '../../store/view';
 import { releaseFocusAfterPointerClick } from '../keyboard';
+import { launchPart } from '../tracks/launch-part';
 import { PART_STRIP_LABELS } from '../tracks/tracks-labels';
 import { useTransportSnapshot } from '../visual-bus';
 import { resolveFocusStageId } from './highlight';
@@ -30,8 +30,7 @@ export function PartStrip() {
           aria-pressed={span.id === focusStageId}
           title={PART_STRIP_LABELS.partTitle(span.label)}
           onClick={(event) => {
-            usePatchStore.getState().setActiveStage(span.id);
-            if (liveEngine.isPlaying()) liveEngine.queueStage(span.id);
+            launchPart(span.id);
             releaseFocusAfterPointerClick(event);
           }}
         >

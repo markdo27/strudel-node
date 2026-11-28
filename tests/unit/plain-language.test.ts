@@ -154,7 +154,7 @@ describe('plain-language labels', () => {
 
   it('button texts, titles, stage and master labels use no code or DSP words', () => {
     const labels = collectStrings(ALL_UI_LABELS);
-    expect(labels).toContain('SMOOTH + SAFE');
+    expect(labels).toContain('Limiter on');
     expect(labels).toContain('Off');
     expect(findJargon(labels)).toEqual([]);
   });

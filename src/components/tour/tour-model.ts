@@ -13,14 +13,11 @@ export interface TourStep {
   text: TourStepText;
 }
 
+/** Three steps only: the two screens, a cell, PLAY. Empty screens and "?" teach the rest. */
 const STEP_ANCHORS: ReadonlyArray<[TourStep['id'], string, StudioView | undefined]> = [
   ['tabs', '.view-tabs', 'tracks'],
   ['tracks', '.track-cell', 'tracks'],
-  ['parts', '.track-stage', 'tracks'],
-  ['drawer', '.preset-drawer', 'sound'],
-  ['sound', '.react-flow__node-sound', 'sound'],
   ['play', '.play-btn', undefined],
-  ['project', '.set-menu-btn', undefined],
 ];
 
 export const TOUR_STEPS: readonly TourStep[] = STEP_ANCHORS.map(([id, anchor, view]) => ({

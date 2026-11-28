@@ -19,6 +19,7 @@ const PAD_MODES: readonly DarkPadParams['mode'][] = ['drone', 'dubChord', 'wareh
 const PAD_PROGRESSIONS: readonly DarkPadParams['progressionId'][] = [
   'fm9_drone',
   'dub_minor',
+  'dub_m9',
   'berlin_tension',
   'hypnotic_fifth',
 ];

@@ -1,7 +1,7 @@
 import { memo, useRef } from 'react';
-import type { NodeProps } from '@xyflow/react';
+import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { usePatchStore } from '../../store/usePatchStore';
-import type { MasterFlowNode } from '../graph/flow-types';
+import { HANDLE_IN, type MasterFlowNode } from '../graph/flow-types';
 import { releaseFocusAfterPointerClick } from '../keyboard';
 import { MASTER_LABELS as L } from '../ui-labels';
 import { useFrameListener } from '../visual-bus';
@@ -66,6 +66,8 @@ function MasterNodeCardView({ data }: NodeProps<MasterFlowNode>) {
 
   return (
     <div className="master-card">
+      {/* Only the display cables into master land here; nothing can be wired to it by hand. */}
+      <Handle type="target" position={Position.Left} id={HANDLE_IN} className="port in master-in" isConnectable={false} />
       <div className="stage-head">
         <span className="stage-name">{L.title}</span>
         <span className="master-state" ref={peakRef} data-state="idle">

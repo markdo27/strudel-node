@@ -12,7 +12,8 @@ export const TRACKS_LABELS = {
   region: 'Song tracks',
   corner: 'SOUNDS',
   hint: 'Click a cell to play a sound in that part. ▾ picks an FX version. Click a name to shape it in SOUND.',
-  empty: 'No sounds yet. Add one from the drawer on the left.',
+  empty: 'Add a kick from the list on the left. Then click a cell to play it in a part.',
+  emptyArrow: '←',
   totalBars: (bars: number) => `${bars} BARS IN THE SONG`,
   openRow: (name: string) => `Open ${name} in SOUND`,
   fxTag: 'FX',
@@ -32,7 +33,11 @@ export const TRACKS_LABELS = {
   sharedTitle: 'Other sounds flow through this FX too, so they join this part as well.',
   versionClose: 'DONE',
   launch: (stage: string) => `Launch ${stage}`,
-  launchTitle: 'Click to play this part of the song',
+  launchTitle: 'Click to play this part of the song. Double-click to rename it.',
+  renameInput: (stage: string) => `New name for ${stage}`,
+  renameTitle: 'Enter keeps the name, Esc cancels',
+  duplicate: '+',
+  duplicateTitle: (stage: string) => `Duplicate ${stage}: a copy right after it with the same sounds`,
   moveEarlier: '←',
   moveEarlierTitle: (stage: string) => `Move ${stage} earlier in the song`,
   moveLater: '→',
@@ -43,6 +48,11 @@ export const TRACKS_LABELS = {
   barsUnit: 'BARS',
   barsTitle: 'Length of this part, in bars',
   playhead: 'Now playing',
+} as const;
+
+export const LEVEL_LABELS = {
+  title: (name: string) => `Volume of ${name}`,
+  resetHint: 'Double-click for the normal level',
 } as const;
 
 export const PART_STRIP_LABELS = {

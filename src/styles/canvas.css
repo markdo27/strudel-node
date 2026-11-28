@@ -104,6 +104,58 @@
   }
 }
 
+/* ---------- Display cables into MASTER OUT (never saved) ---------- */
+
+.react-flow__edge-path.master-cable {
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-width: 1.1;
+  stroke-dasharray: 3 7;
+  stroke-linecap: round;
+  opacity: 0.28;
+  pointer-events: none;
+  transition: opacity 0.18s ease, stroke 0.18s ease;
+}
+
+.react-flow__edge-path.master-cable.active {
+  stroke: var(--ink-2);
+  opacity: 0.5;
+}
+
+.react-flow__edge-path.master-cable.splice-target {
+  stroke: var(--accent);
+  stroke-width: 2.4;
+  stroke-dasharray: none;
+  opacity: 1;
+}
+
+.studio-canvas.is-playing .react-flow__edge-path.master-cable.active {
+  opacity: 0.7;
+  animation: masterFlow 0.9s linear infinite;
+}
+
+@keyframes masterFlow {
+  from {
+    stroke-dashoffset: 20;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Only an anchor for the faint cables: they meet here, so the port itself stays invisible. */
+.react-flow__handle.port.master-in {
+  opacity: 0;
+  pointer-events: none;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-canvas.is-playing .react-flow__edge-path.master-cable.active {
+    animation: none;
+  }
+}
+
 /* ---------- Ports ---------- */
 
 .react-flow__handle.port {

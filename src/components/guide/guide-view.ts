@@ -3,6 +3,12 @@ import { computeSmartGuide } from '../../model/smart-guide';
 import { getPresetById } from '../../presets/sound-presets';
 import { usePatchStore } from '../../store/usePatchStore';
 import { cachedTopology } from '../graph/topology-cache';
+import { SOUND_CARD_LABELS } from '../ui-labels';
+
+/** The guide's hints still name the old card buttons; show the words the cards use now. */
+export function plainGuideWords(message: string): string {
+  return message.replace(/\bInspire\b/g, SOUND_CARD_LABELS.inspire);
+}
 
 export type GuideActionKind = 'add-preset' | 'add-kit' | 'unplug-kick' | 'none';
 
@@ -36,7 +42,7 @@ export function selectGuideView(doc: PatchDocument, focusStageId: string): Guide
   return {
     key: `${advice.stageId}|${advice.message}`,
     stageLabel: advice.stageLabel,
-    message: advice.message,
+    message: plainGuideWords(advice.message),
     actionLabel: action?.label ?? '',
     actionKind: action ? actionKindOf(action) : 'none',
     presetId: action?.presetId ?? '',

@@ -223,6 +223,21 @@ export function analyzeTopology(doc: PatchDocument): TopologyAnalysis {
           rawPaths.push({ soundNodeId: srcNode.id, fxChainIds: forwardFxChain });
           if (isSoundAudible(srcNode)) {
             roles.add(srcNode.role);
+            if (srcNode.soundType === 'snare' && srcNode.params.autoBuildRoll === true) {
+              roles.add('tension');
+            }
+            for (const fxId of forwardFxChain) {
+              const fxNode = nodeById.get(fxId);
+              if (
+                fxNode &&
+                fxNode.kind === 'fx' &&
+                fxNode.fxType === 'filterRiser' &&
+                !fxNode.bypassed
+              ) {
+                roles.add('tension');
+                break;
+              }
+            }
           }
         } else if (srcNode.kind === 'fx') {
           visiting.add(srcId);

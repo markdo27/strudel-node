@@ -1,0 +1,225 @@
+/* Song stages on the right spine and the master output card. */
+
+/* ---------- Stage cards ---------- */
+
+.stage-card {
+  width: 230px;
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.stage-card:hover,
+.stage-card.hovered {
+  border-color: var(--ink-2);
+}
+
+.stage-card.active {
+  border-color: var(--accent);
+  background: rgba(255, 210, 31, 0.07);
+  box-shadow: 0 0 0 1px rgba(255, 210, 31, 0.25);
+}
+
+.stage-card.queued {
+  border-style: dashed;
+  border-color: var(--accent-border);
+}
+
+.stage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+
+.stage-name {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stage-card.active .stage-name {
+  color: var(--accent);
+}
+
+.stage-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+
+.queued-tag {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: #0a0a0b;
+  background: var(--accent);
+  border-radius: 3px;
+  padding: 1px 4px;
+  font-weight: 600;
+}
+
+.stage-bars-select {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink-3);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+.stage-bars-select:hover {
+  border-color: var(--line);
+  color: var(--ink-2);
+}
+
+.stage-bars-select option {
+  background: var(--surface);
+}
+
+.energy {
+  display: flex;
+  gap: 2px;
+  height: 4px;
+  margin-bottom: 7px;
+}
+
+.eseg {
+  flex: 1;
+  background: #23232a;
+}
+
+.eseg.on {
+  background: var(--ink-2);
+}
+
+.stage-card.active .eseg.on {
+  background: var(--accent);
+}
+
+.roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.rpill {
+  font-family: var(--mono);
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  border: 1px solid var(--line);
+  color: var(--ink-3);
+  text-transform: uppercase;
+}
+
+.rpill.ok {
+  border-color: rgba(58, 210, 122, 0.45);
+  color: var(--ok);
+  background: rgba(58, 210, 122, 0.08);
+}
+
+.rpill.tip {
+  border-style: dashed;
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.stage-progress {
+  height: 2px;
+  background: #222228;
+  margin-top: 8px;
+  overflow: hidden;
+}
+
+.stage-progress-fill {
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  transition: width 0.25s linear;
+}
+
+/* ---------- Master card ---------- */
+
+.master-card {
+  width: 230px;
+  background: #101013;
+  border: 1px solid var(--ink-2);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.master-state {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink-3);
+}
+
+.master-state[data-state='live'] {
+  color: var(--ok);
+}
+
+.master-state[data-state='hot'] {
+  color: var(--danger);
+}
+
+.meter-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 22px;
+  margin: 7px 0;
+}
+
+.mbar {
+  flex: 1;
+  background: var(--accent);
+  opacity: 0.85;
+  transition: height 0.06s linear;
+}
+
+.master-volume {
+  margin-bottom: 8px;
+}
+
+.master-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.master-toggle {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink-2);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 1px 4px;
+  margin-left: -4px;
+  cursor: pointer;
+}
+
+.master-toggle:hover {
+  border-color: var(--line);
+}
+
+.master-toggle.on {
+  color: var(--ink);
+}
+
+.master-chain {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ok);
+}

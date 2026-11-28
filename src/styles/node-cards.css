@@ -1,0 +1,399 @@
+/* Sound and FX cards, including the Deep panel. */
+
+/* ---------- Sound + FX cards ---------- */
+
+.node-card {
+  position: relative;
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  padding: 10px 12px;
+  color: var(--ink);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+}
+
+.sound-card {
+  width: 290px;
+}
+
+.fx-card {
+  width: 260px;
+}
+
+.node-card.live {
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 1px rgba(255, 210, 31, 0.15), 0 10px 24px rgba(0, 0, 0, 0.4);
+}
+
+.node-card.dim {
+  opacity: 0.34;
+}
+
+.node-card.muted .knobs,
+.node-card.muted .steps-16,
+.node-card.bypassed .knobs,
+.node-card.bypassed .choice-chip {
+  opacity: 0.45;
+}
+
+.react-flow__node.selected .node-card,
+.react-flow__node.selected .stage-card,
+.react-flow__node.selected .master-card {
+  outline: 1px solid var(--ink-2);
+  outline-offset: 2px;
+}
+
+.node-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.node-id {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.led {
+  position: relative;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+
+.led::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: var(--pulse, 0);
+  box-shadow: 0 0 8px rgba(255, 210, 31, 0.8);
+  transition: opacity 0.06s linear;
+}
+
+.node-card.live .led {
+  background: var(--accent);
+  box-shadow: 0 0 6px rgba(255, 210, 31, 0.6);
+}
+
+.node-title {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.role-badge {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 9px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: 1px solid var(--line-strong);
+  color: var(--ink-2);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.role-badge.shared {
+  color: var(--accent);
+  border-color: var(--accent-border);
+}
+
+.node-tools {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+
+.nbtn {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.nbtn:hover {
+  color: var(--ink);
+}
+
+.nbtn.inspire {
+  color: var(--accent);
+  border-color: var(--accent-border);
+}
+
+.nbtn.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #0a0a0b;
+  font-weight: 600;
+}
+
+.preset-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.preset-select {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink-2);
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 4px 7px;
+}
+
+.knobs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.fx-card .knobs {
+  margin-bottom: 0;
+}
+
+.knob {
+  position: relative;
+  display: block;
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 5px 6px;
+  cursor: ew-resize;
+}
+
+.knob:focus-within {
+  border-color: var(--accent-border);
+}
+
+.knob-lbl {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--ink-3);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.knob-lbl span:last-child {
+  color: var(--ink);
+}
+
+.slider {
+  display: block;
+  height: 4px;
+  background: #24242b;
+  border-radius: 2px;
+  margin-top: 5px;
+  overflow: hidden;
+}
+
+.slider-fill {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  border-radius: 2px;
+}
+
+.node-card.live .slider-fill {
+  background: var(--accent);
+}
+
+.knob-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+}
+
+.steps-16 {
+  display: grid;
+  grid-template-columns: repeat(16, 1fr);
+  gap: 2px;
+}
+
+.st {
+  height: 14px;
+  padding: 0;
+  border: none;
+  border-radius: 2px;
+  background: #1f1f25;
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 8px;
+  line-height: 14px;
+  color: #0a0a0b;
+}
+
+.st:nth-child(4n + 1) {
+  border-left: 1px solid #353540;
+}
+
+.st.on {
+  background: #d4d4d8;
+}
+
+.st.soft {
+  background: #6a6a72;
+}
+
+.st.strong {
+  background: #ffffff;
+}
+
+.node-card.live .st.on {
+  background: var(--accent);
+}
+
+.node-card.live .st.soft {
+  background: rgba(255, 210, 31, 0.5);
+}
+
+.st.playhead {
+  outline: 1px solid var(--ink);
+  outline-offset: -1px;
+}
+
+.st.off.playhead {
+  background: #3a3a42;
+}
+
+.pad-line {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink-2);
+  background: var(--well);
+  border: 1px dashed var(--line);
+  border-radius: 5px;
+  padding: 3px 7px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Deep panel ---------- */
+
+.deep-panel {
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--line-strong);
+  cursor: default;
+}
+
+.deep-head {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 7px;
+}
+
+.deep-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink-2);
+}
+
+.deep-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 5px 7px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink-2);
+  text-align: left;
+}
+
+.deep-chip strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.toggle-chip {
+  cursor: pointer;
+}
+
+.toggle-chip.on {
+  border-color: var(--accent-border);
+}
+
+.toggle-chip.on strong {
+  color: var(--accent);
+}
+
+.choice-chip select {
+  max-width: 62%;
+  background: transparent;
+  border: none;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 10px;
+  text-align: right;
+  cursor: pointer;
+}
+
+.choice-chip select option {
+  background: var(--surface);
+}
+
+.fx-card .choice-chip {
+  margin-bottom: 8px;
+}
+
+.deep-grid .knob {
+  padding: 4px 6px;
+}
+
+.note-rows {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.note-row {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  align-items: center;
+  gap: 6px;
+}
+
+.note-row-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--ink-3);
+  text-transform: uppercase;
+}

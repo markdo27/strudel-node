@@ -1,0 +1,139 @@
+/* Patching canvas, signal cables and ports. */
+
+/* ---------- Canvas ---------- */
+
+.studio-canvas {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
+.studio-canvas .react-flow {
+  --xy-background-color: var(--canvas);
+  --xy-attribution-background-color: rgba(10, 10, 11, 0.7);
+  background: var(--canvas);
+  font-family: var(--sans);
+}
+
+.studio-canvas .react-flow__attribution a {
+  color: var(--ink-3);
+}
+
+.canvas-tools {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.add-stage {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+}
+
+.add-stage .field {
+  padding: 5px 7px;
+}
+
+.add-stage input.field {
+  width: 110px;
+  text-transform: uppercase;
+}
+
+.studio-footer {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink-3);
+  background: rgba(10, 10, 11, 0.7);
+  padding: 4px 8px;
+  border-radius: 5px;
+}
+
+/* ---------- Cables ---------- */
+
+.signal-cable {
+  fill: none;
+  transition: opacity 0.18s ease, stroke 0.18s ease, stroke-width 0.18s ease;
+}
+
+.cable-pulse {
+  stroke: #ffffff;
+  stroke-width: 2.4;
+  stroke-dasharray: 4 24;
+  stroke-linecap: round;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.studio-canvas.is-playing .cable-pulse {
+  opacity: 0.85;
+  animation: pulseFlow 0.7s linear infinite;
+}
+
+@keyframes pulseFlow {
+  from {
+    stroke-dashoffset: 28;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.spine-link {
+  stroke: var(--line-strong) !important;
+  stroke-width: 1 !important;
+  stroke-dasharray: 3 5;
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-canvas.is-playing .cable-pulse {
+    animation: none;
+    opacity: 0.4;
+  }
+}
+
+/* ---------- Ports ---------- */
+
+.react-flow__handle.port {
+  width: 9px;
+  height: 9px;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 50%;
+  background: var(--ink-3);
+  border: 2px solid var(--canvas);
+}
+
+.react-flow__handle.port.in {
+  left: -5px;
+}
+
+.react-flow__handle.port.out {
+  right: -5px;
+}
+
+.node-card.live .react-flow__handle.port,
+.stage-card.active .react-flow__handle.port {
+  background: var(--accent);
+}
+
+.react-flow__handle.port.connectingto,
+.react-flow__handle.port:hover {
+  background: var(--ink);
+}
+
+.react-flow__handle.spine-port {
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+  opacity: 0;
+  border: none;
+  pointer-events: none;
+}

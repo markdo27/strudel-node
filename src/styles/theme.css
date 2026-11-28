@@ -1,0 +1,78 @@
+/* Strudel Node Studio theme. One accent (#FFD21F) on near-black. No purple anywhere. */
+
+:root {
+  --bg: #0a0a0b;
+  --canvas: #0b0b0d;
+  --surface: #121215;
+  --surface-2: #18181c;
+  --surface-3: #212127;
+  --card: #141418;
+  --well: #0e0e11;
+  --line: #27272e;
+  --line-strong: #3d3d46;
+  --ink: #f4f4f1;
+  --ink-2: #a0a0aa;
+  --ink-3: #666670;
+  --accent: #ffd21f;
+  --accent-dim: rgba(255, 210, 31, 0.14);
+  --accent-border: rgba(255, 210, 31, 0.58);
+  --ok: #3ad27a;
+  --danger: #ff6b5a;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  --sans: 'Google Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--ink-2);
+}
+
+a:hover {
+  color: var(--accent);
+}
+
+:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ---------- App frame ---------- */
+
+.app {
+  display: grid;
+  grid-template-rows: 52px 1fr;
+  height: 100vh;
+  min-width: 0;
+}
+
+.workspace {
+  position: relative;
+  display: flex;
+  min-height: 0;
+}

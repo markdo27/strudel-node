@@ -1,0 +1,74 @@
+import { memo, useCallback, useRef } from 'react';
+import { Handle, Position, type NodeProps } from '@xyflow/react';
+import { usePatchStore } from '../../store/usePatchStore';
+import { HANDLE_IN, HANDLE_OUT, type FxFlowNode } from '../graph/flow-types';
+import { FX_CONTROLS } from './knob-defs';
+import { ChoiceChip, Knob, NO_DRAG, cardClassName, readNumber, useVoicePulse } from './node-parts';
+
+function FxNodeCardView({ id, data }: NodeProps<FxFlowNode>) {
+  const { node, tone, shared } = data;
+  const rootRef = useRef<HTMLDivElement>(null);
+  useVoicePulse(id, rootRef);
+  const def = FX_CONTROLS[node.fxType];
+
+  const onPatch = useCallback(
+    (patch: Record<string, unknown>) => usePatchStore.getState().updateNodeParams(id, patch, true),
+    [id],
+  );
+  const params = node.params as unknown as Record<string, unknown>;
+
+  return (
+    <div ref={rootRef} className={cardClassName('node-card fx-card', tone, { bypassed: node.bypassed })} data-fx={node.fxType}>
+      <Handle type="target" position={Position.Left} id={HANDLE_IN} className="port in" />
+      <div className="node-head">
+        <div className="node-id">
+          <span className="led" />
+          <span className="node-title" title={node.label}>
+            {node.label}
+          </span>
+        </div>
+        <div className="node-tools">
+          {shared ? (
+            <span className="role-badge shared" title="This FX feeds more than one stage">
+              SHARED
+            </span>
+          ) : null}
+          <span className="role-badge">{def.badge}</span>
+          <button
+            type="button"
+            className={`nbtn ${node.bypassed ? 'on' : ''} ${NO_DRAG}`}
+            title={node.bypassed ? 'Turn this FX back on' : 'Let the sound pass through untouched'}
+            aria-pressed={node.bypassed}
+            onClick={(event) => {
+              usePatchStore.getState().toggleFxBypass(id);
+              event.currentTarget.blur();
+            }}
+          >
+            Bypass
+          </button>
+        </div>
+      </div>
+
+      {def.choice ? <ChoiceChip def={def.choice} value={params[def.choice.key]} onChange={onPatch} /> : null}
+
+      <div className="knobs" style={{ gridTemplateColumns: `repeat(${def.knobs.length}, 1fr)` }}>
+        {def.knobs.map((knob) => (
+          <Knob
+            key={knob.key}
+            def={knob}
+            value={readNumber(node.params, knob.key, knob.min)}
+            onChange={(value, recordHistory) =>
+              usePatchStore.getState().updateNodeParams(id, { [knob.key]: value }, recordHistory)
+            }
+          />
+        ))}
+      </div>
+
+      <Handle type="source" position={Position.Right} id={HANDLE_OUT} className="port out" />
+    </div>
+  );
+}
+
+export const FxNodeCard = memo(FxNodeCardView);
+
+export default FxNodeCard;

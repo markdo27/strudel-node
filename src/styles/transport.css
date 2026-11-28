@@ -1,0 +1,224 @@
+/* Top transport bar: play, mode, tempo, key, swing, clock, starter sets, undo/redo. */
+
+/* ---------- Transport ---------- */
+
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+
+.transport::-webkit-scrollbar {
+  display: none;
+}
+
+.transport-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.transport-spacer {
+  flex: 1;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.brand-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 10px rgba(255, 210, 31, 0.55);
+}
+
+.btn {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 6px 11px;
+  border-radius: 6px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  color: var(--ink);
+  cursor: pointer;
+  letter-spacing: 0.04em;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--ink-2);
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.btn.accent {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #0a0a0b;
+  font-weight: 600;
+}
+
+.btn.active {
+  background: var(--accent-dim);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.play-btn {
+  min-width: 92px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.play-glyph {
+  font-size: 9px;
+}
+
+.segmented {
+  display: flex;
+  gap: 4px;
+}
+
+.readout {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #0d0d10;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  min-height: 29px;
+}
+
+.readout .unit {
+  color: var(--ink-3);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+.readout .value {
+  min-width: 30px;
+  text-align: right;
+}
+
+.readout select,
+.rig-select,
+.field {
+  font-family: var(--mono);
+  font-size: 11px;
+  background: #0d0d10;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 3px 5px;
+}
+
+.rig-select {
+  padding: 6px 8px;
+  max-width: 150px;
+}
+
+/* Size each picker to the chosen option, not the longest one (Chromium; others fall back to normal width). */
+.readout select {
+  field-sizing: content;
+}
+
+.bpm-input {
+  width: 38px;
+  text-align: center;
+  background: transparent;
+  border: none;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 0;
+}
+
+.step-btn {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1;
+  padding: 0;
+}
+
+.swing input[type='range'] {
+  width: 64px;
+  accent-color: var(--accent);
+}
+
+.clock {
+  min-width: 156px;
+  justify-content: center;
+  letter-spacing: 0.05em;
+  color: var(--ink-2);
+}
+
+/* Narrow desktops: tighten the bar before it has to scroll. */
+@media (max-width: 1400px) {
+  .transport {
+    gap: 8px;
+  }
+  .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  .clock {
+    min-width: 146px;
+  }
+}
+
+/* Smallest supported desktops (1024-1280px): slimmer controls, same features. */
+@media (max-width: 1280px) {
+  .transport {
+    padding: 0 10px;
+    gap: 6px;
+  }
+  .transport-group {
+    gap: 6px;
+  }
+  .rig-select {
+    max-width: 104px;
+  }
+  .swing input[type='range'] {
+    width: 44px;
+  }
+  .readout .unit {
+    display: none;
+  }
+  .play-btn {
+    min-width: 78px;
+  }
+  .btn {
+    padding: 6px 8px;
+  }
+}

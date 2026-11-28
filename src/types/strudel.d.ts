@@ -74,6 +74,21 @@ declare module '@strudel/transpiler' {
 
 declare module '@strudel/webaudio' {
   export function getAudioContext(): AudioContext;
+  export function setAudioContext(context: BaseAudioContext | null): BaseAudioContext | null;
+  export function getSuperdoughAudioController(): unknown;
+  export function setSuperdoughAudioController<T>(newController: T): T;
+  export function resetGlobalEffects(): void;
+  export function initAudio(options?: {
+    maxPolyphony?: number;
+    multiChannelOrbits?: boolean;
+  }): Promise<void>;
+  export function superdough(
+    value: Record<string, unknown>,
+    t: number,
+    hapDuration: number,
+    cps?: number,
+    begin?: number,
+  ): Promise<void> | void;
   export function doughsamples(
     sampleMap: Record<string, readonly string[]> | string,
     baseUrl?: string,

@@ -8,13 +8,49 @@ import type {
   SnareParams,
   SnareSoundNode,
   SoundNode,
+  StageKind,
   SubBassSoundNode,
 } from '../model/schema';
 import { TECHNO_SAMPLE_MAP } from '../presets/sample-manifest';
 
 export interface VoiceCompileOptions {
   suppressInternalRumble?: boolean;
+  /** The voice already runs through a Hall FX in this stage: skip the internal room so it is not reverbed twice. */
+  suppressInternalRoom?: boolean;
   stageBars: number;
+  /** Kind of the Stage being compiled. BUILD thins the kick, BREAK lifts its voices. */
+  stageKind?: StageKind;
+}
+
+/**
+ * Gain staging. The kick sample layer used to peak at +4.5..+6.6 dBFS before the master, which
+ * left the hats and claps 20+ dB under it. Kick headroom comes down, the tops come up about 6 dB.
+ */
+const KICK_SAMPLE_BASE_GAIN = 0.42;
+const KICK_SAMPLE_PUNCH_GAIN = 0.25;
+const KICK_SUB_GAIN = 0.62;
+/** Largest superdough `distort` amount the kick sample layer may get (drive 1). */
+const KICK_MAX_DISTORT = 1.2;
+const KICK_MIN_DISTORT = 0.3;
+/** About +6 dB on hats and claps/snares compared with the first release. */
+const HAT_LEVEL = 2;
+const SNARE_LEVEL = 2;
+/**
+ * Stage energy. In BUILD the kick loses its sub and low end (a high-passed kick), so the drop
+ * into MAIN lands with more weight; through the master limiter BUILD used to be as loud as MAIN.
+ */
+const BUILD_KICK_HPF_HZ = 200;
+const BUILD_KICK_GAIN = 0.75;
+/** BUILD voices sit 6 dB down, except the build snare roll, which is the crescendo. */
+const BUILD_STAGE_GAIN = 0.5;
+/** A breakdown has no kick, so its voices sat 13+ LU under MAIN after the master. About +5 dB. */
+const BREAK_STAGE_GAIN = 1.8;
+
+function stageVoiceGain(node: SoundNode, stageKind: VoiceCompileOptions['stageKind']): number {
+  if (stageKind === 'break') return BREAK_STAGE_GAIN;
+  if (stageKind !== 'build') return 1;
+  const isBuildRoll = node.soundType === 'snare' && node.params.autoBuildRoll === true;
+  return isBuildRoll ? 1 : BUILD_STAGE_GAIN;
 }
 
 const SNARE_BANK_MAP: Record<SnareParams['soundKind'], keyof typeof TECHNO_SAMPLE_MAP> = {
@@ -77,46 +113,45 @@ function buildKickVoice(
   const rumble = clamp(params.rumble, 0, 1);
   const rumbleTone = clamp(params.rumbleTone, 0, 1);
 
+  const inBuild = options.stageKind === 'build';
   const structMini = params.steps.map((v) => (v > 0 ? '1' : '~')).join(' ');
   const sampleGainMini = params.steps
     .map((v) => {
       if (!(v > 0)) return '~';
       const vel = v > 1 ? Math.min(1.1, 0.75 + (v - 1) * 0.25) : clamp(v, 0, 1);
-      return fmt(vel * (0.68 + punch * 0.37));
+      return fmt(vel * (KICK_SAMPLE_BASE_GAIN + punch * KICK_SAMPLE_PUNCH_GAIN) * (inBuild ? BUILD_KICK_GAIN : 1));
     })
     .join(' ');
 
   let sampleLayer = `s(${quoteSingle(bank)}).struct("${structMini}").n(${sampleIndex}).gain("${sampleGainMini}")`;
   if (drive > 0.02) {
-    sampleLayer += `.distort(${fmt(0.35 + drive * 2.1)})`;
+    sampleLayer += `.distort(${fmt(KICK_MIN_DISTORT + drive * (KICK_MAX_DISTORT - KICK_MIN_DISTORT))})`;
   }
+  if (inBuild) sampleLayer += `.hpf(${BUILD_KICK_HPF_HZ})`;
 
   const layers: string[] = [sampleLayer];
 
-  if (subBlend > 0.01) {
+  if (subBlend > 0.01 && !inBuild) {
     const subNote = degreeToNote(meta.rootNote, meta.scale, 0, 1);
     const subGainMini = params.steps
       .map((v) => {
         if (!(v > 0)) return '~';
         const vel = v > 1 ? 1 : clamp(v, 0, 1);
-        return fmt(vel * subBlend * 0.85);
+        return fmt(vel * subBlend * KICK_SUB_GAIN);
       })
       .join(' ');
 
-    let subLayer =
+    // The sub layer stays clean: distorting a sine sub only adds peak, not weight.
+    const subLayer =
       `note(${quoteSingle(subNote)}).s('sbd').struct("${structMini}")` +
       `.decay(${fmt(0.16 + subDecay * 0.6)})` +
       `.penv(${fmt(16 + pitchPunch * 44)})` +
       `.pdecay(${fmt(0.025 + pitchPunch * 0.14)})` +
       `.gain("${subGainMini}")`;
-
-    if (drive > 0.02) {
-      subLayer += `.distort(${fmt(0.25 + drive * 1.4)})`;
-    }
     layers.push(subLayer);
   }
 
-  if (rumble > 0.02 && !options.suppressInternalRumble) {
+  if (rumble > 0.02 && !options.suppressInternalRumble && !inBuild) {
     const rumblePattern = [0, 0.35, 0.85, 0.55, 0, 0.35, 0.85, 0.55, 0, 0.35, 0.85, 0.55, 0, 0.35, 0.85, 0.55];
     const rumbleStruct = rumblePattern.map((w) => (w > 0 ? '1' : '~')).join(' ');
     const rumbleGainMini = rumblePattern
@@ -158,11 +193,11 @@ function buildHiHatVoice(node: HiHatSoundNode, meta: PatchMeta): string {
     const hits = clampInt(rawHits, 1, eSteps);
     const rot = ((Math.round(Number.isFinite(params.euclideanRotate) ? params.euclideanRotate : 0) % eSteps) + eSteps) % eSteps;
 
-    const closedLayer = `s('t909_ch').struct("x(${hits},${eSteps},${rot})").n(${closedIndex}).gain(${fmt(0.55 + movement * 0.25)})`;
+    const closedLayer = `s('t909_ch').struct("x(${hits},${eSteps},${rot})").n(${closedIndex}).gain(${fmt((0.55 + movement * 0.25) * HAT_LEVEL)})`;
     if (openness >= 0.35 || closedOpenBlend >= 0.45) {
       const openHits = Math.max(1, Math.floor(hits / 3));
       const openRot = (rot + 2) % eSteps;
-      const openLayer = `s('t909_oh').struct("x(${openHits},${eSteps},${openRot})").n(${openIndex}).gain(${fmt(0.35 + openness * 0.42)})`;
+      const openLayer = `s('t909_oh').struct("x(${openHits},${eSteps},${openRot})").n(${openIndex}).gain(${fmt((0.35 + openness * 0.42) * HAT_LEVEL)})`;
       body = `stack(\n  ${closedLayer},\n  ${openLayer}\n)`;
     } else {
       body = closedLayer;
@@ -186,11 +221,11 @@ function buildHiHatVoice(node: HiHatSoundNode, meta: PatchMeta): string {
       } else if (v >= 2) {
         sTokens.push(useOpenForAccent ? 't909_oh' : 't909_ch');
         nTokens.push(String(useOpenForAccent ? openIndex : closedIndex));
-        gTokens.push(fmt(0.74 + brightness * 0.22));
+        gTokens.push(fmt((0.74 + brightness * 0.22) * HAT_LEVEL));
       } else {
         sTokens.push('t909_ch');
         nTokens.push(String(closedIndex));
-        gTokens.push(fmt(0.38 + movement * 0.24));
+        gTokens.push(fmt((0.38 + movement * 0.24) * HAT_LEVEL));
       }
     }
 
@@ -234,7 +269,7 @@ function buildSnareVoice(
     .map((v) => {
       if (!(v > 0)) return '~';
       const base = v >= 2 ? 0.92 : 0.45 + fill * 0.25;
-      return fmt(base * (0.68 + snap * 0.32));
+      return fmt(base * (0.68 + snap * 0.32) * SNARE_LEVEL);
     })
     .join(' ');
 
@@ -243,8 +278,8 @@ function buildSnareVoice(
   let body: string;
   if (params.autoBuildRoll && options.stageBars >= 4) {
     const baseBars = Math.max(1, Math.round(options.stageBars) - 2);
-    const roll2Gains = Array.from({ length: 8 }, (_, i) => fmt(0.45 + (i / 7) * 0.45)).join(' ');
-    const roll4Gains = Array.from({ length: 16 }, (_, i) => fmt(0.45 + (i / 15) * 0.52)).join(' ');
+    const roll2Gains = Array.from({ length: 8 }, (_, i) => fmt((0.45 + (i / 7) * 0.45) * SNARE_LEVEL)).join(' ');
+    const roll4Gains = Array.from({ length: 16 }, (_, i) => fmt((0.45 + (i / 15) * 0.52) * SNARE_LEVEL)).join(' ');
     const roll2Layer = `s(${quoteSingle(bank)}).struct("1*8").gain("${roll2Gains}")`;
     const roll4Layer = `s(${quoteSingle(bank)}).struct("1*16").gain("${roll4Gains}")`;
     body = `arrange(\n  [${baseBars}, ${baseLayer}],\n  [1, ${roll2Layer}],\n  [1, ${roll4Layer}]\n)`;
@@ -383,7 +418,11 @@ function buildSubBassVoice(
   return wrapWithNodeMeta(body, node, true, meta.swing);
 }
 
-function buildDarkPadVoice(node: DarkPadSoundNode, meta: PatchMeta): string {
+function buildDarkPadVoice(
+  node: DarkPadSoundNode,
+  meta: PatchMeta,
+  options: VoiceCompileOptions,
+): string {
   const { params } = node;
   if (params.mode === 'warehouseStab' && params.stabHits <= 0) {
     return 'silence';
@@ -443,7 +482,7 @@ function buildDarkPadVoice(node: DarkPadSoundNode, meta: PatchMeta): string {
     lpfPart = `.lpf(${fmt(lpfBase)})`;
   }
 
-  const roomPart = space > 0.02 ? `.room(${fmt(space * 0.85)}).roomsize(${fmt(0.35 + space * 0.6)})` : '';
+  const roomPart = space > 0.02 && !options.suppressInternalRoom ? `.room(${fmt(space * 0.85)}).roomsize(${fmt(0.35 + space * 0.6)})` : '';
   const body = `note("${chordMini}")${structPart}.s('supersaw').detune(${detuneAmt})${lpfPart}.hpf(${hpfHz})${envPart}.gain(${gainVal})${roomPart}`;
   return wrapWithNodeMeta(body, node, false, meta.swing);
 }
@@ -453,6 +492,13 @@ export function compileSoundVoice(
   meta: PatchMeta,
   options: VoiceCompileOptions,
 ): string {
+  const voice = compileVoiceBody(node, meta, options);
+  const stageGain = stageVoiceGain(node, options.stageKind);
+  if (voice === 'silence' || stageGain === 1) return voice;
+  return `${voice}.velocity(${fmt(stageGain)})`;
+}
+
+function compileVoiceBody(node: SoundNode, meta: PatchMeta, options: VoiceCompileOptions): string {
   switch (node.soundType) {
     case 'kick':
       return buildKickVoice(node, meta, options);
@@ -465,6 +511,6 @@ export function compileSoundVoice(
     case 'subBass':
       return buildSubBassVoice(node, meta, options);
     case 'darkPad':
-      return buildDarkPadVoice(node, meta);
+      return buildDarkPadVoice(node, meta, options);
   }
 }

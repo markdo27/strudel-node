@@ -1,6 +1,6 @@
 import type { FxNode, PatchDocument, SoundNode, StageNode } from '../model/schema';
 import { analyzeTopology } from '../model/topology';
-import { compileSoundVoice } from './voice-builders';
+import { compileSoundVoice, type VoiceCompileOptions } from './voice-builders';
 
 export interface CompiledStagePlan {
   stageId: string;
@@ -16,6 +16,35 @@ export interface CompiledTrackExport {
   totalBars: number;
   isSilent: boolean;
   stageActiveFlags: { stageId: string; bars: number; active: boolean }[];
+}
+
+function chainsUseFx(
+  chains: readonly (readonly string[])[],
+  nodeById: ReadonlyMap<string, unknown>,
+  fxType: FxNode['fxType'],
+): boolean {
+  return chains.some((chain) =>
+    chain.some((fxId) => {
+      const fx = nodeById.get(fxId) as FxNode | undefined;
+      return fx?.kind === 'fx' && fx.fxType === fxType && !fx.bypassed;
+    }),
+  );
+}
+
+/** Voice options that depend on the FX the sound runs through in one stage. */
+function voiceOptionsForChains(
+  node: SoundNode,
+  chains: readonly (readonly string[])[],
+  nodeById: ReadonlyMap<string, unknown>,
+  stageBars: number,
+  stageKind?: StageNode['stageKind'],
+): VoiceCompileOptions {
+  return {
+    stageBars,
+    stageKind,
+    suppressInternalRumble: node.soundType === 'kick' && chainsUseFx(chains, nodeById, 'rumble'),
+    suppressInternalRoom: node.soundType === 'darkPad' && chainsUseFx(chains, nodeById, 'hallSpace'),
+  };
 }
 
 function fmtCycle(value: number): string {
@@ -54,6 +83,8 @@ function compileStageVoices(
 ): { activeSoundIds: string[]; voiceExprs: string[] } {
   const stagePaths = topology.pathsByStage[stageId] ?? [];
   const nodeById = new Map(doc.nodes.map((n) => [n.id, n]));
+  const stageNode = nodeById.get(stageId);
+  const stageKind = stageNode?.kind === 'stage' ? stageNode.stageKind : undefined;
 
   const pathsBySound = new Map<string, string[][]>();
   for (const path of stagePaths) {
@@ -75,19 +106,11 @@ function compileStageVoices(
     const chains = pathsBySound.get(node.id);
     if (!chains || chains.length === 0) continue;
 
-    const suppressInternalRumble =
-      node.soundType === 'kick' &&
-      chains.some((fxChain) =>
-        fxChain.some((fxId) => {
-          const fx = nodeById.get(fxId) as FxNode | undefined;
-          return fx?.kind === 'fx' && fx.fxType === 'rumble' && !fx.bypassed;
-        }),
-      );
-
-    const compiled = compileSoundVoice(node, doc.meta, {
-      stageBars,
-      suppressInternalRumble,
-    });
+    const compiled = compileSoundVoice(
+      node,
+      doc.meta,
+      voiceOptionsForChains(node, chains, nodeById, stageBars, stageKind),
+    );
 
     if (compiled === 'silence') continue;
 
@@ -196,19 +219,11 @@ export function compileTrackForExport(
       continue;
     }
 
-    const suppressInternalRumble =
-      soundNode.soundType === 'kick' &&
-      paths.some((p) =>
-        p.fxChainIds.some((fxId) => {
-          const fx = nodeById.get(fxId) as FxNode | undefined;
-          return fx?.kind === 'fx' && fx.fxType === 'rumble' && !fx.bypassed;
-        }),
-      );
-
-    const voiceCode = compileSoundVoice(soundNode, doc.meta, {
-      stageBars: bars,
-      suppressInternalRumble,
-    });
+    const voiceCode = compileSoundVoice(
+      soundNode,
+      doc.meta,
+      voiceOptionsForChains(soundNode, paths.map((p) => p.fxChainIds), nodeById, bars, stageNode.stageKind),
+    );
 
     if (voiceCode === 'silence') {
       stageActiveFlags.push({ stageId, bars, active: false });

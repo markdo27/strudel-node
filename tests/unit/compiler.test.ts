@@ -56,8 +56,23 @@ describe('voice-builders & strudel-compiler', () => {
     expect(roomyHaps).toHaveLength(dryHaps.length);
     expect(dryHaps.every((hap) => !hap.value.room)).toBe(true);
     expect(roomyHaps.every((hap) => Number(hap.value.room) > 0)).toBe(true);
-    const exported = compileTrackForExport({ ...doc, nodes: doc.nodes.map((node) => node.id === pad.id ? roomy : node) }, pad.id);
-    expect(exported.code).toContain('.room(');
+    const roomyNodes = doc.nodes.map((node) => (node.id === pad.id ? roomy : node));
+    // Through the Hall Space FX the pad gets its space there, so it skips its own room
+    // (no reverb on reverb). Wired straight to a Stage, the knob drives Strudel's room.
+    const viaHall = compileTrackForExport({ ...doc, nodes: roomyNodes }, pad.id);
+    expect(viaHall.code).not.toContain('.room(');
+    const direct = compileTrackForExport(
+      {
+        ...doc,
+        nodes: roomyNodes,
+        edges: [
+          ...doc.edges.filter((e) => e.source !== pad.id),
+          { id: 'e-pad-direct', source: pad.id, target: 'break' },
+        ],
+      },
+      pad.id,
+    );
+    expect(direct.code).toContain('.room(');
   });
   it('compiles berlin-warehouse MAIN stage with fixed orbits, t909_bd, rumble suppression, and real Strudel haps', async () => {
     const doc = getRig('berlin-warehouse');
@@ -66,11 +81,13 @@ describe('voice-builders & strudel-compiler', () => {
     expect(plan.stageId).toBe('main');
     expect(plan.bars).toBe(16);
     expect(plan.isSilent).toBe(false);
-    expect(plan.activeSoundIds).toEqual(['kick-main', 'hat-main', 'acid-main']);
+    expect(plan.activeSoundIds).toEqual(['kick-main', 'hat-main', 'acid-main', 'pad-main', 'bass-main']);
     expect(plan.code).toContain('t909_bd');
     expect(plan.code).toContain('.orbit(1)');
     expect(plan.code).toContain('.orbit(2)');
     expect(plan.code).toContain('.orbit(3)');
+    expect(plan.code).toContain('.orbit(4)');
+    expect(plan.code).toContain('.orbit(5)');
     expect(plan.code).not.toContain('.late(');
     expect(plan.code).not.toContain('\u2014');
 
@@ -90,7 +107,7 @@ describe('voice-builders & strudel-compiler', () => {
     expect(onsets.length).toBeGreaterThan(8);
 
     const nodeIds = new Set(onsets.map((h) => h.value?._nodeId));
-    expect(nodeIds).toEqual(new Set(['kick-main', 'hat-main', 'acid-main']));
+    expect(nodeIds).toEqual(new Set(['kick-main', 'hat-main', 'acid-main', 'pad-main', 'bass-main']));
 
     const kickHaps = onsets.filter((h) => h.value?._nodeId === 'kick-main');
     expect(kickHaps.length).toBe(8); // 4 sample hits + 4 sbd hits, no internal rumble
@@ -528,7 +545,7 @@ describe('voice-builders & strudel-compiler', () => {
       ],
     };
     const parallelPlan = compileStageForLive(parallelDoc, 'main');
-    expect(parallelPlan.activeSoundIds).toEqual(['kick-main', 'hat-main', 'acid-main']);
+    expect(parallelPlan.activeSoundIds).toEqual(['kick-main', 'hat-main', 'acid-main', 'pad-main', 'bass-main']);
     const parallelPat = await evalStrudelCode(parallelPlan.code);
     expect(
       parallelPat.queryArc(0, 1).filter((h) => h.hasOnset() && h.value._nodeId === 'kick-main'),

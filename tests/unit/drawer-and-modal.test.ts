@@ -29,6 +29,7 @@ import type { PatchDocument } from '../../src/model/schema';
 import { SOUND_PRESETS } from '../../src/presets/sound-presets';
 import { STARTER_RIGS } from '../../src/presets/starter-rigs';
 import { TRANSITION_KITS, getSuggestedPresetsForStage } from '../../src/presets/transition-kits';
+import { removeNodesFromDoc } from '../../src/store/bulk-remove';
 import { decodePatchFromHash, serializePatchJson } from '../../src/store/persistence';
 import { usePatchStore } from '../../src/store/usePatchStore';
 
@@ -403,6 +404,8 @@ describe('smart guide pill', () => {
 
   it('a kit hint adds the whole kit in one step', () => {
     resetStoreToRig('hypnotic-minimal');
+    // Every starter BUILD ships with a snare roll now; take it out so the BUILD lacks tension.
+    usePatchStore.setState({ doc: removeNodesFromDoc(store().doc, ['roll-min']).doc });
     act(() => store().setActiveStage('build'));
     mount(createElement(SmartGuidePill));
     const before = store().doc.nodes.length;

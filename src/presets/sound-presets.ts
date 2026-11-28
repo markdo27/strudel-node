@@ -190,7 +190,7 @@ export const SOUND_PRESETS: readonly NodePresetDef[] = [
     {
       sampleBank: 't909_bd',
       sampleIndex: 2,
-      punch: 0.68,
+      punch: 0.85,
       rumble: 0.28,
       drive: 0.22,
       subBlend: 0.7,
@@ -594,7 +594,7 @@ export const SOUND_PRESETS: readonly NodePresetDef[] = [
       shape: 'openUp',
       startHz: 180,
       endHz: 11000,
-      noiseLift: 0.72,
+      noiseLift: 0.35,
     },
   ),
   fxPreset<'rumble'>(

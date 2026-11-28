@@ -1304,8 +1304,10 @@ describe('LiveStudioEngine', () => {
       expect(anchor?.value).toBe(lastRampAtFadeEnd(gate)?.value);
     }
     const masterInput = engine.getMasterBus()!.input as unknown as MockNode;
+    // Gates into the master: one per Stage plus one output gate per FX. Only the INTRO
+    // gate and the Hall Space output (its pad drone plays in INTRO) stay open.
     const stageGates = reanchored.filter((g) => g.connected.has(masterInput));
-    expect(stageGates.filter((g) => lastRampAtFadeEnd(g)?.value === 1)).toHaveLength(1);
+    expect(stageGates.filter((g) => lastRampAtFadeEnd(g)?.value === 1)).toHaveLength(2);
 
     // Cross the old transition point: LOOP keeps the intro playing
     for (let step = 80; step <= 84; step++) {

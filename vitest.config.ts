@@ -1,7 +1,9 @@
 import path from 'node:path';
 import { defineConfig } from 'vitest/config';
+import { superdoughContextPoolPlugin } from './config/superdough-context-pool';
 
 export default defineConfig({
+  plugins: [superdoughContextPoolPlugin()],
   resolve: {
     alias: {
       '@kabelsalat/web': path.resolve(__dirname, 'node_modules/@kabelsalat/web/dist/index.mjs'),
@@ -13,7 +15,7 @@ export default defineConfig({
     include: ['tests/unit/**/*.test.ts', 'tests/unit/**/*.test.tsx'],
     server: {
       deps: {
-        inline: [/@strudel\//, /@kabelsalat\//],
+        inline: [/@strudel\//, /@kabelsalat\//, /superdough/],
       },
     },
   },

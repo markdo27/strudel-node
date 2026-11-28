@@ -40,6 +40,28 @@ export interface FxAudioGraph {
 const MIN_FREQ_HZ = 20;
 const MAX_FREQ_HZ = 20000;
 const STAGE_CROSSFADE_SEC = 0.008;
+
+/** One scheduled Stage Gate crossfade: hold `from` until `at`, then ramp to `to` over STAGE_CROSSFADE_SEC. */
+interface GateRamp {
+  readonly at: number;
+  readonly from: number;
+  readonly to: number;
+}
+
+const holdRamp = (value: number): GateRamp => ({ at: -Infinity, from: value, to: value });
+
+const rampValueAt = (ramp: GateRamp, t: number): number => {
+  if (t <= ramp.at) return ramp.from;
+  if (t >= ramp.at + STAGE_CROSSFADE_SEC) return ramp.to;
+  return ramp.from + (ramp.to - ramp.from) * ((t - ramp.at) / STAGE_CROSSFADE_SEC);
+};
+
+/**
+ * The ramp that survives `cancelScheduledValues(t)` and decides the value from t on:
+ * the latest one starting strictly before t.
+ */
+const rampGoverningAt = (ramps: readonly GateRamp[], t: number): GateRamp | undefined =>
+  ramps.filter((r) => r.at < t).at(-1);
 const PARAM_SMOOTH_SEC = 0.02;
 
 function clamp(value: number, min: number, max: number): number {
@@ -1054,7 +1076,8 @@ export function createFxAudioGraph(
   const soundBuses = new Map<string, SoundBusEntry>();
   const fxInstances = new Map<string, FxInstance>();
   const stageGates = new Map<string, GainNode>();
-  const stageGateTargets = new Map<string, number>();
+  /** Per-gate crossfade log, so a cancelled future ramp restarts from the value actually playing. */
+  const stageGateRamps = new Map<string, readonly GateRamp[]>();
   const stageRiserIds = new Map<string, string[]>();
 
   let currentDoc: PatchDocument | null = null;
@@ -1090,7 +1113,7 @@ export function createFxAudioGraph(
       safeDisconnect(gate);
     }
     stageGates.clear();
-    stageGateTargets.clear();
+    stageGateRamps.clear();
     stageRiserIds.clear();
   };
 
@@ -1101,11 +1124,13 @@ export function createFxAudioGraph(
 
     for (const [id, gate] of stageGates.entries()) {
       const target = id === stageId ? 1 : 0;
-      const startVal = stageGateTargets.get(id) ?? gate.gain.value;
+      const governing = rampGoverningAt(stageGateRamps.get(id) ?? [], t);
+      const startVal = governing ? rampValueAt(governing, t) : gate.gain.value;
       gate.gain.cancelScheduledValues(t);
       gate.gain.setValueAtTime(startVal, t);
       gate.gain.linearRampToValueAtTime(target, t + STAGE_CROSSFADE_SEC);
-      stageGateTargets.set(id, target);
+      const next: GateRamp = { at: t, from: startVal, to: target };
+      stageGateRamps.set(id, governing ? [governing, next] : [next]);
     }
   };
 
@@ -1147,7 +1172,7 @@ export function createFxAudioGraph(
       const gate = createStereoGain(ctx, initialVal);
       gate.connect(destination);
       stageGates.set(stageId, gate);
-      stageGateTargets.set(stageId, initialVal);
+      stageGateRamps.set(stageId, [holdRamp(initialVal)]);
     }
 
     // Analyze reachable paths, deduplicated edges, and autoSend flags
@@ -1376,7 +1401,7 @@ export function createFxAudioGraph(
       for (const [id, gate] of stageGates.entries()) {
         const initVal = id === firstId ? 1 : 0;
         gate.gain.setValueAtTime(initVal, 0);
-        stageGateTargets.set(id, initVal);
+        stageGateRamps.set(id, [holdRamp(initVal)]);
       }
 
       for (let i = 1; i < stageWindows.length; i++) {

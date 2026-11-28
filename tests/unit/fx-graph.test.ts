@@ -890,6 +890,46 @@ describe('FxAudioGraph', () => {
     graph.dispose();
   });
 
+  it('re-asserting the playing Stage before a queued future crossfade starts from the audible value (no dip)', () => {
+    const mockCtx = new MockAudioContext();
+    const dest = mockCtx.createGain();
+    const graph = createFxAudioGraph(mockCtx.asBaseAudioContext(), dest);
+
+    const doc = makeDoc(
+      [makeKick('kick', 1), makeStage('intro', 8), makeStage('main', 16), makeMaster()],
+      [
+        { id: 'e1', source: 'kick', target: 'intro' },
+        { id: 'e2', source: 'kick', target: 'main' },
+      ],
+      { activeStageId: 'intro' },
+    );
+    graph.syncTopology(doc, analyzeTopology(doc));
+    const [introGate, mainGate] = mockCtx.gains.filter((g) =>
+      g.connectedTo.has(dest as unknown as MockAudioNode),
+    );
+
+    // Pre-armed transition: crossfade to main queued at t=8.0
+    graph.setActiveStageGate('main', 8.0);
+    // Transition cancelled at t=7.9 (still on intro): intro must hold 1, main must hold 0
+    graph.setActiveStageGate('intro', 7.9);
+
+    const anchorAt = (events: typeof introGate.gain.events) =>
+      events.filter((e) => e.method === 'setValueAtTime' && Math.abs(e.time - 7.9) < 1e-6);
+    expect(anchorAt(introGate.gain.events).map((e) => e.value)).toEqual([1]);
+    expect(anchorAt(mainGate.gain.events).map((e) => e.value)).toEqual([0]);
+
+    // Mid-crossfade re-target starts from the interpolated value
+    graph.setActiveStageGate('main', 9.0);
+    graph.setActiveStageGate('intro', 9.004);
+    const mid = introGate.gain.events.filter(
+      (e) => e.method === 'setValueAtTime' && Math.abs(e.time - 9.004) < 1e-6,
+    );
+    expect(mid).toHaveLength(1);
+    expect(mid[0].value).toBeCloseTo(0.5, 6);
+
+    graph.dispose();
+  });
+
   it('handles AUTO SEND dry muting, TapeDelay feedback clamp <= 0.85, HallSpace, and DriveChop gating', () => {
     const mockCtx = new MockAudioContext();
     const dest = mockCtx.createGain();

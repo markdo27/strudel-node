@@ -287,6 +287,18 @@ export function createLiveStudioEngine(): LiveStudioEngine {
     }
   };
 
+  /** setPattern never rejects into the frame loop: failures surface through emitError. */
+  const safeSetPattern = async (pattern: StrudelPattern): Promise<boolean> => {
+    if (!cyclist) return false;
+    try {
+      await cyclist.setPattern(pattern, false);
+      return true;
+    } catch (err) {
+      emitError(err instanceof Error ? err.message : String(err));
+      return false;
+    }
+  };
+
   const emitVisualFrame = (frame: LiveVisualFrame): void => {
     for (const cb of visualListeners) {
       try {
@@ -568,9 +580,14 @@ export function createLiveStudioEngine(): LiveStudioEngine {
     const upcoming = getUpcomingStageTransition(sequencer, doc);
     if (!upcoming) {
       const hadPrearmed = prearmedTransition !== null;
+      const hadScheduledGate = prearmedTransition?.gateScheduled === true;
       clearPrearmedTransition();
+      if (hadScheduledGate && fxGraph) {
+        // A gate ramp toward the cancelled next stage is already queued: re-assert the current stage.
+        fxGraph.setActiveStageGate(sequencer.getState().currentStageId, nowSec);
+      }
       if (hadPrearmed && currentActivePattern && cyclist.pattern !== currentActivePattern) {
-        void cyclist.setPattern(currentActivePattern, false);
+        void safeSetPattern(currentActivePattern);
       }
       return;
     }
@@ -597,6 +614,12 @@ export function createLiveStudioEngine(): LiveStudioEngine {
 
     if (prearmInFlightKey === key) {
       return;
+    }
+
+    if (prearmedTransition?.gateScheduled && fxGraph) {
+      // The old pre-arm already queued a gate ramp that no longer matches: undo it before re-arming.
+      fxGraph.setActiveStageGate(sequencer.getState().currentStageId, nowSec);
+      prearmedTransition.gateScheduled = false;
     }
 
     const epoch = ++prearmEpoch;
@@ -662,7 +685,9 @@ export function createLiveStudioEngine(): LiveStudioEngine {
         upcoming.transitionCycle,
       );
       pendingTransition = null;
-      await cyclist.setPattern(wrapped, false);
+      if (!(await safeSetPattern(wrapped))) {
+        return;
+      }
 
       if (disposed || !playing || epoch !== prearmEpoch || !ctx || !currentDoc) {
         return;
@@ -719,6 +744,14 @@ export function createLiveStudioEngine(): LiveStudioEngine {
             ? pendingTransition.targetPattern
             : lastValidPattern ?? bundle.core.silence;
 
+      if (prearmedTransition && switchAtCycle >= prearmedTransition.transitionCycle - 1e-9) {
+        // The edit would only land once the next stage starts: keep the pre-armed downbeat intact
+        // and remember the edit so a cancelled transition (LOOP) restores it.
+        prearmedTransition.basePattern = evaluated.pattern;
+        lastValidPattern = evaluated.pattern;
+        return;
+      }
+
       if (prearmedTransition && switchAtCycle < prearmedTransition.transitionCycle) {
         prearmedTransition.basePattern = evaluated.pattern;
         const beatWrappedBase = createQuantizedTransitionPattern(
@@ -734,7 +767,7 @@ export function createLiveStudioEngine(): LiveStudioEngine {
           prearmedTransition.transitionCycle,
         );
         lastValidPattern = evaluated.pattern;
-        await cyclist.setPattern(fullWrapped, false);
+        await safeSetPattern(fullWrapped);
         return;
       }
 
@@ -750,7 +783,7 @@ export function createLiveStudioEngine(): LiveStudioEngine {
         switchAtCycle,
       );
       lastValidPattern = evaluated.pattern;
-      await cyclist.setPattern(wrapped, false);
+      await safeSetPattern(wrapped);
     } else {
       pendingTransition = null;
       lastValidPattern = evaluated.pattern;
@@ -762,9 +795,9 @@ export function createLiveStudioEngine(): LiveStudioEngine {
           prearmedTransition.targetPattern,
           prearmedTransition.transitionCycle,
         );
-        await cyclist.setPattern(wrapped, false);
+        await safeSetPattern(wrapped);
       } else {
-        await cyclist.setPattern(evaluated.pattern, false);
+        await safeSetPattern(evaluated.pattern);
       }
     }
   };
@@ -864,7 +897,7 @@ export function createLiveStudioEngine(): LiveStudioEngine {
     ) {
       const target = pendingTransition.targetPattern;
       pendingTransition = null;
-      void cyclist.setPattern(target, false);
+      void safeSetPattern(target);
     }
 
     if (tick.stageChanged) {

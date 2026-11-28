@@ -1107,4 +1107,62 @@ describe('LiveStudioEngine', () => {
     unsub();
     engine.dispose();
   });
+
+  it('switching to LOOP after the next Stage gate ramp was scheduled cancels it without a gain dip and stays on the current Stage', async () => {
+    vi.useFakeTimers();
+    const env = installWebAudioGlobals();
+    cleanupGlobals = env.cleanup;
+
+    const doc = getBerlinDoc();
+    const flowDoc: PatchDocument = {
+      ...doc,
+      meta: { ...doc.meta, bpm: 120 },
+      transport: { ...doc.transport, playMode: 'flow', activeStageId: 'intro' },
+      nodes: doc.nodes.map((n) =>
+        n.kind === 'stage' && n.id === 'intro' ? ({ ...n, bars: 4 } satisfies StageNode) : n,
+      ),
+    };
+
+    const engine = createLiveStudioEngine();
+    const stages: string[] = [];
+    const unsub = engine.subscribeVisualFrame((f) => stages.push(f.currentStageId));
+    await engine.start(flowDoc);
+    const mockCtx = env.contexts[0];
+
+    // 120 BPM, intro 4 bars => FLOW transition at t = 8.0s; at t = 7.9s its gate ramp is queued
+    for (let step = 1; step <= 79; step++) {
+      mockCtx.currentTime = Number((step * 0.1).toFixed(4));
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(
+      mockCtx.gains.some((g) =>
+        g.gain.events.some((e) => e.method === 'linearRampToValueAtTime' && e.value === 1 && e.time >= 8.0),
+      ),
+    ).toBe(true);
+
+    engine.setPlayMode('loop');
+
+    // Every Stage Gate is re-anchored at 7.9s to the value it is playing, then ramps to the same value
+    const at = 7.9;
+    const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+    const lastRampAtFadeEnd = (g: (typeof mockCtx.gains)[number]) =>
+      g.gain.events.filter((e) => e.method === 'linearRampToValueAtTime' && near(e.time, at + 0.008)).at(-1);
+    const reanchored = mockCtx.gains.filter((g) => lastRampAtFadeEnd(g) !== undefined);
+    expect(reanchored.length).toBeGreaterThan(1);
+    for (const gate of reanchored) {
+      const anchor = gate.gain.events.filter((e) => e.method === 'setValueAtTime' && near(e.time, at)).at(-1);
+      expect(anchor?.value).toBe(lastRampAtFadeEnd(gate)?.value);
+    }
+    expect(reanchored.filter((g) => lastRampAtFadeEnd(g)?.value === 1)).toHaveLength(1);
+
+    // Cross the old transition point: LOOP keeps the intro playing
+    for (let step = 80; step <= 84; step++) {
+      mockCtx.currentTime = Number((step * 0.1).toFixed(4));
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(stages.at(-1)).toBe('intro');
+
+    unsub();
+    engine.dispose();
+  });
 });

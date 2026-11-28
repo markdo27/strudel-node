@@ -63,6 +63,11 @@ export function hasOpenModal(root: ParentNode = document): boolean {
   return root.querySelector(OPEN_MODAL_SELECTOR) !== null;
 }
 
+/** True when a modal other than `own` is open, so `own` should leave its keys alone. */
+export function hasOtherOpenModal(own: Element | null, root: ParentNode = document): boolean {
+  return Array.from(root.querySelectorAll(OPEN_MODAL_SELECTOR)).some((modal) => modal !== own);
+}
+
 function isPageLevel(target: EventTarget | null): boolean {
   const element = asElement(target);
   return !element || element === document.body || element === document.documentElement;

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { NodeChange, OnNodeDrag } from '@xyflow/react';
 import type { PatchDocument } from '../../model/schema';
 import { analyzeTopology, type TopologyAnalysis } from '../../model/topology';
+import { selectedIdsOf } from '../../store/selection';
 import { usePatchStore } from '../../store/usePatchStore';
 import { canDeleteSelection, resolveShortcut } from '../keyboard';
 import type { NodeSize } from './flow-graph';
@@ -129,6 +130,19 @@ export function useFxSpliceDrag(measured: ReadonlyMap<string, NodeSize>): {
  * Delete / Backspace removes the selected cable, else the selected card, but only while
  * the canvas has the keyboard: never from a card control or a text box.
  */
+/** Esc drops the card and cable selection, unless a dialog or a text field has the key. */
+function clearSelectionOnEscape(event: KeyboardEvent, lastPointerTarget: EventTarget | null, clearEdge: () => void): void {
+  if (!canDeleteSelection(document.activeElement, lastPointerTarget)) return;
+  const store = usePatchStore.getState();
+  if (selectedIdsOf(store).length === 0) {
+    clearEdge();
+    return;
+  }
+  event.preventDefault();
+  store.setSelectedNodes([]);
+  clearEdge();
+}
+
 export function useDeleteShortcut(selectedEdgeId: string | null, clearEdge: () => void): void {
   const edgeRef = useRef(selectedEdgeId);
   edgeRef.current = selectedEdgeId;
@@ -139,6 +153,10 @@ export function useDeleteShortcut(selectedEdgeId: string | null, clearEdge: () =
       lastPointerTarget = event.target;
     };
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        clearSelectionOnEscape(event, lastPointerTarget, clearEdge);
+        return;
+      }
       if (resolveShortcut(event) !== 'delete') return;
       if (!canDeleteSelection(document.activeElement, lastPointerTarget)) return;
       const store = usePatchStore.getState();
@@ -148,10 +166,11 @@ export function useDeleteShortcut(selectedEdgeId: string | null, clearEdge: () =
         clearEdge();
         return;
       }
-      if (store.selectedNodeId) {
-        event.preventDefault();
-        store.removeNode(store.selectedNodeId);
-      }
+      const selected = selectedIdsOf(store);
+      if (selected.length === 0) return;
+      event.preventDefault();
+      if (selected.length === 1) store.removeNode(selected[0]);
+      else store.removeNodes(selected);
     };
     window.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('keydown', onKeyDown);

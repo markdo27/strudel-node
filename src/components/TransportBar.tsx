@@ -3,6 +3,8 @@ import { usePatchStore } from '../store/usePatchStore';
 import { releaseFocusAfterPointerClick } from './keyboard';
 import { togglePlayback } from './playback';
 import { BpmControl, ClockReadout, KeyControl, RigPicker, SwingControl } from './transport-controls';
+import { PROJECT_LABELS as P } from './onboarding-labels';
+import { useTourStore } from './tour/tour-model';
 import { TRANSPORT_LABELS as L } from './ui-labels';
 import { useTransportSnapshot } from './visual-bus';
 
@@ -67,6 +69,36 @@ function PlayModeToggle() {
   );
 }
 
+/** NEW starts a blank project (undo brings the old one back); GUIDE replays the tour. */
+function ProjectButtons() {
+  return (
+    <>
+      <button
+        type="button"
+        className="btn new-canvas-btn"
+        title={P.newCanvasTitle}
+        onClick={(event) => {
+          usePatchStore.getState().newProject();
+          releaseFocusAfterPointerClick(event);
+        }}
+      >
+        {P.newCanvas}
+      </button>
+      <button
+        type="button"
+        className="btn guide-btn"
+        title={P.guideTitle}
+        onClick={(event) => {
+          useTourStore.getState().start();
+          releaseFocusAfterPointerClick(event);
+        }}
+      >
+        {P.guide}
+      </button>
+    </>
+  );
+}
+
 function UndoRedo() {
   const canUndo = usePatchStore((s) => s.past.length > 0);
   const canRedo = usePatchStore((s) => s.future.length > 0);
@@ -120,6 +152,7 @@ export function TransportBar({ actions }: TransportBarProps) {
       <ClockReadout />
       <div className="transport-spacer" />
       <div className="transport-group">
+        <ProjectButtons />
         <RigPicker />
         <UndoRedo />
         {actions}

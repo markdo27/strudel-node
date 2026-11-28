@@ -4,6 +4,7 @@ import type { StageBars } from '../../model/schema';
 import { liveEngine } from '../../audio/live-engine';
 import { usePatchStore } from '../../store/usePatchStore';
 import { HANDLE_IN, HANDLE_SPINE_IN, HANDLE_SPINE_OUT, type StageFlowNode } from '../graph/flow-types';
+import { WIRING_LABELS as W } from '../onboarding-labels';
 import { STAGE_LABELS as L } from '../ui-labels';
 import { releaseFocusAfterPointerClick } from '../keyboard';
 import { useFrameListener } from '../visual-bus';
@@ -35,7 +36,7 @@ function StageNodeCardView({ id, data }: NodeProps<StageFlowNode>) {
 
   return (
     <div className={className} title={L.cardTitle}>
-      <Handle type="target" position={Position.Left} id={HANDLE_IN} className="port in" />
+      <Handle type="target" position={Position.Left} id={HANDLE_IN} className="port in" title={W.stageInTitle} />
       <Handle type="target" position={Position.Top} id={HANDLE_SPINE_IN} className="spine-port" isConnectable={false} />
 
       <div className="stage-head">

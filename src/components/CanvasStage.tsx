@@ -5,6 +5,7 @@ import {
   Panel,
   ReactFlow,
   ReactFlowProvider,
+  SelectionMode,
   useReactFlow,
   type Connection,
   type EdgeChange,
@@ -24,6 +25,8 @@ import { resolveFocusStageId } from './graph/highlight';
 import { usePresetDrop } from './graph/preset-drop';
 import { useDeepPanelPush } from './graph/useDeepPanelPush';
 import { useFlowGraph } from './graph/useFlowGraph';
+import { CanvasNotices, LaneLegend, useWiringFrom } from './graph/CanvasOverlays';
+import { sameSelection, selectedIdsOf } from '../store/selection';
 import { isControlTarget, releaseFocusAfterPointerClick } from './keyboard';
 import { FxNodeCard } from './nodes/FxNodeCard';
 import { MasterNodeCard } from './nodes/MasterNodeCard';
@@ -45,12 +48,20 @@ const EDGE_TYPES: EdgeTypes = {
   spine: SpineLinkEdge,
 };
 
-const FIT_VIEW_OPTIONS = { padding: 0.06, maxZoom: 1 };
+/** Keeps the top strip free for the lane legend so it never sits on a card. */
+const LEGEND_CLEARANCE = '122px' as const;
+const FIT_VIEW_OPTIONS = { padding: { top: LEGEND_CLEARANCE, x: 0.06, bottom: 0.06 }, maxZoom: 1 };
 const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 1.6;
 const BACKGROUND_GAP = 20;
 const BACKGROUND_DOT = '#24242b';
 const FIT_VIEW_DURATION_MS = 220;
+/** Middle and right mouse buttons pan; a left drag on empty canvas draws a selection box. */
+const PAN_BUTTONS = [1, 2];
+
+function suppressContextMenu(event: ReactMouseEvent | MouseEvent): void {
+  event.preventDefault();
+}
 
 function eventPoint(event: MouseEvent | TouchEvent): { x: number; y: number } | null {
   if ('changedTouches' in event) {
@@ -124,6 +135,8 @@ function CanvasStageInner() {
   const doc = usePatchStore((s) => s.doc);
   const hoveredNodeId = usePatchStore((s) => s.hoveredNodeId);
   const selectedNodeId = usePatchStore((s) => s.selectedNodeId);
+  const selectedNodeIds = usePatchStore((s) => s.selectedNodeIds);
+  const wiringFrom = useWiringFrom();
   const snapshot = useTransportSnapshot();
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [measured, applyDimensions] = useMeasuredSizes();
@@ -143,6 +156,7 @@ function CanvasStageInner() {
     focusStageId,
     hoveredNodeId,
     selectedNodeId,
+    selectedNodeIds,
     selectedEdgeId,
     spliceEdgeId,
     queuedStageId: snapshot.pendingStageId,
@@ -153,15 +167,17 @@ function CanvasStageInner() {
     (changes: NodeChange<StudioFlowNode>[]) => {
       applyDimensions(changes);
       const store = usePatchStore.getState();
-      let nextSelected = store.selectedNodeId;
+      const current = selectedIdsOf(store);
+      const next = new Set(current);
       for (const change of changes) {
         if (change.type === 'position' && change.position) store.moveNode(change.id, change.position);
         if (change.type === 'select') {
-          if (change.selected) nextSelected = change.id;
-          else if (nextSelected === change.id) nextSelected = null;
+          if (change.selected) next.add(change.id);
+          else next.delete(change.id);
         }
       }
-      if (nextSelected !== store.selectedNodeId) store.setSelectedNode(nextSelected);
+      const nextIds = [...next];
+      if (!sameSelection(nextIds, current)) store.setSelectedNodes(nextIds);
     },
     [applyDimensions],
   );
@@ -183,11 +199,14 @@ function CanvasStageInner() {
     usePatchStore.getState().setHoveredNode(null);
   }, []);
   const onPaneClick = useCallback(() => {
-    usePatchStore.getState().setSelectedNode(null);
+    const store = usePatchStore.getState();
+    if (store.selectedNodeIds.length > 0) store.setSelectedNodes([]);
     setSelectedEdgeId(null);
   }, []);
 
-  const className = ['studio-canvas', snapshot.playing ? 'is-playing' : '', spliceEdgeId ? 'is-splicing' : '']
+  const className = ['studio-canvas', snapshot.playing ? 'is-playing' : '', spliceEdgeId ? 'is-splicing' : '',
+    wiringFrom ? `is-wiring wiring-from-${wiringFrom}` : '',
+  ]
     .filter(Boolean)
     .join(' ');
 
@@ -208,6 +227,11 @@ function CanvasStageInner() {
         onNodeMouseEnter={onNodeMouseEnter}
         onNodeMouseLeave={onNodeMouseLeave}
         onPaneClick={onPaneClick}
+        onPaneContextMenu={suppressContextMenu}
+        selectionOnDrag
+        panOnDrag={PAN_BUTTONS}
+        panOnScroll
+        selectionMode={SelectionMode.Partial}
         fitView
         fitViewOptions={FIT_VIEW_OPTIONS}
         minZoom={MIN_ZOOM}
@@ -215,7 +239,7 @@ function CanvasStageInner() {
         deleteKeyCode={null}
         panActivationKeyCode={null}
         selectionKeyCode={null}
-        multiSelectionKeyCode={null}
+        multiSelectionKeyCode="Shift"
         colorMode="dark"
       >
         <Background variant={BackgroundVariant.Dots} gap={BACKGROUND_GAP} color={BACKGROUND_DOT} />
@@ -223,6 +247,8 @@ function CanvasStageInner() {
           <AddStagePanel />
           <FitViewButton />
         </Panel>
+        <LaneLegend />
+        <CanvasNotices wiringFrom={wiringFrom} />
         <Panel position="bottom-left">
           <StudioFooter />
         </Panel>

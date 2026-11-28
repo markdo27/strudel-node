@@ -33,6 +33,11 @@ function captureErrors(page: Page): string[] {
   return errors;
 }
 
+// The first-run tour opens by itself; these flows assume a returning user.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('strudel-node:tour-done', '1'));
+});
+
 async function openExport(page: Page) {
   await page.getByRole('button', { name: 'EXPORT', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Save, share and export' });

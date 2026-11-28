@@ -1,4 +1,5 @@
 import type { PatchDocument, SoundNode, StudioNode } from '../model/schema';
+import { keepExistingSelection } from './selection';
 
 export const MAX_UNDO_HISTORY = 50;
 
@@ -8,6 +9,7 @@ export interface HistoryState {
   past: PatchDocument[];
   future: PatchDocument[];
   selectedNodeId: string | null;
+  selectedNodeIds: string[];
   documentLoads: number;
 }
 
@@ -69,10 +71,6 @@ export function carryLiveState(restored: PatchDocument, current: PatchDocument):
   };
 }
 
-function keepSelection(selectedNodeId: string | null, doc: PatchDocument): string | null {
-  return selectedNodeId && doc.nodes.some((n) => n.id === selectedNodeId) ? selectedNodeId : null;
-}
-
 export function undoState(state: HistoryState): Partial<HistoryState> | null {
   if (state.past.length === 0) return null;
   const previous = state.past[state.past.length - 1];
@@ -83,7 +81,7 @@ export function undoState(state: HistoryState): Partial<HistoryState> | null {
     doc,
     past: state.past.slice(0, -1),
     future: [state.doc, ...state.future],
-    selectedNodeId: keepSelection(state.selectedNodeId, doc),
+    ...keepExistingSelection(state, doc),
     documentLoads: crossesLoad ? state.documentLoads + 1 : state.documentLoads,
   };
 }
@@ -98,7 +96,7 @@ export function redoState(state: HistoryState): Partial<HistoryState> | null {
     doc,
     past: pushHistory(state.past, state.doc),
     future: state.future.slice(1),
-    selectedNodeId: keepSelection(state.selectedNodeId, doc),
+    ...keepExistingSelection(state, doc),
     documentLoads: crossesLoad ? state.documentLoads + 1 : state.documentLoads,
   };
 }

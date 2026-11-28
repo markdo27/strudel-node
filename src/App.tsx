@@ -7,6 +7,7 @@ import './styles/stage-cards.css';
 import './styles/overlays.css';
 import './styles/presets.css';
 import './styles/export.css';
+import './styles/onboarding.css';
 import { useEffect, useState, type ReactNode } from 'react';
 import { liveEngine, preloadAudioModules } from './audio/live-engine';
 import { CanvasStage } from './components/CanvasStage';
@@ -19,6 +20,7 @@ import { isLayoutOnlyChange } from './components/graph/highlight';
 import { hasOpenModal, isEditableTarget, isSpaceKey, resolveShortcut, shouldToggleOnSpace } from './components/keyboard';
 import { togglePlayback } from './components/playback';
 import { ToastBanner } from './components/ToastBanner';
+import { GuideTour } from './components/tour/GuideTour';
 import { TransportBar } from './components/TransportBar';
 import { publishFrame } from './components/visual-bus';
 import { EXPORT_LABELS } from './components/ui-labels';
@@ -126,13 +128,14 @@ export function App({ transportActions }: AppProps = {}) {
   usePreloadAudioModules();
   return (
     <div className="app">
-      <TransportBar actions={<>{transportActions}<button type="button" className={`btn ${recording ? 'active' : 'accent'}`} title={EXPORT_LABELS.openTitle} onClick={() => setExportOpen(true)}>{recording ? EXPORT_LABELS.openRecording : EXPORT_LABELS.open}</button></>} />
+      <TransportBar actions={<>{transportActions}<button type="button" className={`btn export-btn ${recording ? 'active' : 'accent'}`} title={EXPORT_LABELS.openTitle} onClick={() => setExportOpen(true)}>{recording ? EXPORT_LABELS.openRecording : EXPORT_LABELS.open}</button></>} />
       <div className="workspace">
         <PresetDrawer />
         <div className="canvas-workspace"><CanvasStage /><SmartGuidePill /></div>
       </div>
       {exportOpen ? <ExportModal onClose={() => setExportOpen(false)} exporter={exportAbletonProjectZip} /> : null}
       <ToastBanner />
+      <GuideTour />
       <DesktopNotice />
     </div>
   );

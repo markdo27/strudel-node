@@ -26,6 +26,8 @@ export interface FlowGraphInput {
   focusStageId: string;
   hoveredNodeId: string | null;
   selectedNodeId: string | null;
+  /** Every selected card (a box drag picks many). Falls back to `selectedNodeId`. */
+  selectedNodeIds?: readonly string[];
   selectedEdgeId: string | null;
   /** Cable an FX card is hovering over while being dragged. */
   spliceEdgeId: string | null;
@@ -71,6 +73,8 @@ interface NodeContext {
   revealed: ReadonlySet<string>;
   wired: ReadonlySet<string>;
   branch: GraphBranch;
+  selected: ReadonlySet<string>;
+  routed: ReadonlySet<string>;
 }
 
 function describeNode(node: StudioNode, ctx: NodeContext): StudioFlowNode {
@@ -78,7 +82,7 @@ function describeNode(node: StudioNode, ctx: NodeContext): StudioFlowNode {
   const base = {
     id: node.id,
     position: node.position,
-    selected: input.selectedNodeId === node.id,
+    selected: ctx.selected.has(node.id),
     measured: input.measured.get(node.id),
   };
   if (node.kind === 'sound') {
@@ -86,7 +90,7 @@ function describeNode(node: StudioNode, ctx: NodeContext): StudioFlowNode {
       ...base,
       type: 'sound',
       zIndex: node.expanded ? EXPANDED_Z_INDEX : 0,
-      data: { node, tone: nodeTone(node.id, ctx.focus, ctx.revealed, ctx.wired) },
+      data: { node, tone: nodeTone(node.id, ctx.focus, ctx.revealed, ctx.wired), unrouted: !ctx.routed.has(node.id) },
     };
   }
   if (node.kind === 'fx') {
@@ -98,6 +102,7 @@ function describeNode(node: StudioNode, ctx: NodeContext): StudioFlowNode {
         node,
         tone: nodeTone(node.id, ctx.focus, ctx.revealed, ctx.wired),
         shared: input.topology.sharedFxIds.has(node.id),
+        unrouted: !ctx.routed.has(node.id),
       },
     };
   }
@@ -127,6 +132,27 @@ function describeNode(node: StudioNode, ctx: NodeContext): StudioFlowNode {
   };
 }
 
+function selectedSet(input: FlowGraphInput): ReadonlySet<string> {
+  if (input.selectedNodeIds && input.selectedNodeIds.length > 0) return new Set(input.selectedNodeIds);
+  return input.selectedNodeId ? new Set([input.selectedNodeId]) : EMPTY_SET;
+}
+
+/** Sound and FX cards that reach at least one stage, directly or through an FX chain. */
+export function routedNodeIds(topology: TopologyAnalysis): ReadonlySet<string> {
+  const routed = new Set<string>();
+  for (const paths of Object.values(topology.pathsByStage)) {
+    for (const path of paths) {
+      if (path.soundNodeId) routed.add(path.soundNodeId);
+      for (const fxId of path.fxChainIds) routed.add(fxId);
+      for (const fxId of path.autoSendFxIds) routed.add(fxId);
+    }
+  }
+  for (const fxIds of Object.values(topology.standaloneFxByStage)) {
+    for (const fxId of fxIds) routed.add(fxId);
+  }
+  return routed;
+}
+
 export function buildFlowNodes(input: FlowGraphInput): StudioFlowNode[] {
   const branch = hoverBranch(input);
   const revealed = input.selectedNodeId ? new Set([...branch.nodeIds, input.selectedNodeId]) : branch.nodeIds;
@@ -136,6 +162,8 @@ export function buildFlowNodes(input: FlowGraphInput): StudioFlowNode[] {
     revealed,
     wired: wiredNodeIds(input.doc),
     branch,
+    selected: selectedSet(input),
+    routed: routedNodeIds(input.topology),
   };
   return input.doc.nodes.map((node) => describeNode(node, ctx));
 }

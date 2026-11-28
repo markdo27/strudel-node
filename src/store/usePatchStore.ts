@@ -20,7 +20,12 @@ import { mutateSoundNode } from '../presets/inspire';
 import { getPresetById, type FxPresetDef, type SoundPresetDef } from '../presets/sound-presets';
 import { STARTER_RIGS } from '../presets/starter-rigs';
 import { TRANSITION_KITS } from '../presets/transition-kits';
+import { removeNodesFromDoc } from './bulk-remove';
 import { markDocumentLoad, pushHistory, redoState, undoState } from './history';
+import { dropFromSelection, selectMany, selectOnly } from './selection';
+
+/** The blank five-stage rig that NEW opens. */
+export const NEW_CANVAS_RIG_ID = 'empty-guided';
 
 export { MAX_UNDO_HISTORY } from './history';
 
@@ -35,6 +40,8 @@ export interface PatchStoreState {
   past: PatchDocument[];
   future: PatchDocument[];
   selectedNodeId: string | null;
+  /** Every selected card; a box drag can pick many. */
+  selectedNodeIds: string[];
   hoveredNodeId: string | null;
   toast: StudioToast | null;
   /** Goes up whenever a whole document replaces the current one (starter set, file, or undo/redo across one). */
@@ -80,6 +87,10 @@ export interface PatchStoreState {
   connectEdge: (source: string, target: string) => boolean;
   removeEdge: (edgeId: string) => void;
   removeNode: (nodeId: string) => void;
+  /** Removes many cards as one undo step. Master and the last stage always stay. */
+  removeNodes: (nodeIds: readonly string[]) => void;
+  /** Opens a blank canvas (five empty stages). Undo brings the previous set back. */
+  newProject: () => void;
   unplugKickFromStage: (stageId: string) => void;
 
   addStage: (name: string, kind: StageKind, bars: StageBars) => string;
@@ -87,6 +98,7 @@ export interface PatchStoreState {
   updateStageBars: (stageId: string, bars: StageBars) => void;
 
   setSelectedNode: (nodeId: string | null) => void;
+  setSelectedNodes: (nodeIds: readonly string[]) => void;
   setHoveredNode: (nodeId: string | null) => void;
   showToast: (kind: StudioToast['kind'], text: string) => void;
   clearToast: () => void;
@@ -214,6 +226,13 @@ function createInitialDoc(): PatchDocument {
   return STARTER_RIGS[0].build();
 }
 
+function bulkRemoveWarning(keptMaster: boolean, keptStage: boolean): string | null {
+  if (keptMaster && keptStage) return 'The Master card and one stage stay, so the set can still play.';
+  if (keptMaster) return 'The Master card cannot be removed.';
+  if (keptStage) return 'At least one stage must stay in your set.';
+  return null;
+}
+
 function makeToast(kind: StudioToast['kind'], text: string): StudioToast {
   return { id: toastCounter++, kind, text };
 }
@@ -232,7 +251,7 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
     doc: createInitialDoc(),
     past: [],
     future: [],
-    selectedNodeId: null,
+    ...selectOnly(null),
     hoveredNodeId: null,
     toast: null,
     documentLoads: 0,
@@ -246,7 +265,7 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
       const replaced = get().doc;
       const loaded = rig.build();
       commitDoc(loaded, true, {
-        selectedNodeId: null,
+        ...selectOnly(null),
         hoveredNodeId: null,
         documentLoads: get().documentLoads + 1,
       });
@@ -263,7 +282,7 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
       if (recordHistory) {
         const replaced = get().doc;
         commitDoc(cloned, true, {
-          selectedNodeId: null,
+          ...selectOnly(null),
           hoveredNodeId: null,
           documentLoads: get().documentLoads + 1,
         });
@@ -273,7 +292,7 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
           doc: cloned,
           past: [],
           future: [],
-          selectedNodeId: null,
+          ...selectOnly(null),
           hoveredNodeId: null,
           documentLoads: get().documentLoads + 1,
         });
@@ -347,7 +366,7 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
         }
       }
 
-      commitDoc(nextDoc, true, { selectedNodeId: newNode.id });
+      commitDoc(nextDoc, true, selectOnly(newNode.id));
       return newNode.id;
     },
 
@@ -377,7 +396,7 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
         }
       }
 
-      commitDoc(nextDoc, true, { selectedNodeId: newNode.id });
+      commitDoc(nextDoc, true, selectOnly(newNode.id));
       return newNode.id;
     },
 
@@ -440,7 +459,7 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
         }
       }
 
-      commitDoc(workingDoc, true, { selectedNodeId: createdIds[0] });
+      commitDoc(workingDoc, true, selectOnly(createdIds[0] ?? null));
       return createdIds;
     },
 
@@ -517,7 +536,7 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
           edges: [...docWithFirstEdge.edges, secondEdge],
         },
         true,
-        { selectedNodeId: fxNode.id },
+        selectOnly(fxNode.id),
       );
       return fxNode.id;
     },
@@ -688,7 +707,7 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
     },
 
     removeNode: (nodeId) => {
-      const { doc, selectedNodeId } = get();
+      const { doc } = get();
       const target = doc.nodes.find((n) => n.id === nodeId);
       if (!target) return;
 
@@ -727,7 +746,7 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
             edges: nextEdges,
           },
           true,
-          { selectedNodeId: selectedNodeId === nodeId ? null : selectedNodeId },
+          dropFromSelection(get(), [nodeId]),
         );
         return;
       }
@@ -741,8 +760,22 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
           edges: nextEdges,
         },
         true,
-        { selectedNodeId: selectedNodeId === nodeId ? null : selectedNodeId },
+        dropFromSelection(get(), [nodeId]),
       );
+    },
+
+    removeNodes: (nodeIds) => {
+      const result = removeNodesFromDoc(get().doc, nodeIds);
+      const warning = bulkRemoveWarning(result.keptMaster, result.keptStageId !== null);
+      if (result.removedIds.length > 0) {
+        commitDoc(result.doc, true, dropFromSelection(get(), result.removedIds));
+      }
+      if (warning) set({ toast: makeToast('warn', warning) });
+    },
+
+    newProject: () => {
+      get().loadRig(NEW_CANVAS_RIG_ID);
+      set({ toast: makeToast('info', 'Fresh canvas. UNDO brings your last set back.') });
     },
 
     unplugKickFromStage: (stageId) => {
@@ -832,7 +865,8 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
       commitDoc({ ...doc, nodes: nextNodes }, true);
     },
 
-    setSelectedNode: (nodeId) => set({ selectedNodeId: nodeId }),
+    setSelectedNode: (nodeId) => set(selectOnly(nodeId)),
+    setSelectedNodes: (nodeIds) => set(selectMany(nodeIds)),
     setHoveredNode: (nodeId) => set({ hoveredNodeId: nodeId }),
     showToast: (kind, text) => set({ toast: makeToast(kind, text) }),
     clearToast: () => set({ toast: null }),

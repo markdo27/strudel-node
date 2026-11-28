@@ -5,6 +5,7 @@ import { getPresetsBySoundType } from '../../presets/sound-presets';
 import { usePatchStore } from '../../store/usePatchStore';
 import { HANDLE_OUT, type SoundFlowNode } from '../graph/flow-types';
 import { releaseFocusAfterPointerClick } from '../keyboard';
+import { WIRING_LABELS as W } from '../onboarding-labels';
 import { SOUND_CARD_LABELS as L } from '../ui-labels';
 import { COMPACT_KNOBS, COMPACT_KNOB_LABELS, DEEP_CONTROLS, ROLE_BADGES } from './knob-defs';
 import { Knob, NO_DRAG, StepStrip, cardClassName, readNumber, useVoicePulse, type ParamChange } from './node-parts';
@@ -79,8 +80,17 @@ function ToolButton({
   );
 }
 
+/** Shown while a card reaches no stage, pointing at the port that fixes it. */
+export function NotPlayingBadge() {
+  return (
+    <span className="not-playing-badge" title={W.notPlayingTitle}>
+      {W.notPlaying}
+    </span>
+  );
+}
+
 function SoundNodeCardView({ id, data }: NodeProps<SoundFlowNode>) {
-  const { node, tone } = data;
+  const { node, tone, unrouted } = data;
   const rootRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   useVoicePulse(id, rootRef, stripRef);
@@ -156,7 +166,8 @@ function SoundNodeCardView({ id, data }: NodeProps<SoundFlowNode>) {
 
       {node.expanded ? <SoundDeepPanel node={node} onParam={onParam} onPatch={onPatch} /> : null}
 
-      <Handle type="source" position={Position.Right} id={HANDLE_OUT} className="port out" />
+      {unrouted ? <NotPlayingBadge /> : null}
+      <Handle type="source" position={Position.Right} id={HANDLE_OUT} className="port out" title={W.soundOutTitle} />
     </div>
   );
 }

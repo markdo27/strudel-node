@@ -8,8 +8,9 @@ export const HANDLE_IN = 'in';
 export const HANDLE_SPINE_OUT = 'spine-out';
 export const HANDLE_SPINE_IN = 'spine-in';
 
-export type SoundCardData = { node: SoundNode; tone: NodeTone };
-export type FxCardData = { node: FxNode; tone: NodeTone; shared: boolean };
+/** `unrouted`: the card reaches no stage, so it stays silent until it is wired in. */
+export type SoundCardData = { node: SoundNode; tone: NodeTone; unrouted: boolean };
+export type FxCardData = { node: FxNode; tone: NodeTone; shared: boolean; unrouted: boolean };
 export type StageCardData = {
   node: StageNode;
   order: number;

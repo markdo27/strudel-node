@@ -3,12 +3,14 @@ import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { usePatchStore } from '../../store/usePatchStore';
 import { HANDLE_IN, HANDLE_OUT, type FxFlowNode } from '../graph/flow-types';
 import { releaseFocusAfterPointerClick } from '../keyboard';
+import { WIRING_LABELS as W } from '../onboarding-labels';
 import { FX_CARD_LABELS as L } from '../ui-labels';
 import { FX_CONTROLS } from './knob-defs';
+import { NotPlayingBadge } from './SoundNodeCard';
 import { ChoiceChip, Knob, NO_DRAG, cardClassName, readNumber, useVoicePulse } from './node-parts';
 
 function FxNodeCardView({ id, data }: NodeProps<FxFlowNode>) {
-  const { node, tone, shared } = data;
+  const { node, tone, shared, unrouted } = data;
   const rootRef = useRef<HTMLDivElement>(null);
   useVoicePulse(id, rootRef);
   const def = FX_CONTROLS[node.fxType];
@@ -21,7 +23,7 @@ function FxNodeCardView({ id, data }: NodeProps<FxFlowNode>) {
 
   return (
     <div ref={rootRef} className={cardClassName('node-card fx-card', tone, { bypassed: node.bypassed })} data-fx={node.fxType}>
-      <Handle type="target" position={Position.Left} id={HANDLE_IN} className="port in" />
+      <Handle type="target" position={Position.Left} id={HANDLE_IN} className="port in" title={W.fxInTitle} />
       <div className="node-head">
         <div className="node-id">
           <span className="led" />
@@ -66,7 +68,8 @@ function FxNodeCardView({ id, data }: NodeProps<FxFlowNode>) {
         ))}
       </div>
 
-      <Handle type="source" position={Position.Right} id={HANDLE_OUT} className="port out" />
+      {unrouted ? <NotPlayingBadge /> : null}
+      <Handle type="source" position={Position.Right} id={HANDLE_OUT} className="port out" title={W.fxOutTitle} />
     </div>
   );
 }

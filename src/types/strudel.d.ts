@@ -25,16 +25,61 @@ declare module '@strudel/core' {
     part: StrudelTimeSpan;
     value: StrudelHapValue;
     context: Record<string, unknown>;
+    duration: number | { valueOf(): number };
     hasOnset(): boolean;
+    ensureObjectValue?(): void;
   }
 
   export interface StrudelPattern {
     queryArc(begin: number, end: number, controls?: Record<string, unknown>): StrudelHap[];
+    query(state: unknown): StrudelHap[];
     firstCycle(withContext?: boolean): StrudelHap[];
     [key: string]: unknown;
   }
 
-  export type Pattern = StrudelPattern;
+  export interface StrudelQueryState {
+    span: StrudelTimeSpan;
+    controls: Record<string, unknown>;
+  }
+
+  export class Pattern implements StrudelPattern {
+    constructor(query: (state: StrudelQueryState) => StrudelHap[], steps?: unknown);
+    queryArc(begin: number, end: number, controls?: Record<string, unknown>): StrudelHap[];
+    query(state: unknown): StrudelHap[];
+    firstCycle(withContext?: boolean): StrudelHap[];
+    [key: string]: unknown;
+  }
+
+  export interface CyclistOptions {
+    interval?: number;
+    onTrigger?: (
+      hap: StrudelHap,
+      deadline: number,
+      duration: number,
+      cps: number,
+      targetTime: number,
+    ) => void;
+    onToggle?: (started: boolean) => void;
+    onError?: (err: unknown) => void;
+    getTime: () => number;
+    latency?: number;
+    setInterval?: typeof setInterval;
+    clearInterval?: typeof clearInterval;
+    beforeStart?: () => Promise<void> | void;
+  }
+
+  export class Cyclist {
+    started: boolean;
+    cps: number;
+    pattern: StrudelPattern | undefined;
+    constructor(options: CyclistOptions);
+    now(): number;
+    start(): Promise<void>;
+    pause(): void;
+    stop(): void;
+    setPattern(pat: StrudelPattern, autostart?: boolean): Promise<void>;
+    setCps(cps?: number): void;
+  }
   export const silence: StrudelPattern;
   export const strudelScope: Record<string, unknown>;
   export function isPattern(value: unknown): value is StrudelPattern;
@@ -88,6 +133,18 @@ declare module '@strudel/webaudio' {
     hapDuration: number,
     cps?: number,
     begin?: number,
+  ): Promise<void> | void;
+  export function samples(
+    sampleMap: Record<string, readonly string[]> | string,
+    baseUrl?: string,
+    options?: { prebake?: boolean; tag?: string },
+  ): Promise<void>;
+  export function webaudioOutput(
+    hap: unknown,
+    deadline: number,
+    hapDuration: number,
+    cps: number,
+    t: number,
   ): Promise<void> | void;
   export function doughsamples(
     sampleMap: Record<string, readonly string[]> | string,

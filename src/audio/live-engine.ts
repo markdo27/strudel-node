@@ -65,6 +65,15 @@ interface PendingPatternTransition {
   switchAtCycle: number;
 }
 
+interface PrearmedStageTransition {
+  stageId: string;
+  transitionCycle: number;
+  code: string;
+  basePattern: StrudelPattern;
+  targetPattern: StrudelPattern;
+  gateScheduled: boolean;
+}
+
 const PREVIEW_ORBIT_ID = 9999;
 const PATTERN_EDIT_DEBOUNCE_MS = 40;
 const PULSE_DECAY_SEC = 0.22;
@@ -115,19 +124,22 @@ function buildRoutingSignature(doc: PatchDocument): string {
 
 function isRigReplaced(prev: PatchDocument | null, next: PatchDocument): boolean {
   if (!prev) return false;
-  const prevNodeIds = new Set(
-    prev.nodes.filter((n) => n.kind === 'sound' || n.kind === 'fx').map((n) => n.id),
+  const prevSoundIds = new Set(
+    prev.nodes.filter((n) => n.kind === 'sound').map((n) => n.id),
   );
-  const nextNodeIds = new Set(
-    next.nodes.filter((n) => n.kind === 'sound' || n.kind === 'fx').map((n) => n.id),
+  const nextSoundIds = new Set(
+    next.nodes.filter((n) => n.kind === 'sound').map((n) => n.id),
   );
-  if (prevNodeIds.size === 0 && nextNodeIds.size === 0) {
+  if (prevSoundIds.size === 0 && nextSoundIds.size === 0) {
     return prev.meta.name !== next.meta.name;
   }
-  if (prevNodeIds.size > 0 && nextNodeIds.size === 0) {
+  if (prevSoundIds.size > 0 && nextSoundIds.size === 0) {
     return true;
   }
-  const hasOverlap = Array.from(nextNodeIds).some((id) => prevNodeIds.has(id));
+  if (prevSoundIds.size === 0 && nextSoundIds.size > 0) {
+    return prev.meta.name !== next.meta.name;
+  }
+  const hasOverlap = Array.from(nextSoundIds).some((id) => prevSoundIds.has(id));
   return !hasOverlap;
 }
 
@@ -141,7 +153,7 @@ function hasActiveDriveChop(doc: PatchDocument): boolean {
   );
 }
 
-function createQuantizedTransitionPattern(
+export function createQuantizedTransitionPattern(
   PatternCtor: typeof import('@strudel/core').Pattern,
   basePattern: StrudelPattern,
   targetPattern: StrudelPattern,
@@ -160,6 +172,60 @@ function createQuantizedTransitionPattern(
     const afterHaps = targetPattern.queryArc(switchAtCycle, end, state.controls);
     return [...beforeHaps, ...afterHaps];
   }) as unknown as StrudelPattern;
+}
+
+function getUpcomingStageTransition(
+  sequencer: StageSequencer,
+  doc: PatchDocument,
+): { nextStageId: string; transitionCycle: number } | null {
+  const st = sequencer.getState();
+  const stageById = new Map(
+    doc.nodes
+      .filter((n): n is Extract<PatchDocument['nodes'][number], { kind: 'stage' }> => n.kind === 'stage')
+      .map((n) => [n.id, n]),
+  );
+
+  if (st.pendingStageId !== null && st.pendingAtCycle !== null && stageById.has(st.pendingStageId)) {
+    return {
+      nextStageId: st.pendingStageId,
+      transitionCycle: st.pendingAtCycle,
+    };
+  }
+
+  if (st.playMode !== 'flow') {
+    return null;
+  }
+
+  const orderedStageIds: string[] = [];
+  const seen = new Set<string>();
+  for (const id of doc.stageOrder) {
+    if (stageById.has(id) && !seen.has(id)) {
+      orderedStageIds.push(id);
+      seen.add(id);
+    }
+  }
+  for (const id of stageById.keys()) {
+    if (!seen.has(id)) {
+      orderedStageIds.push(id);
+      seen.add(id);
+    }
+  }
+  if (orderedStageIds.length === 0) {
+    return null;
+  }
+
+  const currentStage = stageById.get(st.currentStageId);
+  const currentBars =
+    currentStage && Number.isFinite(currentStage.bars)
+      ? Math.max(1, Math.floor(currentStage.bars))
+      : 1;
+  const idx = orderedStageIds.indexOf(st.currentStageId);
+  const nextIdx = idx >= 0 ? (idx + 1) % orderedStageIds.length : 0;
+
+  return {
+    nextStageId: orderedStageIds[nextIdx],
+    transitionCycle: st.stageEntryCycle + currentBars,
+  };
 }
 
 function emptyMasterLevels(): MasterLevels {
@@ -195,7 +261,11 @@ export function createLiveStudioEngine(): LiveStudioEngine {
 
   let lastCommittedCode = '';
   let lastValidPattern: StrudelPattern | null = null;
+  let currentActivePattern: StrudelPattern | null = null;
   let pendingTransition: PendingPatternTransition | null = null;
+  let prearmedTransition: PrearmedStageTransition | null = null;
+  let prearmEpoch = 0;
+  let prearmInFlightKey = '';
   let lastFrameAudioTime = -1;
   let chopScheduledUntilSec = 0;
 
@@ -461,6 +531,148 @@ export function createLiveStudioEngine(): LiveStudioEngine {
     return { code: plan.code, pattern: result.pattern };
   };
 
+  const clearPrearmedTransition = (): void => {
+    prearmEpoch += 1;
+    prearmInFlightKey = '';
+    prearmedTransition = null;
+  };
+
+  const maybeScheduleTransitionGate = (
+    prearmed: PrearmedStageTransition,
+    doc: PatchDocument,
+    nowCycle: number,
+    nowSec: number,
+  ): void => {
+    if (prearmed.gateScheduled || !fxGraph || !cyclist) return;
+    const cps = clampBpm(doc.meta.bpm) / 60 / 4;
+    const remainingCycles = prearmed.transitionCycle - nowCycle;
+    const remainingSec = remainingCycles / cps;
+    if (remainingSec <= 0.25) {
+      const latencyOffset = Math.max(0, (cyclist.latency ?? 0.1) - 0.05);
+      const transitionAudioTime = Math.max(
+        nowSec,
+        nowSec + Math.max(0, remainingSec) + latencyOffset - 0.004,
+      );
+      fxGraph.setActiveStageGate(prearmed.stageId, transitionAudioTime);
+      prearmed.gateScheduled = true;
+    }
+  };
+
+  const prearmTransitionIfNeeded = (
+    doc: PatchDocument,
+    nowCycle: number,
+    nowSec: number,
+  ): void => {
+    if (!playing || disposed || !sequencer || !cyclist) return;
+
+    const upcoming = getUpcomingStageTransition(sequencer, doc);
+    if (!upcoming) {
+      const hadPrearmed = prearmedTransition !== null;
+      clearPrearmedTransition();
+      if (hadPrearmed && currentActivePattern && cyclist.pattern !== currentActivePattern) {
+        void cyclist.setPattern(currentActivePattern, false);
+      }
+      return;
+    }
+
+    const cps = clampBpm(doc.meta.bpm) / 60 / 4;
+    const leadCycles = Math.max(1.0, cps * 1.5);
+    const remainingCycles = upcoming.transitionCycle - nowCycle;
+    if (remainingCycles > leadCycles) {
+      return;
+    }
+
+    const plan = compileStageForLive(doc, upcoming.nextStageId, upcoming.transitionCycle);
+    const key = `${upcoming.nextStageId}|${upcoming.transitionCycle}|${plan.code}`;
+
+    if (
+      prearmedTransition &&
+      prearmedTransition.stageId === upcoming.nextStageId &&
+      Math.abs(prearmedTransition.transitionCycle - upcoming.transitionCycle) < 1e-6 &&
+      prearmedTransition.code === plan.code
+    ) {
+      maybeScheduleTransitionGate(prearmedTransition, doc, nowCycle, nowSec);
+      return;
+    }
+
+    if (prearmInFlightKey === key) {
+      return;
+    }
+
+    const epoch = ++prearmEpoch;
+    prearmInFlightKey = key;
+
+    void (async () => {
+      let bundle: StrudelBundle;
+      try {
+        bundle = await loadStrudelModules();
+      } catch {
+        return;
+      }
+
+      if (disposed || !playing || epoch !== prearmEpoch || !cyclist || !sequencer || !currentDoc) {
+        return;
+      }
+
+      let targetPattern: StrudelPattern;
+      try {
+        if (plan.isSilent || plan.code === 'silence') {
+          targetPattern = bundle.core.silence;
+        } else {
+          const res = await bundle.core.evaluate(plan.code, bundle.transpiler.transpiler);
+          if (!bundle.core.isPattern(res.pattern)) {
+            throw new Error('Compiled upcoming stage expression did not return a Strudel pattern');
+          }
+          targetPattern = res.pattern;
+        }
+      } catch (err) {
+        if (epoch === prearmEpoch) {
+          emitError(err instanceof Error ? err.message : String(err));
+        }
+        return;
+      }
+
+      if (
+        disposed ||
+        !playing ||
+        epoch !== prearmEpoch ||
+        !cyclist ||
+        !ctx ||
+        !currentDoc ||
+        !sequencer
+      ) {
+        return;
+      }
+
+      const basePattern = currentActivePattern ?? lastValidPattern ?? bundle.core.silence;
+      const nextPrearmed: PrearmedStageTransition = {
+        stageId: upcoming.nextStageId,
+        transitionCycle: upcoming.transitionCycle,
+        code: plan.code,
+        basePattern,
+        targetPattern,
+        gateScheduled: false,
+      };
+      prearmedTransition = nextPrearmed;
+
+      const wrapped = createQuantizedTransitionPattern(
+        bundle.core.Pattern,
+        basePattern,
+        targetPattern,
+        upcoming.transitionCycle,
+      );
+      pendingTransition = null;
+      await cyclist.setPattern(wrapped, false);
+
+      if (disposed || !playing || epoch !== prearmEpoch || !ctx || !currentDoc) {
+        return;
+      }
+      const latestNowCycle = Math.max(0, cyclist.now());
+      const latestNowSec = Number.isFinite(ctx.currentTime) ? ctx.currentTime : 0;
+      maybeScheduleTransitionGate(nextPrearmed, currentDoc, latestNowCycle, latestNowSec);
+    })();
+  };
+
   const commitPatternFromDoc = async (
     doc: PatchDocument,
     stageId: string,
@@ -495,6 +707,7 @@ export function createLiveStudioEngine(): LiveStudioEngine {
     }
 
     lastCommittedCode = evaluated.code;
+    currentActivePattern = evaluated.pattern;
 
     if (quantize === 'beat' && cyclist.started) {
       const nowCycle = Math.max(0, cyclist.now());
@@ -505,6 +718,25 @@ export function createLiveStudioEngine(): LiveStudioEngine {
           : pendingTransition && nowCycle >= pendingTransition.switchAtCycle
             ? pendingTransition.targetPattern
             : lastValidPattern ?? bundle.core.silence;
+
+      if (prearmedTransition && switchAtCycle < prearmedTransition.transitionCycle) {
+        prearmedTransition.basePattern = evaluated.pattern;
+        const beatWrappedBase = createQuantizedTransitionPattern(
+          bundle.core.Pattern,
+          basePattern,
+          evaluated.pattern,
+          switchAtCycle,
+        );
+        const fullWrapped = createQuantizedTransitionPattern(
+          bundle.core.Pattern,
+          beatWrappedBase,
+          prearmedTransition.targetPattern,
+          prearmedTransition.transitionCycle,
+        );
+        lastValidPattern = evaluated.pattern;
+        await cyclist.setPattern(fullWrapped, false);
+        return;
+      }
 
       pendingTransition = {
         basePattern,
@@ -522,7 +754,18 @@ export function createLiveStudioEngine(): LiveStudioEngine {
     } else {
       pendingTransition = null;
       lastValidPattern = evaluated.pattern;
-      await cyclist.setPattern(evaluated.pattern, false);
+      if (prearmedTransition && Math.max(0, cyclist.now()) < prearmedTransition.transitionCycle) {
+        prearmedTransition.basePattern = evaluated.pattern;
+        const wrapped = createQuantizedTransitionPattern(
+          bundle.core.Pattern,
+          evaluated.pattern,
+          prearmedTransition.targetPattern,
+          prearmedTransition.transitionCycle,
+        );
+        await cyclist.setPattern(wrapped, false);
+      } else {
+        await cyclist.setPattern(evaluated.pattern, false);
+      }
     }
   };
 
@@ -626,18 +869,56 @@ export function createLiveStudioEngine(): LiveStudioEngine {
 
     if (tick.stageChanged) {
       clearDebounceTimer();
-      fxGraph.setActiveStageGate(tick.currentStageId, nowSec);
-      fxGraph.updateStageProgress(tick.currentStageId, tick.stageProgress01, nowSec);
-      void commitPatternFromDoc(
-        currentDoc,
-        tick.currentStageId,
-        tick.stageEntryCycle,
-        'instant',
-      );
+      const matchedPrearmed =
+        prearmedTransition !== null &&
+        prearmedTransition.stageId === tick.currentStageId &&
+        Math.abs(prearmedTransition.transitionCycle - tick.stageEntryCycle) < 1e-6;
+
+      if (matchedPrearmed && prearmedTransition) {
+        const promoted = prearmedTransition;
+        clearPrearmedTransition();
+        currentActivePattern = promoted.targetPattern;
+        lastValidPattern = promoted.targetPattern;
+        lastCommittedCode = promoted.code;
+        pendingTransition = {
+          basePattern: promoted.basePattern,
+          targetPattern: promoted.targetPattern,
+          switchAtCycle: promoted.transitionCycle,
+        };
+        if (!promoted.gateScheduled) {
+          fxGraph.setActiveStageGate(tick.currentStageId, nowSec);
+        }
+        fxGraph.updateStageProgress(tick.currentStageId, tick.stageProgress01, nowSec);
+
+        const expectedCode = compileStageForLive(
+          currentDoc,
+          tick.currentStageId,
+          tick.stageEntryCycle,
+        ).code;
+        if (expectedCode !== promoted.code) {
+          void commitPatternFromDoc(
+            currentDoc,
+            tick.currentStageId,
+            tick.stageEntryCycle,
+            'instant',
+          );
+        }
+      } else {
+        clearPrearmedTransition();
+        fxGraph.setActiveStageGate(tick.currentStageId, nowSec);
+        fxGraph.updateStageProgress(tick.currentStageId, tick.stageProgress01, nowSec);
+        void commitPatternFromDoc(
+          currentDoc,
+          tick.currentStageId,
+          tick.stageEntryCycle,
+          'instant',
+        );
+      }
     } else {
       fxGraph.updateStageProgress(tick.currentStageId, tick.stageProgress01, nowSec);
     }
 
+    prearmTransitionIfNeeded(currentDoc, nowCycle, nowSec);
     scheduleLiveChopIfNeeded(currentDoc, nowSec);
     updateVoicePulsesForTime(nowSec, dt);
 
@@ -698,8 +979,10 @@ export function createLiveStudioEngine(): LiveStudioEngine {
       fxGraph.setActiveStageGate('__stopped__', ctx.currentTime || 0);
     }
 
+    clearPrearmedTransition();
     pendingTransition = null;
     lastValidPattern = null;
+    currentActivePattern = null;
     lastCommittedCode = '';
     lastFrameAudioTime = -1;
     chopScheduledUntilSec = 0;
@@ -781,8 +1064,10 @@ export function createLiveStudioEngine(): LiveStudioEngine {
       }
 
       lastValidPattern = initialPattern;
+      currentActivePattern = initialPattern;
       lastCommittedCode = initialCode;
       pendingTransition = null;
+      clearPrearmedTransition();
 
       const safeBpm = clampBpm(activeDoc.meta.bpm);
       const localCyclist = new bundle.core.Cyclist({
@@ -913,10 +1198,25 @@ export function createLiveStudioEngine(): LiveStudioEngine {
       // 6. Compile pattern (immediate on stage replacement/deletion, 40ms debounced on edits)
       if (rigReplaced || tick.stageChanged) {
         clearDebounceTimer();
+        clearPrearmedTransition();
         void commitPatternFromDoc(doc, tick.currentStageId, tick.stageEntryCycle, 'instant');
+        emitVisualFrame({
+          playing: true,
+          currentStageId: tick.currentStageId,
+          pendingStageId: tick.pendingStageId,
+          barInStage: tick.stageBar,
+          stageBars: tick.stageBars,
+          beatInBar: tick.beatInBar,
+          step16: tick.step16,
+          stageProgress01: tick.stageProgress01,
+          activeVoicePulses: { ...activeVoicePulses },
+          masterLevels: masterBus.readLevels(),
+        });
       } else {
         schedulePatternCompile(doc);
       }
+
+      prearmTransitionIfNeeded(doc, nowCycle, nowSec);
     },
 
     queueStage(stageId: string): void {
@@ -936,25 +1236,7 @@ export function createLiveStudioEngine(): LiveStudioEngine {
 
       const nowCycle = Math.max(0, cyclist.now());
       sequencer.queueStageJump(stageId, nowCycle, currentDoc.transport.stageQuantize);
-
-      if (currentDoc.transport.stageQuantize === 'instant') {
-        stepFrame();
-      } else {
-        const st = sequencer.getState();
-        const tick = sequencer.advanceToCycle(nowCycle, currentDoc);
-        emitVisualFrame({
-          playing: true,
-          currentStageId: tick.currentStageId,
-          pendingStageId: st.pendingStageId,
-          barInStage: tick.stageBar,
-          stageBars: tick.stageBars,
-          beatInBar: tick.beatInBar,
-          step16: tick.step16,
-          stageProgress01: tick.stageProgress01,
-          activeVoicePulses: { ...activeVoicePulses },
-          masterLevels: masterBus ? masterBus.readLevels() : emptyMasterLevels(),
-        });
-      }
+      stepFrame();
     },
 
     setPlayMode(mode: 'loop' | 'flow'): void {
@@ -967,6 +1249,10 @@ export function createLiveStudioEngine(): LiveStudioEngine {
           ...currentDoc,
           transport: { ...currentDoc.transport, playMode: mode },
         };
+      }
+      if (playing && currentDoc && ctx && cyclist) {
+        const nowCycle = Math.max(0, cyclist.now());
+        prearmTransitionIfNeeded(currentDoc, nowCycle, ctx.currentTime);
       }
     },
 

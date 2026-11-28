@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as strudelCore from '@strudel/core';
+import * as strudelMini from '@strudel/mini';
+import * as strudelTonal from '@strudel/tonal';
+import { transpiler } from '@strudel/transpiler';
+import { compileStageForLive } from '../../src/compiler/strudel-compiler';
 import type {
   DriveChopFxNode,
   FilterRiserFxNode,
@@ -10,7 +14,10 @@ import type {
 import { STARTER_RIGS } from '../../src/presets/starter-rigs';
 import { createStageSequencer } from '../../src/audio/stage-sequencer';
 import { createLiveWavRecorder, encodeStereoWav } from '../../src/audio/live-recorder';
-import { createLiveStudioEngine } from '../../src/audio/live-engine';
+import {
+  createLiveStudioEngine,
+  createQuantizedTransitionPattern,
+} from '../../src/audio/live-engine';
 
 function getBerlinDoc(): PatchDocument {
   const rig = STARTER_RIGS.find((r) => r.id === 'berlin-warehouse');
@@ -874,5 +881,230 @@ describe('LiveStudioEngine', () => {
     expect(mockCtx.closeCalls).toBe(1);
     expect(engine.getAudioContext()).toBeNull();
     expect(engine.getMasterBus()).toBeNull();
+  });
+
+  it('switches directly between starter rigs sharing FX node IDs (berlin-warehouse -> acid-peak) immediately without 40ms debounce', async () => {
+    vi.useFakeTimers();
+    const env = installWebAudioGlobals();
+    cleanupGlobals = env.cleanup;
+
+    const engine = createLiveStudioEngine();
+    const frames: Array<{
+      currentStageId: string;
+      barInStage: number;
+      activeVoicePulses: Record<string, number>;
+    }> = [];
+    const unsub = engine.subscribeVisualFrame((f) => {
+      frames.push({
+        currentStageId: f.currentStageId,
+        barInStage: f.barInStage,
+        activeVoicePulses: { ...f.activeVoicePulses },
+      });
+    });
+
+    const berlinBreak = getRigDoc('berlin-warehouse');
+    berlinBreak.transport.activeStageId = 'break';
+    await engine.start(berlinBreak);
+    const mockCtx = env.contexts[0];
+    for (let step = 1; step <= 4; step++) {
+      mockCtx.currentTime = Number((step * 0.1).toFixed(4));
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(frames[frames.length - 1].currentStageId).toBe('break');
+
+    // acid-peak shares fx-riser & fx-hall with berlin-warehouse but has disjoint sound node IDs
+    const acidPeak = getRigDoc('acid-peak');
+    const evalSpy = vi.spyOn(strudelCore, 'evaluate');
+
+    engine.syncDocument(acidPeak);
+    // Advance only 5ms (< 40ms debounce) so only immediate rig-swap compilation runs
+    await vi.advanceTimersByTimeAsync(5);
+
+    expect(frames[frames.length - 1].currentStageId).toBe('main');
+    expect(frames[frames.length - 1].barInStage).toBe(0);
+    expect(evalSpy).toHaveBeenCalled();
+    expect(evalSpy.mock.calls.some(([code]) => code.includes('acid-peak'))).toBe(true);
+
+    for (let step = 5; step <= 12; step++) {
+      mockCtx.currentTime = Number((step * 0.1).toFixed(4));
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(frames.some((f) => (f.activeVoicePulses['kick-acid'] ?? 0) > 0)).toBe(true);
+
+    evalSpy.mockRestore();
+    unsub();
+    engine.dispose();
+  });
+
+  it('executes queueStage immediately when stageQuantize is bar at nowCycle=0 and exact bar 4.0', async () => {
+    vi.useFakeTimers();
+    const env = installWebAudioGlobals();
+    cleanupGlobals = env.cleanup;
+
+    const engine = createLiveStudioEngine();
+    const frames: Array<{
+      currentStageId: string;
+      pendingStageId: string | null;
+      barInStage: number;
+    }> = [];
+    const unsub = engine.subscribeVisualFrame((f) => {
+      frames.push({
+        currentStageId: f.currentStageId,
+        pendingStageId: f.pendingStageId,
+        barInStage: f.barInStage,
+      });
+    });
+
+    // 120 BPM => cps = 0.5 => 1 bar = 2.0s, 4 bars = 8.0s
+    const doc = getBerlinDoc();
+    doc.meta.bpm = 120;
+    doc.transport.stageQuantize = 'bar';
+    doc.transport.activeStageId = 'main';
+
+    await engine.start(doc);
+    const mockCtx = env.contexts[0];
+    const evalSpy = vi.spyOn(strudelCore, 'evaluate');
+
+    // Case 1: nowCycle === 0 right after start()
+    engine.queueStage('build');
+    await vi.advanceTimersByTimeAsync(5);
+
+    expect(frames[frames.length - 1].currentStageId).toBe('build');
+    expect(frames[frames.length - 1].pendingStageId).toBeNull();
+    expect(evalSpy).toHaveBeenCalledTimes(1);
+
+    // Case 2: advance clock in 100ms ticks to exact bar boundary nowCycle === 4.0
+    evalSpy.mockClear();
+    for (let step = 1; step <= 80; step++) {
+      mockCtx.currentTime = Number((step * 0.1).toFixed(4));
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    // At t = 8.0, lastBegin = 4.075, lastTick = 8.16, clock.duration = 0.05;
+    // advancing mockCtx.currentTime to 8.06 yields cyclist.now() === 4.0000000
+    mockCtx.currentTime = 8.06;
+
+    engine.queueStage('outro');
+    await vi.advanceTimersByTimeAsync(5);
+
+    expect(frames[frames.length - 1].currentStageId).toBe('outro');
+    expect(frames[frames.length - 1].pendingStageId).toBeNull();
+    expect(evalSpy).toHaveBeenCalledTimes(1);
+    // outro has kick-main + hat-main, without acid-main
+    expect(evalSpy.mock.calls[0][0]).toContain('kick-main');
+    expect(evalSpy.mock.calls[0][0]).not.toContain('acid-main');
+
+    evalSpy.mockRestore();
+    unsub();
+    engine.dispose();
+  });
+
+  it('pre-arms FLOW and quantized stage transitions so querying [transitionCycle - 0.1, transitionCycle + 0.25) emits the new stage downbeat at cycle === transitionCycle', async () => {
+    strudelMini.miniAllStrings();
+    await strudelCore.evalScope(strudelCore, strudelMini, strudelTonal, {
+      setcps: () => strudelCore.silence,
+      setCps: () => strudelCore.silence,
+    });
+
+    const doc = getBerlinDoc();
+    const introPlan = compileStageForLive(doc, 'intro', 0);
+    const mainPlan = compileStageForLive(doc, 'main', 8);
+
+    const introEval = await strudelCore.evaluate(introPlan.code, transpiler);
+    const mainEval = await strudelCore.evaluate(mainPlan.code, transpiler);
+    expect(strudelCore.isPattern(introEval.pattern)).toBe(true);
+    expect(strudelCore.isPattern(mainEval.pattern)).toBe(true);
+
+    const transitionCycle = 8;
+    const transitionPat = createQuantizedTransitionPattern(
+      strudelCore.Pattern,
+      introEval.pattern as strudelCore.Pattern,
+      mainEval.pattern as strudelCore.Pattern,
+      transitionCycle,
+    );
+
+    const haps = transitionPat
+      .queryArc(transitionCycle - 0.1, transitionCycle + 0.25)
+      .filter((h) => h.hasOnset());
+
+    const downbeatHaps = haps.filter(
+      (h) => Math.abs((h.whole?.begin.valueOf() ?? -1) - transitionCycle) < 1e-6,
+    );
+    expect(downbeatHaps.length).toBeGreaterThan(0);
+    // acid-main is only wired in main (not intro) and must fire right at cycle === 8
+    expect(downbeatHaps.some((h) => h.value._nodeId === 'kick-main')).toBe(true);
+    expect(downbeatHaps.some((h) => h.value._nodeId === 'acid-main')).toBe(true);
+
+    // End-to-end FLOW pre-arming check inside LiveStudioEngine
+    vi.useFakeTimers();
+    const env = installWebAudioGlobals();
+    cleanupGlobals = env.cleanup;
+
+    const flowDoc: PatchDocument = {
+      ...doc,
+      meta: { ...doc.meta, bpm: 120 },
+      transport: {
+        ...doc.transport,
+        playMode: 'flow',
+        activeStageId: 'intro',
+      },
+      nodes: doc.nodes.map((n) =>
+        n.kind === 'stage' && n.id === 'intro' ? ({ ...n, bars: 4 } satisfies StageNode) : n,
+      ),
+    };
+
+    const engine = createLiveStudioEngine();
+    const frames: Array<{
+      currentStageId: string;
+      barInStage: number;
+      activeVoicePulses: Record<string, number>;
+    }> = [];
+    const unsub = engine.subscribeVisualFrame((f) => {
+      frames.push({
+        currentStageId: f.currentStageId,
+        barInStage: f.barInStage,
+        activeVoicePulses: { ...f.activeVoicePulses },
+      });
+    });
+
+    await engine.start(flowDoc);
+    const mockCtx = env.contexts[0];
+    const evalSpy = vi.spyOn(strudelCore, 'evaluate');
+
+    // 120 BPM => 1 bar = 2s, 4 bars = 8s. Advance to t = 7.0s (cycle ~ 3.5, before transitionCycle=4)
+    for (let step = 1; step <= 70; step++) {
+      mockCtx.currentTime = Number((step * 0.1).toFixed(4));
+      await vi.advanceTimersByTimeAsync(100);
+    }
+
+    // Build stage should already be pre-evaluated BEFORE crossing cycle 4.0
+    expect(frames[frames.length - 1].currentStageId).toBe('intro');
+    expect(evalSpy.mock.calls.some(([code]) => code.includes('acid-main') && code.includes('.late(4)'))).toBe(true);
+
+    // Gate crossfade for 'build' is pre-scheduled inside the lookahead window before crossing t=8.0
+    for (let step = 71; step <= 79; step++) {
+      mockCtx.currentTime = Number((step * 0.1).toFixed(4));
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    const scheduledFutureGateRamp = mockCtx.gains.some((g) =>
+      g.gain.events.some(
+        (e) => e.method === 'linearRampToValueAtTime' && e.value === 1 && e.time >= 8.0,
+      ),
+    );
+    expect(scheduledFutureGateRamp).toBe(true);
+
+    // Continue across transitionCycle = 4.0 (t = 7.9s -> 8.2s)
+    for (let step = 80; step <= 82; step++) {
+      mockCtx.currentTime = Number((step * 0.1).toFixed(4));
+      await vi.advanceTimersByTimeAsync(100);
+    }
+
+    expect(frames[frames.length - 1].currentStageId).toBe('build');
+    expect(frames[frames.length - 1].barInStage).toBe(0);
+    // acid-main downbeat at cycle 4.0 (t ~ 8.05s) must have fired
+    expect(frames.some((f) => f.currentStageId === 'build' && (f.activeVoicePulses['acid-main'] ?? 0) > 0)).toBe(true);
+
+    evalSpy.mockRestore();
+    unsub();
+    engine.dispose();
   });
 });

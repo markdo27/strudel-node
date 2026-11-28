@@ -71,6 +71,7 @@ declare module '@strudel/core' {
   export class Cyclist {
     started: boolean;
     cps: number;
+    latency: number;
     pattern: StrudelPattern | undefined;
     constructor(options: CyclistOptions);
     now(): number;

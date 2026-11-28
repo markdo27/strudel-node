@@ -18,15 +18,10 @@ import { usePatchStore } from '../store/usePatchStore';
 import { AddStagePanel } from './AddStagePanel';
 import { SignalCableEdge } from './edges/SignalCableEdge';
 import { SpineLinkEdge } from './edges/SpineLinkEdge';
-import {
-  useDeleteShortcut,
-  useFxSpliceDrag,
-  useMeasuredSizes,
-  usePresetDrop,
-  useStableTopology,
-} from './graph/canvas-hooks';
+import { useDeleteShortcut, useFxSpliceDrag, useMeasuredSizes, useStableTopology } from './graph/canvas-hooks';
 import type { StudioFlowEdge, StudioFlowNode } from './graph/flow-types';
 import { resolveFocusStageId } from './graph/highlight';
+import { usePresetDrop } from './graph/preset-drop';
 import { useDeepPanelPush } from './graph/useDeepPanelPush';
 import { useFlowGraph } from './graph/useFlowGraph';
 import { isControlTarget, releaseFocusAfterPointerClick } from './keyboard';

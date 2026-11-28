@@ -1,0 +1,27 @@
+.modal-backdrop { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 24px; background: #050506c9; backdrop-filter: blur(5px); }
+.export-modal { display: flex; flex-direction: column; width: 640px; max-width: 100%; max-height: calc(100vh - 48px); border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); box-shadow: 0 20px 90px #000c; }
+.modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; padding: 18px 22px; border-bottom: 1px solid var(--line); }
+.modal-head h2 { margin: 0; font-size: 17px; font-weight: 500; letter-spacing: -.015em; }
+.modal-close { padding: 4px 8px; color: var(--ink-2); background: transparent; }
+.modal-body { overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.export-section { padding: 18px 22px 20px; border-bottom: 1px solid var(--line); }
+.export-section:last-child { border-bottom: none; }
+.export-section h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+.export-section p { margin: 0 0 14px; color: var(--ink-2); font-size: 12px; line-height: 1.55; }
+.export-section .modal-note { font-size: 11px; color: var(--ink-3); margin-top: 10px; }
+.export-actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.export-options { display: flex; flex-direction: column; gap: 9px; margin: 14px 0 18px; }
+.export-options label { display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; }
+.export-options input { accent-color: var(--accent); margin: 0; width: 14px; height: 14px; }
+.export-section .modal-banner { margin: 12px 0 0; color: var(--ink-2); font-size: 11px; }
+.export-section .is-error { color: var(--accent); padding: 9px 11px; border-left: 2px solid var(--accent); background: var(--accent-dim); }
+.share-field, .pattern-field { display: block; width: 100%; margin: 12px 0; padding: 10px; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--well); color: var(--ink-2); font: 11px/1.5 var(--mono); }
+.pattern-field { min-height: 140px; max-height: 260px; resize: vertical; }
+.pattern-toggle { display: flex; justify-content: space-between; gap: 20px; align-items: center; border: none; color: var(--ink-2); background: transparent; cursor: pointer; width: 100%; padding: 0; font: 11px var(--mono); text-align: left; }
+.pattern-section p { margin-top: 13px; }
+.recording-status { font: 11px var(--mono); color: var(--accent); }
+.export-progress-wrap { margin-top: 15px; }
+.export-progress-text { display: flex; justify-content: space-between; gap: 10px; color: var(--ink-2); font: 10px/1.5 var(--mono); margin-bottom: 7px; }
+.export-progress { height: 4px; border-radius: 2px; overflow: hidden; background: var(--line); }
+.export-progress > span { display: block; height: 100%; background: var(--accent); transition: width .2s ease; }
+@media (prefers-reduced-motion: reduce) { .export-progress > span { transition: none; } .modal-backdrop { backdrop-filter: none; } }

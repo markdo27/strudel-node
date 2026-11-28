@@ -5,16 +5,24 @@ import './styles/canvas.css';
 import './styles/node-cards.css';
 import './styles/stage-cards.css';
 import './styles/overlays.css';
-import { useEffect, type ReactNode } from 'react';
+import './styles/presets.css';
+import './styles/export.css';
+import { useEffect, useState, type ReactNode } from 'react';
 import { liveEngine, preloadAudioModules } from './audio/live-engine';
 import { CanvasStage } from './components/CanvasStage';
 import { DesktopNotice } from './components/DesktopNotice';
+import { ExportModal } from './components/ExportModal';
+import { PresetDrawer } from './components/PresetDrawer';
+import { SmartGuidePill } from './components/SmartGuidePill';
+import { useRecordingSnapshot } from './components/export/recording-store';
 import { isLayoutOnlyChange } from './components/graph/highlight';
-import { isEditableTarget, isSpaceKey, resolveShortcut, shouldToggleOnSpace } from './components/keyboard';
+import { hasOpenModal, isEditableTarget, isSpaceKey, resolveShortcut, shouldToggleOnSpace } from './components/keyboard';
 import { togglePlayback } from './components/playback';
 import { ToastBanner } from './components/ToastBanner';
 import { TransportBar } from './components/TransportBar';
 import { publishFrame } from './components/visual-bus';
+import { EXPORT_LABELS } from './components/ui-labels';
+import { exportAbletonProjectZip } from './export/ableton-export';
 import { usePatchStore } from './store/usePatchStore';
 
 const ENGINE_ERROR_TOAST = 'The audio engine hit a problem and kept going. Details are in the browser console.';
@@ -83,7 +91,7 @@ function useGlobalShortcuts(): void {
         if (resolveShortcut(event) === 'togglePlay') void togglePlayback();
         return;
       }
-      if (isEditableTarget(event.target)) return;
+      if (hasOpenModal() || isEditableTarget(event.target)) return;
       const action = resolveShortcut(event);
       if (action === 'undo') {
         event.preventDefault();
@@ -111,16 +119,19 @@ interface AppProps {
 }
 
 export function App({ transportActions }: AppProps = {}) {
+  const [exportOpen, setExportOpen] = useState(false);
+  const { recording } = useRecordingSnapshot();
   useEngineBridge();
   useGlobalShortcuts();
   usePreloadAudioModules();
   return (
     <div className="app">
-      <TransportBar actions={transportActions} />
+      <TransportBar actions={<>{transportActions}<button type="button" className={`btn ${recording ? 'active' : 'accent'}`} title={EXPORT_LABELS.openTitle} onClick={() => setExportOpen(true)}>{recording ? EXPORT_LABELS.openRecording : EXPORT_LABELS.open}</button></>} />
       <div className="workspace">
-        {/* Task 9: the preset drawer and smart guide pill mount here, beside the canvas. */}
-        <CanvasStage />
+        <PresetDrawer />
+        <div className="canvas-workspace"><CanvasStage /><SmartGuidePill /></div>
       </div>
+      {exportOpen ? <ExportModal onClose={() => setExportOpen(false)} exporter={exportAbletonProjectZip} /> : null}
       <ToastBanner />
       <DesktopNotice />
     </div>

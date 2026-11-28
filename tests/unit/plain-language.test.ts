@@ -8,7 +8,10 @@ import {
   ROLE_BADGES,
   type ControlDef,
 } from '../../src/components/nodes/knob-defs';
+import { DRAWER_TABS, drawerItemsForTab } from '../../src/components/drawer/preset-catalog';
 import { ALL_UI_LABELS } from '../../src/components/ui-labels';
+import { computeSmartGuide } from '../../src/model/smart-guide';
+import { analyzeTopology } from '../../src/model/topology';
 import { SOUND_PRESETS } from '../../src/presets/sound-presets';
 import { STARTER_RIGS } from '../../src/presets/starter-rigs';
 import { TRANSITION_KITS } from '../../src/presets/transition-kits';
@@ -72,6 +75,32 @@ function presetAndRigNames(): string[] {
   return [...SOUND_PRESETS.map((preset) => preset.name), ...TRANSITION_KITS.map((kit) => kit.name), ...rigs];
 }
 
+/** Descriptions the preset drawer shows under each card name. */
+function drawerTexts(): string[] {
+  const items = DRAWER_TABS.flatMap((tab) =>
+    (['intro', 'build', 'main', 'break', 'outro'] as const).flatMap((kind) => drawerItemsForTab(tab, kind, [])),
+  );
+  return [
+    ...SOUND_PRESETS.map((preset) => preset.description),
+    ...TRANSITION_KITS.map((kit) => kit.description),
+    ...STARTER_RIGS.map((rig) => rig.description),
+    ...items.flatMap((item) => [item.name, item.description, item.tag]),
+  ];
+}
+
+/** Every hint and quick-add button the smart guide pill can show, for each starter set and stage. */
+function smartGuideTexts(): string[] {
+  return STARTER_RIGS.flatMap((rig) => {
+    const doc = rig.build();
+    const topology = analyzeTopology(doc);
+    return doc.stageOrder.flatMap((stageId) => {
+      const focused = { ...doc, transport: { ...doc.transport, activeStageId: stageId } };
+      const advice = computeSmartGuide(focused, topology);
+      return [advice.message, advice.quickAction?.label ?? ''].filter(Boolean);
+    });
+  });
+}
+
 // Vitest runs from the project root (the jsdom environment has no file: URL for this module).
 const COMPONENTS_DIR = join(process.cwd(), 'src', 'components');
 
@@ -132,6 +161,22 @@ describe('plain-language labels', () => {
 
   it('preset, kit, starter set and card names use no code or DSP words', () => {
     expect(findJargon(presetAndRigNames())).toEqual([]);
+  });
+
+  it('drawer descriptions, tags and smart guide hints use no code or DSP words', () => {
+    const drawer = drawerTexts();
+    const guide = smartGuideTexts();
+    expect(drawer.length).toBeGreaterThan(40);
+    expect(guide.length).toBeGreaterThan(STARTER_RIGS.length * 5);
+    expect(findJargon([...drawer, ...guide])).toEqual([]);
+  });
+
+  it('the export dialog keeps its two allowed technical names', () => {
+    const labels = collectStrings(ALL_UI_LABELS);
+    expect(labels).toContain('Copy Strudel Pattern');
+    expect(labels).toContain('Include Master Mix (-14 LUFS)');
+    expect(labels).toContain('Export Ableton Live 12 Project (.zip)');
+    expect(labels).toContain('Ableton export arrives in the next build');
   });
 
   it('components take every visible word from a label constant', () => {

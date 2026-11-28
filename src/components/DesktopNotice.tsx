@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { NOTICE_LABELS as L } from './ui-labels';
 
 /** Below this width the canvas gets too cramped to patch comfortably. */
@@ -17,22 +17,54 @@ function isNarrow(): boolean {
   return window.matchMedia(NARROW_QUERY).matches;
 }
 
-export function DesktopNotice() {
-  const narrow = useSyncExternalStore(subscribe, isNarrow, () => false);
-  const [dismissed, setDismissed] = useState(false);
-  if (!narrow || dismissed) return null;
+function DesktopPrompt({ onDismiss }: { onDismiss: () => void }) {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const modalRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const previous = document.activeElement;
+    const focusButton = () => buttonRef.current?.focus();
+    focusButton();
+    const containFocus = (event: FocusEvent) => {
+      if (!modalRef.current?.contains(event.target as Node)) focusButton();
+    };
+    document.addEventListener('focusin', containFocus);
+    return () => {
+      document.removeEventListener('focusin', containFocus);
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+    };
+  }, []);
   return (
-    <div className="desktop-notice" role="dialog" aria-modal="true" aria-labelledby="desktop-notice-title">
+    <div
+      ref={modalRef}
+      className="desktop-notice"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="desktop-notice-title"
+      onKeyDown={(event) => {
+        // The notice has one control. Keep Tab here and all other keys off the studio shortcuts.
+        event.stopPropagation();
+        if (event.key === 'Tab') {
+          event.preventDefault();
+          buttonRef.current?.focus();
+        }
+      }}
+    >
       <div className="desktop-notice-card">
         <span className="brand-dot" aria-hidden="true" />
         <h2 id="desktop-notice-title">{L.title}</h2>
         <p>{L.body(DESKTOP_MIN_WIDTH)}</p>
-        <button type="button" className="btn" autoFocus onClick={() => setDismissed(true)}>
+        <button ref={buttonRef} type="button" className="btn" onClick={onDismiss}>
           {L.continue}
         </button>
       </div>
     </div>
   );
+}
+
+export function DesktopNotice() {
+  const narrow = useSyncExternalStore(subscribe, isNarrow, () => false);
+  const [dismissed, setDismissed] = useState(false);
+  return narrow && !dismissed ? <DesktopPrompt onDismiss={() => setDismissed(true)} /> : null;
 }
 
 export default DesktopNotice;

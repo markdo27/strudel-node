@@ -363,6 +363,31 @@ function isReachable(from: MockAudioNode, target: MockAudioNode): boolean {
   return false;
 }
 
+/** Sum only the instantaneous dry paths; delay/convolver outputs have no dry contribution. */
+function dryTransfer(from: MockAudioNode, target: MockAudioNode, atTime = 0): number {
+  const walk = (node: MockAudioNode, seen: ReadonlySet<MockAudioNode>): number => {
+    if (node === target) return 1;
+    if (seen.has(node) || node instanceof MockDelayNode || node instanceof MockConvolverNode) return 0;
+    const nextSeen = new Set(seen).add(node);
+    let gain = node instanceof MockGainNode ? node.gain.value : 1;
+    if (node instanceof MockGainNode) {
+      for (const event of node.gain.events) {
+        if (event.value !== undefined && event.time <= atTime) gain = event.value;
+      }
+    }
+    let downstream = 0;
+    for (const next of node.connectedTo) if (next instanceof MockAudioNode) downstream += walk(next, nextSeen);
+    return gain * downstream;
+  };
+  return walk(from, new Set());
+}
+
+function zeroMixDelay(): TapeDelayFxNode {
+  return { id: 'delay', kind: 'fx', fxType: 'tapeDelay', label: 'Delay', presetId: 'fx-tape-delay',
+    position: { x: 400, y: 100 }, bypassed: false,
+    params: { sync: '3/16', echoes: 0, mix: 0, darkness: 0.5 } };
+}
+
 function makeKick(id = 'kick', orbitId = 1): KickSoundNode {
   return {
     id,
@@ -503,6 +528,67 @@ function makeDoc(
     edges,
   };
 }
+
+describe('mixed AUTO SEND dry routing', () => {
+  it('keeps Kick dry once and Acid inline when both feed the same delay', () => {
+    const ctx = new MockAudioContext();
+    const graph = createFxAudioGraph(ctx.asBaseAudioContext(), ctx.destination as unknown as AudioNode);
+    const doc = makeDoc([makeKick(), makeAcid(), zeroMixDelay(), makeStage('main'), makeMaster()], [
+      { id: 'direct', source: 'kick', target: 'main' },
+      { id: 'kick-delay', source: 'kick', target: 'delay' },
+      { id: 'acid-delay', source: 'acid', target: 'delay' },
+      { id: 'delay-main', source: 'delay', target: 'main' },
+    ], { activeStageId: 'main' });
+    graph.syncTopology(doc, analyzeTopology(doc));
+    expect(dryTransfer(graph.getOrbitInput(1) as unknown as MockAudioNode, ctx.destination)).toBeCloseTo(1);
+    expect(dryTransfer(graph.getOrbitInput(2) as unknown as MockAudioNode, ctx.destination)).toBeCloseTo(1);
+    expect(ctx.delays).toHaveLength(1);
+    graph.dispose();
+  });
+
+  it('chooses send vs inline dry per stage even when the shared delay feeds another FX', () => {
+    const ctx = new MockAudioContext();
+    const graph = createFxAudioGraph(ctx.asBaseAudioContext(), ctx.destination as unknown as AudioNode);
+    const filter: FilterFxNode = { id: 'filter', kind: 'fx', fxType: 'filter', label: 'Filter', presetId: 'fx-filter',
+      position: { x: 500, y: 100 }, bypassed: true, params: { mode: 'lowpass', tone: 1, resonance: 0, autoMove: 0 } };
+    const doc = makeDoc([makeKick(), zeroMixDelay(), filter, makeStage('main'), makeStage('build'), makeMaster()], [
+      { id: 'direct', source: 'kick', target: 'main' },
+      { id: 'kick-delay', source: 'kick', target: 'delay' },
+      { id: 'delay-filter', source: 'delay', target: 'filter' },
+      { id: 'filter-main', source: 'filter', target: 'main' },
+      { id: 'delay-build', source: 'delay', target: 'build' },
+    ], { activeStageId: 'main', stageOrder: ['main', 'build'] });
+    graph.syncTopology(doc, analyzeTopology(doc));
+    const input = graph.getOrbitInput(1) as unknown as MockAudioNode;
+    expect(dryTransfer(input, ctx.destination)).toBeCloseTo(1);
+    graph.setActiveStageGate('build', 1);
+    expect(dryTransfer(input, ctx.destination, 2)).toBeCloseTo(1);
+    graph.scheduleOfflineAutomation(doc, analyzeTopology(doc), 120, []);
+    expect(dryTransfer(input, ctx.destination, 17)).toBeCloseTo(1);
+    graph.dispose();
+  });
+
+  it('refreshes live Duck controls without rebuilding or disconnecting the graph', () => {
+    const ctx = new MockAudioContext();
+    const graph = createFxAudioGraph(ctx.asBaseAudioContext(), ctx.destination as unknown as AudioNode);
+    const acid = makeAcid();
+    const doc = makeDoc([acid, makeStage('main'), makeMaster()], [{ id: 'a-main', source: 'acid', target: 'main' }]);
+    graph.syncTopology(doc, analyzeTopology(doc));
+    const input = graph.getOrbitInput(acid.orbitId) as unknown as MockAudioNode;
+    const ducker = [...input.connectedTo][0] as MockGainNode;
+    const gainCount = ctx.gains.length;
+    graph.updateSoundParams({ ...acid, params: { ...acid.params, duckDepth: 1 } });
+    graph.triggerSidechain(1, 120);
+    expect(ducker.gain.events.some((event) => event.method === 'exponentialRampToValueAtTime' && event.value === 0.01)).toBe(true);
+    graph.updateSoundParams({ ...acid, params: { ...acid.params, duckDepth: 0 } });
+    const before = ducker.gain.events.length;
+    graph.triggerSidechain(2, 120);
+    expect(ducker.gain.events).toHaveLength(before);
+    expect(ctx.gains).toHaveLength(gainCount);
+    expect(input.disconnectCalls).toBe(0);
+    graph.dispose();
+  });
+});
 
 describe('pure DSP math helpers', () => {
   it('computeRiserFrequency handles openUp, closeDown, tensionRise and safely clamps out-of-range and NaN inputs', () => {
@@ -1279,12 +1365,9 @@ describe('FxAudioGraph', () => {
     );
     sendGraph.syncTopology(sendDoc, analyzeTopology(sendDoc));
     const sendRumbleConv = sendCtx.convolvers[0];
-    // Rumble's input connects to convolver AND dryGain; dryGain must have gain.value === 0
-    const rumbleInput = sendCtx.gains.find((g) => g.connectedTo.has(sendRumbleConv))!;
-    const rumbleDryGain = Array.from(rumbleInput.connectedTo).find(
-      (n): n is MockGainNode => n instanceof MockGainNode,
-    )!;
-    expect(rumbleDryGain.gain.value).toBe(0);
+    expect(sendRumbleConv).toBeDefined();
+    // The source-specific dry feed is muted while its wet convolution remains connected.
+    expect(dryTransfer(sendGraph.getOrbitInput(1) as unknown as MockAudioNode, sendDest as unknown as MockAudioNode)).toBeCloseTo(1);
     sendGraph.dispose();
   });
 

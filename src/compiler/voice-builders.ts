@@ -398,6 +398,7 @@ function buildDarkPadVoice(node: DarkPadSoundNode, meta: PatchMeta): string {
   const release = clamp(params.release, 0, 1);
   const detune = clamp(params.detune, 0, 1);
   const hpTrim = clamp(params.hpTrim, 0, 1);
+  const space = clamp(params.space, 0, 1);
 
   const lpfBase = 240 + Math.pow(1 - darkness, 1.6) * 3800;
   const hpfHz = fmt(90 + hpTrim * 520);
@@ -442,7 +443,8 @@ function buildDarkPadVoice(node: DarkPadSoundNode, meta: PatchMeta): string {
     lpfPart = `.lpf(${fmt(lpfBase)})`;
   }
 
-  const body = `note("${chordMini}")${structPart}.s('supersaw').detune(${detuneAmt})${lpfPart}.hpf(${hpfHz})${envPart}.gain(${gainVal})`;
+  const roomPart = space > 0.02 ? `.room(${fmt(space * 0.85)}).roomsize(${fmt(0.35 + space * 0.6)})` : '';
+  const body = `note("${chordMini}")${structPart}.s('supersaw').detune(${detuneAmt})${lpfPart}.hpf(${hpfHz})${envPart}.gain(${gainVal})${roomPart}`;
   return wrapWithNodeMeta(body, node, false, meta.swing);
 }
 

@@ -24,6 +24,7 @@ export interface FxAudioGraph {
   syncTopology(doc: PatchDocument, topology: TopologyAnalysis): void;
   getOrbitInput(orbitId: number): GainNode;
   updateFxParam(fxNodeId: string, params: FxNode['params'], bpm: number, atTime?: number): void;
+  updateSoundParams(node: SoundNode, atTime?: number): void;
   setActiveStageGate(stageId: string, atTime?: number): void;
   updateStageProgress(stageId: string, progress01: number, atTime?: number): void;
   scheduleChopGate(startTime: number, durationSec: number, bpm: number): void;
@@ -590,7 +591,6 @@ function createRumbleFxInstance(
   const wetGain = createStereoGain(ctx, 0);
   const combinedOut = createStereoGain(ctx, 1);
 
-  input.connect(dryGain);
   input.connect(convolver);
   convolver.connect(lpf);
   lpf.connect(duckerGain);
@@ -703,7 +703,6 @@ function createTapeDelayFxInstance(
   const wetGain = createStereoGain(ctx, 0);
   const combinedOut = createStereoGain(ctx, 1);
 
-  input.connect(dryGain);
   input.connect(delay);
   delay.connect(lpFilter);
   lpFilter.connect(feedbackGain);
@@ -805,7 +804,6 @@ function createHallSpaceFxInstance(
   const wetGain = createStereoGain(ctx, 0);
   const combinedOut = createStereoGain(ctx, 1);
 
-  input.connect(dryGain);
   input.connect(hpf);
   hpf.connect(convolver);
   convolver.connect(wetGain);
@@ -1079,6 +1077,10 @@ export function createFxAudioGraph(
   /** Per-gate crossfade log, so a cancelled future ramp restarts from the value actually playing. */
   const stageGateRamps = new Map<string, readonly GateRamp[]>();
   const stageRiserIds = new Map<string, string[]>();
+  // Shared FX process their summed wet input once. Raw sound dry feeds stay separate so
+  // a parallel Kick can be a send while an Acid through that same FX stays inline.
+  const dryRoutes = new Map<string, { gain: GainNode; stages: ReadonlySet<string> }>();
+  const dryRouteRamps = new Map<string, readonly GateRamp[]>();
 
   let currentDoc: PatchDocument | null = null;
   let activeStageId = '';
@@ -1115,6 +1117,9 @@ export function createFxAudioGraph(
     stageGates.clear();
     stageGateRamps.clear();
     stageRiserIds.clear();
+    for (const route of dryRoutes.values()) safeDisconnect(route.gain);
+    dryRoutes.clear();
+    dryRouteRamps.clear();
   };
 
   const setActiveStageGate = (stageId: string, atTime?: number): void => {
@@ -1131,6 +1136,16 @@ export function createFxAudioGraph(
       gate.gain.linearRampToValueAtTime(target, t + STAGE_CROSSFADE_SEC);
       const next: GateRamp = { at: t, from: startVal, to: target };
       stageGateRamps.set(id, governing ? [governing, next] : [next]);
+    }
+    for (const [id, route] of dryRoutes) {
+      const target = route.stages.has(stageId) ? 1 : 0;
+      const governing = rampGoverningAt(dryRouteRamps.get(id) ?? [], t);
+      const startVal = governing ? rampValueAt(governing, t) : route.gain.gain.value;
+      route.gain.gain.cancelScheduledValues(t);
+      route.gain.gain.setValueAtTime(startVal, t);
+      route.gain.gain.linearRampToValueAtTime(target, t + STAGE_CROSSFADE_SEC);
+      const next: GateRamp = { at: t, from: startVal, to: target };
+      dryRouteRamps.set(id, governing ? [governing, next] : [next]);
     }
   };
 
@@ -1179,8 +1194,7 @@ export function createFxAudioGraph(
     const reachableSoundIds = new Set<string>();
     const reachableFxIds = new Set<string>();
     const edgePairs = new Map<string, { source: string; target: string }>();
-    const fxAutoSendInStage = new Map<string, boolean>();
-    const fxAllAutoSend = new Map<string, boolean>();
+    const dryStagesBySoundEdge = new Map<string, Set<string>>();
 
     const recordEdge = (source: string, target: string) => {
       const key = `${source}=>${target}`;
@@ -1200,6 +1214,11 @@ export function createFxAudioGraph(
             recordEdge(path.soundNodeId, stageId);
           } else {
             recordEdge(path.soundNodeId, path.fxChainIds[0]);
+            const firstFx = path.fxChainIds[0];
+            const dryKey = `${path.soundNodeId}=>${firstFx}`;
+            let dryStages = dryStagesBySoundEdge.get(dryKey);
+            if (!dryStages) { dryStages = new Set(); dryStagesBySoundEdge.set(dryKey, dryStages); }
+            if (!path.autoSendFxIds.has(firstFx)) dryStages.add(stageId);
           }
         }
 
@@ -1212,20 +1231,10 @@ export function createFxAudioGraph(
             risersForStage.add(fxId);
           }
 
-          const isSendHere = path.autoSendFxIds.has(fxId);
-          const prevGlobal = fxAllAutoSend.get(fxId);
-          fxAllAutoSend.set(fxId, prevGlobal === undefined ? isSendHere : prevGlobal && isSendHere);
-
           if (i < path.fxChainIds.length - 1) {
             recordEdge(fxId, path.fxChainIds[i + 1]);
           } else {
             recordEdge(fxId, stageId);
-            const stageEdgeKey = `${fxId}=>${stageId}`;
-            const prevStageSend = fxAutoSendInStage.get(stageEdgeKey);
-            fxAutoSendInStage.set(
-              stageEdgeKey,
-              prevStageSend === undefined ? isSendHere : prevStageSend && isSendHere,
-            );
           }
         }
       }
@@ -1259,7 +1268,6 @@ export function createFxAudioGraph(
     for (const fxId of reachableFxIds) {
       const fxNode = nodeById.get(fxId);
       if (!fxNode || fxNode.kind !== 'fx') continue;
-      const isAutoSendGlobal = fxAllAutoSend.get(fxId) ?? false;
 
       let instance: FxInstance;
       switch (fxNode.fxType) {
@@ -1270,13 +1278,13 @@ export function createFxAudioGraph(
           instance = createFilterRiserFxInstance(ctx, fxNode);
           break;
         case 'rumble':
-          instance = createRumbleFxInstance(ctx, fxNode, isAutoSendGlobal);
+          instance = createRumbleFxInstance(ctx, fxNode, false);
           break;
         case 'tapeDelay':
-          instance = createTapeDelayFxInstance(ctx, fxNode, doc.meta.bpm, isAutoSendGlobal);
+          instance = createTapeDelayFxInstance(ctx, fxNode, doc.meta.bpm, false);
           break;
         case 'hallSpace':
-          instance = createHallSpaceFxInstance(ctx, fxNode, isAutoSendGlobal);
+          instance = createHallSpaceFxInstance(ctx, fxNode, false);
           break;
         case 'driveChop':
           instance = createDriveChopFxInstance(ctx, fxNode);
@@ -1295,18 +1303,27 @@ export function createFxAudioGraph(
 
       if (sourceSound && targetFx) {
         sourceSound.output.connect(targetFx.input);
+        if (targetFx.inlineDryOut) {
+          const key = `${source}=>${target}`;
+          const stages = dryStagesBySoundEdge.get(key) ?? new Set<string>();
+          const initial = stages.has(desiredActive) ? 1 : 0;
+          const gain = createStereoGain(ctx, initial);
+          sourceSound.output.connect(gain);
+          gain.connect(targetFx.inlineDryOut);
+          dryRoutes.set(key, { gain, stages });
+          dryRouteRamps.set(key, [holdRamp(initial)]);
+        }
       } else if (sourceSound && targetStage) {
         sourceSound.output.connect(targetStage);
       } else if (sourceFx && targetFx) {
         sourceFx.combinedOut.connect(targetFx.input);
+        // An upstream FX return is already processed sound. Preserve it through the
+        // downstream mix; any original dry was removed at its first send FX.
+        if (targetFx.inlineDryOut) sourceFx.combinedOut.connect(targetFx.inlineDryOut);
       } else if (sourceFx && targetStage) {
         sourceFx.wetOut.connect(targetStage);
         if (sourceFx.inlineDryOut) {
-          const stageEdgeKey = `${source}=>${target}`;
-          const isAutoSendOnStage = fxAutoSendInStage.get(stageEdgeKey) ?? false;
-          if (!isAutoSendOnStage) {
-            sourceFx.inlineDryOut.connect(targetStage);
-          }
+          sourceFx.inlineDryOut.connect(targetStage);
         }
       }
     }
@@ -1324,6 +1341,18 @@ export function createFxAudioGraph(
     const nodeInDoc = currentDoc?.nodes.find((n) => n.id === fxNodeId);
     const bypassed = nodeInDoc?.kind === 'fx' ? nodeInDoc.bypassed : fx.bypassed;
     fx.updateParams(params, bypassed, bpm, atTime);
+  };
+
+  const updateSoundParams = (node: SoundNode, atTime?: number): void => {
+    const bus = soundBuses.get(node.id);
+    if (disposed || !bus) return;
+    const previousDepth = getSoundDuckDepth(bus.node);
+    bus.node = node;
+    if (previousDepth > 0.01 && getSoundDuckDepth(node) <= 0.01) {
+      const time = Number.isFinite(atTime) ? (atTime as number) : (ctx.currentTime || 0);
+      bus.duckerGain.gain.cancelScheduledValues(time);
+      bus.duckerGain.gain.setTargetAtTime(1, time, PARAM_SMOOTH_SEC);
+    }
   };
 
   const updateStageProgress = (stageId: string, progress01: number, atTime?: number): void => {
@@ -1403,6 +1432,11 @@ export function createFxAudioGraph(
         gate.gain.setValueAtTime(initVal, 0);
         stageGateRamps.set(id, [holdRamp(initVal)]);
       }
+      for (const [id, route] of dryRoutes) {
+        const initial = route.stages.has(firstId) ? 1 : 0;
+        route.gain.gain.setValueAtTime(initial, 0);
+        dryRouteRamps.set(id, [holdRamp(initial)]);
+      }
 
       for (let i = 1; i < stageWindows.length; i++) {
         const { stage, startSec } = stageWindows[i];
@@ -1459,6 +1493,7 @@ export function createFxAudioGraph(
     syncTopology,
     getOrbitInput,
     updateFxParam,
+    updateSoundParams,
     setActiveStageGate,
     updateStageProgress,
     scheduleChopGate,

@@ -14,6 +14,7 @@ import { analyzeTopology } from '../model/topology';
 import { TECHNO_SAMPLE_BASE_URL, TECHNO_SAMPLE_MAP } from '../presets/sample-manifest';
 import { getPresetById } from '../presets/sound-presets';
 import { createAudioContextNow, loadStrudelBundle, type StrudelBundle } from './audio-boot';
+import { assertLiveAudioAvailable } from './audio-session';
 import { createFxAudioGraph, type FxAudioGraph } from './fx-graph';
 import { createMasterBus, type MasterBus, type MasterLevels } from './master-bus';
 import { createStageSequencer, type StageSequencer } from './stage-sequencer';
@@ -357,6 +358,7 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
   /** Builds the master bus, FX graph and Strudel scope on the gesture-created context. */
   const prepareAudioGraph = async (): Promise<StrudelBundle> => {
     const bundle = await loadStrudelModules();
+    assertLiveAudioAvailable();
     const audio = ctx;
     if (disposed || !audio) return bundle;
 
@@ -388,6 +390,7 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
       });
     }
 
+    assertLiveAudioAvailable();
     bundle.webaudio.setAudioContext(audio);
     bundle.webaudio.setSuperdoughAudioController(controller);
 
@@ -398,6 +401,7 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
         // Worklet loading may fail in test environments; built-in Biquad/WebAudio still works
       }
     }
+    assertLiveAudioAvailable();
 
     if (!strudelScopeReady) {
       bundle.mini.miniAllStrings();
@@ -871,11 +875,15 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
     if (!doc || !doc.meta.autoSidechain || !fxGraph) return;
 
     const sound = doc.nodes.find((n) => n.id === nodeId);
+    const isInternalKickTimbreLayer =
+      val !== undefined &&
+      (val.s === 'sbd' || (typeof val.cutoff === 'number' && val.cutoff < 300));
     if (
       sound &&
       sound.kind === 'sound' &&
       sound.soundType === 'kick' &&
-      sound.params.sidechainTrigger
+      sound.params.sidechainTrigger &&
+      !isInternalKickTimbreLayer
     ) {
       if (!wasSidechainRecentlyTriggered(fireTime)) {
         recordSidechainTime(fireTime);
@@ -1060,6 +1068,7 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
   return {
     async start(doc: PatchDocument): Promise<void> {
       if (disposed) return;
+      assertLiveAudioAvailable();
       // No await before this line: the context must be created inside the user's gesture.
       const resumed = openContextInGesture();
       if (playing) {
@@ -1070,6 +1079,7 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
       currentDoc = doc;
 
       const bundle = await ensureAudioReady(resumed);
+      assertLiveAudioAvailable();
       if (disposed || runToken !== activeRunToken || !ctx || !fxGraph || !masterBus) {
         return;
       }
@@ -1211,6 +1221,11 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
         let chopModeOrBpmDirty = bpmChanged;
 
         for (const node of doc.nodes) {
+          if (node.kind === 'sound') {
+            const previous = prevById.get(node.id);
+            if (previous !== node) fxGraph.updateSoundParams(node, nowSec);
+            continue;
+          }
           if (node.kind !== 'fx') continue;
           const prevNode = prevById.get(node.id);
           const paramsChanged = !prevNode || prevNode.kind !== 'fx' || prevNode.params !== node.params;
@@ -1307,6 +1322,7 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
       scale: ScaleName,
     ): Promise<void> {
       if (disposed) return;
+      assertLiveAudioAvailable();
       const preset = getPresetById(presetId);
       if (!preset || preset.kind !== 'sound') {
         return;
@@ -1315,6 +1331,7 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
       // No await before this line: the context must be created inside the user's gesture.
       const resumed = openContextInGesture();
       const bundle = await ensureAudioReady(resumed);
+      assertLiveAudioAvailable();
       if (disposed || !ctx || !masterBus) return;
 
       if (controller) {
@@ -1370,6 +1387,7 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
       }
 
       if (disposed || !ctx) return;
+      assertLiveAudioAvailable();
 
       const now = ctx.currentTime;
       const startAt = now + 0.04;

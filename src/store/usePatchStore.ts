@@ -57,7 +57,8 @@ export interface PatchStoreState {
     targetStageId?: string,
     position?: NodePosition,
   ) => string | null;
-  addTransitionKit: (kitId: string, targetStageId: string) => string[];
+  /** With an anchor, the kit's cards line up to the right of that point (a canvas drop). */
+  addTransitionKit: (kitId: string, targetStageId: string, anchor?: NodePosition) => string[];
   spliceFxOntoEdge: (edgeId: string, fxPresetId: string) => string | null;
   /** Drops a free FX card already on the canvas into a cable. One undo step; cards untouched. */
   spliceExistingFx: (edgeId: string, fxId: string) => boolean;
@@ -128,6 +129,9 @@ function nextUniqueOrbitId(nodes: readonly StudioNode[]): number {
   }
   return orbit;
 }
+
+/** Gap between the cards of a kit dropped at one point on the canvas. */
+export const KIT_CARD_STEP_X = 320;
 
 function findNonOverlappingPosition(
   nodes: readonly StudioNode[],
@@ -377,7 +381,7 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
       return newNode.id;
     },
 
-    addTransitionKit: (kitId, targetStageId) => {
+    addTransitionKit: (kitId, targetStageId, anchor) => {
       const kit = TRANSITION_KITS.find((k) => k.id === kitId);
       if (!kit) {
         set({ toast: makeToast('warn', `Transition kit "${kitId}" was not found.`) });
@@ -398,10 +402,11 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
       for (const presetId of kit.presetIds) {
         const preset = getPresetById(presetId);
         if (!preset) continue;
+        const at = anchor ? { x: anchor.x + createdIds.length * KIT_CARD_STEP_X, y: anchor.y } : undefined;
         const created =
           preset.kind === 'sound'
-            ? buildSoundNodeFromPreset(preset, nodes)
-            : buildFxNodeFromPreset(preset, nodes);
+            ? buildSoundNodeFromPreset(preset, nodes, at)
+            : buildFxNodeFromPreset(preset, nodes, at);
         nodes.push(created);
         createdIds.push(created.id);
       }

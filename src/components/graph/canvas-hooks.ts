@@ -1,20 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { useReactFlow, type NodeChange, type OnNodeDrag } from '@xyflow/react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { NodeChange, OnNodeDrag } from '@xyflow/react';
 import type { PatchDocument } from '../../model/schema';
 import { analyzeTopology, type TopologyAnalysis } from '../../model/topology';
-import { getPresetById } from '../../presets/sound-presets';
 import { usePatchStore } from '../../store/usePatchStore';
 import { canDeleteSelection, resolveShortcut } from '../keyboard';
 import type { NodeSize } from './flow-graph';
 import type { StudioFlowNode } from './flow-types';
 import { isLayoutOnlyChange } from './highlight';
-import {
-  PRESET_DRAG_MIME,
-  findNearestCable,
-  isUnwiredFx,
-  type CableGeometry,
-  type Point,
-} from './splice';
+import { findNearestCable, isUnwiredFx, type CableGeometry, type Point } from './splice';
 
 /** Sizes used before React Flow has measured a card. */
 const FALLBACK_SIZE: Record<string, NodeSize> = {
@@ -62,11 +55,13 @@ export function useMeasuredSizes(): [ReadonlyMap<string, NodeSize>, (changes: No
   return [measured, applyDimensions];
 }
 
+/** The size a card of this kind has before React Flow measures it. */
+export function sizeForKind(kind: string | undefined): NodeSize {
+  return (kind && FALLBACK_SIZE[kind]) || DEFAULT_SIZE;
+}
+
 export function sizeOf(doc: PatchDocument, measured: ReadonlyMap<string, NodeSize>, nodeId: string): NodeSize {
-  const known = measured.get(nodeId);
-  if (known) return known;
-  const kind = doc.nodes.find((n) => n.id === nodeId)?.kind;
-  return (kind && FALLBACK_SIZE[kind]) ?? DEFAULT_SIZE;
+  return measured.get(nodeId) ?? sizeForKind(doc.nodes.find((n) => n.id === nodeId)?.kind);
 }
 
 /** Where each signal cable runs on the canvas: right edge of the source to left edge of the target. */
@@ -128,45 +123,6 @@ export function useFxSpliceDrag(measured: ReadonlyMap<string, NodeSize>): {
   );
 
   return { spliceEdgeId, onNodeDrag, onNodeDragStop };
-}
-
-/**
- * Drop target for preset cards dragged in from the preset drawer (Task 9).
- * FX dropped on a cable splice into it; anything else lands where it was dropped.
- */
-export function usePresetDrop(
-  measured: ReadonlyMap<string, NodeSize>,
-  focusStageId: string,
-): { onDragOver: (event: DragEvent) => void; onDrop: (event: DragEvent) => void } {
-  const { screenToFlowPosition } = useReactFlow();
-
-  const onDragOver = useCallback((event: DragEvent) => {
-    if (!event.dataTransfer.types.includes(PRESET_DRAG_MIME)) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'copy';
-  }, []);
-
-  const onDrop = useCallback(
-    (event: DragEvent) => {
-      const presetId = event.dataTransfer.getData(PRESET_DRAG_MIME);
-      if (!presetId) return;
-      event.preventDefault();
-      const preset = getPresetById(presetId);
-      if (!preset) return;
-      const store = usePatchStore.getState();
-      const position = screenToFlowPosition({ x: event.clientX, y: event.clientY });
-      if (preset.kind === 'fx') {
-        const edgeId = findNearestCable(position, cableGeometries(store.doc, measured));
-        if (edgeId) store.spliceFxOntoEdge(edgeId, presetId);
-        else store.addFxFromPreset(presetId, undefined, position);
-        return;
-      }
-      store.addSoundFromPreset(presetId, focusStageId, position);
-    },
-    [focusStageId, measured, screenToFlowPosition],
-  );
-
-  return { onDragOver, onDrop };
 }
 
 /**

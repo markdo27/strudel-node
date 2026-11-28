@@ -90,7 +90,6 @@ export function KeyControl() {
         value={rootNote}
         onChange={(event) => {
           usePatchStore.getState().updateMeta({ rootNote: event.currentTarget.value });
-          event.currentTarget.blur();
         }}
       >
         {ROOT_NOTES.map((note) => (
@@ -104,7 +103,6 @@ export function KeyControl() {
         value={scale}
         onChange={(event) => {
           usePatchStore.getState().updateMeta({ scale: event.currentTarget.value as ScaleName });
-          event.currentTarget.blur();
         }}
       >
         {SCALE_NAMES.map((name) => (
@@ -206,7 +204,6 @@ export function RigPicker() {
       onChange={(event) => {
         const rigId = event.currentTarget.value;
         if (rigId) usePatchStore.getState().loadRig(rigId);
-        event.currentTarget.blur();
       }}
     >
       {current ? null : <option value="">{rigName || TRANSPORT_LABELS.mySet}</option>}

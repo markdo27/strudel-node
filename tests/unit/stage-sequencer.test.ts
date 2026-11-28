@@ -19,6 +19,8 @@ import {
   createQuantizedTransitionPattern,
 } from '../../src/audio/live-engine';
 import { loadStrudelBundle, preloadAudioModules, type StrudelBundle } from '../../src/audio/audio-boot';
+import { acquireOfflineSession, isOfflineSessionBusy, OFFLINE_AUDIO_BUSY_MESSAGE } from '../../src/audio/audio-session';
+import * as fxGraphModule from '../../src/audio/fx-graph';
 
 function getBerlinDoc(): PatchDocument {
   const rig = STARTER_RIGS.find((r) => r.id === 'berlin-warehouse');
@@ -732,6 +734,47 @@ describe('LiveStudioEngine', () => {
     expect(() => engine.dispose()).not.toThrow();
   });
 
+  it('rejects Play and Preview while an offline export owns audio, without creating a context', async () => {
+    const env = installWebAudioGlobals();
+    cleanupGlobals = env.cleanup;
+    const engine = createLiveStudioEngine();
+    const release = acquireOfflineSession();
+    try {
+      expect(isOfflineSessionBusy()).toBe(true);
+      await expect(engine.start(getBerlinDoc())).rejects.toThrow(OFFLINE_AUDIO_BUSY_MESSAGE);
+      await expect(engine.previewPreset('kick-warehouse-909', 132, 'F', 'minor')).rejects.toThrow(OFFLINE_AUDIO_BUSY_MESSAGE);
+      expect(env.contexts).toHaveLength(0);
+    } finally { release(); release(); engine.dispose(); }
+    expect(isOfflineSessionBusy()).toBe(false);
+  });
+
+  it('refreshes a live sound Duck edit through the existing graph instead of rebuilding it', async () => {
+    vi.useFakeTimers();
+    const env = installWebAudioGlobals();
+    cleanupGlobals = env.cleanup;
+    const originalCreate = fxGraphModule.createFxAudioGraph;
+    let graph: fxGraphModule.FxAudioGraph | null = null;
+    const factory = vi.spyOn(fxGraphModule, 'createFxAudioGraph').mockImplementation((...args) => {
+      graph = originalCreate(...args);
+      return graph;
+    });
+    const engine = createLiveStudioEngine();
+    const doc = getBerlinDoc();
+    await engine.start(doc);
+    const activeGraph = graph as fxGraphModule.FxAudioGraph | null;
+    expect(activeGraph).not.toBeNull();
+    const update = vi.spyOn(activeGraph!, 'updateSoundParams');
+    const sync = vi.spyOn(activeGraph!, 'syncTopology');
+    const acid = doc.nodes.find((node) => node.kind === 'sound' && node.soundType === 'acid303');
+    if (!acid || acid.kind !== 'sound' || acid.soundType !== 'acid303') throw new Error('missing acid');
+    const changed = { ...acid, params: { ...acid.params, duckDepth: 0 } };
+    engine.syncDocument({ ...doc, nodes: doc.nodes.map((node) => node.id === acid.id ? changed : node) });
+    expect(update).toHaveBeenCalledWith(changed, env.contexts[0].currentTime);
+    expect(sync).not.toHaveBeenCalled();
+    expect(factory).toHaveBeenCalledTimes(1);
+    engine.dispose();
+  });
+
   /** A module loader that stays pending until the test opens the gate. */
   function gatedLoader(): { load: () => Promise<StrudelBundle>; open: () => void; resolved: () => boolean } {
     let open: () => void = () => undefined;
@@ -1260,7 +1303,9 @@ describe('LiveStudioEngine', () => {
       const anchor = gate.gain.events.filter((e) => e.method === 'setValueAtTime' && near(e.time, at)).at(-1);
       expect(anchor?.value).toBe(lastRampAtFadeEnd(gate)?.value);
     }
-    expect(reanchored.filter((g) => lastRampAtFadeEnd(g)?.value === 1)).toHaveLength(1);
+    const masterInput = engine.getMasterBus()!.input as unknown as MockNode;
+    const stageGates = reanchored.filter((g) => g.connected.has(masterInput));
+    expect(stageGates.filter((g) => lastRampAtFadeEnd(g)?.value === 1)).toHaveLength(1);
 
     // Cross the old transition point: LOOP keeps the intro playing
     for (let step = 80; step <= 84; step++) {

@@ -1,9 +1,11 @@
 import { memo, useRef } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import type { StageBars } from '../../model/schema';
+import { liveEngine } from '../../audio/live-engine';
 import { usePatchStore } from '../../store/usePatchStore';
 import { HANDLE_IN, HANDLE_SPINE_IN, HANDLE_SPINE_OUT, type StageFlowNode } from '../graph/flow-types';
 import { STAGE_LABELS as L } from '../ui-labels';
+import { releaseFocusAfterPointerClick } from '../keyboard';
 import { useFrameListener } from '../visual-bus';
 import { NO_DRAG } from './node-parts';
 import { ENERGY_SEGMENTS, stageNumberLabel } from './stage-logic';
@@ -37,9 +39,18 @@ function StageNodeCardView({ id, data }: NodeProps<StageFlowNode>) {
       <Handle type="target" position={Position.Top} id={HANDLE_SPINE_IN} className="spine-port" isConnectable={false} />
 
       <div className="stage-head">
-        <span className="stage-name">
+        <button
+          type="button"
+          className={`stage-name stage-launch ${NO_DRAG}`}
+          aria-label={`Launch ${node.label}`}
+          onClick={(event) => {
+            usePatchStore.getState().setActiveStage(id);
+            if (liveEngine.isPlaying()) liveEngine.queueStage(id);
+            releaseFocusAfterPointerClick(event);
+          }}
+        >
           {stageNumberLabel(order)} {node.label}
-        </span>
+        </button>
         <span className="stage-meta">
           {queued ? <span className="queued-tag">{L.next}</span> : null}
           <select
@@ -48,7 +59,6 @@ function StageNodeCardView({ id, data }: NodeProps<StageFlowNode>) {
             value={node.bars}
             onChange={(event) => {
               usePatchStore.getState().updateStageBars(id, Number(event.currentTarget.value) as StageBars);
-              event.currentTarget.blur();
             }}
           >
             {STAGE_BAR_OPTIONS.map((bars) => (

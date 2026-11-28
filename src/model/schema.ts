@@ -1,3 +1,5 @@
+import { parameterError } from './param-validation';
+
 export type ScaleName = 'minor' | 'phrygian' | 'dorian' | 'harmonicMinor';
 export type MusicalRole = 'pulse' | 'top' | 'perc' | 'bass' | 'space';
 export type SoundNodeType = 'kick' | 'hihat' | 'snare' | 'acid303' | 'subBass' | 'darkPad';
@@ -396,6 +398,7 @@ export function validatePatchDocument(
   }
 
   const nodeById = new Map<string, StudioNode>();
+  const orbitIds = new Set<number>();
   for (let i = 0; i < raw.nodes.length; i++) {
     const node = raw.nodes[i];
     if (!isPlainObject(node)) {
@@ -429,9 +432,10 @@ export function validatePatchDocument(
         if (typeof node.presetId !== 'string') {
           return { ok: false, error: `Invalid presetId on node ${node.id}` };
         }
-        if (!isFiniteNumber(node.orbitId)) {
+        if (!isFiniteNumber(node.orbitId) || !Number.isInteger(node.orbitId) || node.orbitId < 0 || node.orbitId > 4095 || orbitIds.has(node.orbitId)) {
           return { ok: false, error: `Invalid orbitId on node ${node.id}` };
         }
+        orbitIds.add(node.orbitId);
         if (
           typeof node.expanded !== 'boolean' ||
           typeof node.muted !== 'boolean' ||
@@ -442,6 +446,8 @@ export function validatePatchDocument(
         if (!isPlainObject(node.params)) {
           return { ok: false, error: `params must be an object on sound node ${node.id}` };
         }
+        const soundError = parameterError('sound', node.soundType as SoundNodeType, node.params);
+        if (soundError) return { ok: false, error: `${soundError} on node ${node.id}` };
         break;
       }
       case 'fx': {
@@ -457,6 +463,8 @@ export function validatePatchDocument(
         if (!isPlainObject(node.params)) {
           return { ok: false, error: `params must be an object on fx node ${node.id}` };
         }
+        const fxError = parameterError('fx', node.fxType as FxNodeType, node.params);
+        if (fxError) return { ok: false, error: `${fxError} on node ${node.id}` };
         break;
       }
       case 'stage': {

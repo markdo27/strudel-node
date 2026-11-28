@@ -41,6 +41,24 @@ beforeAll(async () => {
 });
 
 describe('voice-builders & strudel-compiler', () => {
+  it('maps the Dark Pad Space knob into audible room controls for live and export voices', async () => {
+    const doc = getRig('berlin-warehouse');
+    const pad = doc.nodes.find((node): node is DarkPadSoundNode => node.kind === 'sound' && node.soundType === 'darkPad')!;
+    const dry = { ...pad, params: { ...pad.params, space: 0 } };
+    const roomy = { ...pad, params: { ...pad.params, space: 1 } };
+    const dryCode = compileSoundVoice(dry, doc.meta, { stageBars: 8 });
+    const roomyCode = compileSoundVoice(roomy, doc.meta, { stageBars: 8 });
+    expect(roomyCode).not.toBe(dryCode);
+    const dryPattern = await evalStrudelCode(dryCode);
+    const roomyPattern = await evalStrudelCode(roomyCode);
+    const dryHaps = dryPattern.queryArc(0, 1).filter((hap) => hap.hasOnset());
+    const roomyHaps = roomyPattern.queryArc(0, 1).filter((hap) => hap.hasOnset());
+    expect(roomyHaps).toHaveLength(dryHaps.length);
+    expect(dryHaps.every((hap) => !hap.value.room)).toBe(true);
+    expect(roomyHaps.every((hap) => Number(hap.value.room) > 0)).toBe(true);
+    const exported = compileTrackForExport({ ...doc, nodes: doc.nodes.map((node) => node.id === pad.id ? roomy : node) }, pad.id);
+    expect(exported.code).toContain('.room(');
+  });
   it('compiles berlin-warehouse MAIN stage with fixed orbits, t909_bd, rumble suppression, and real Strudel haps', async () => {
     const doc = getRig('berlin-warehouse');
     const plan = compileStageForLive(doc, 'main');

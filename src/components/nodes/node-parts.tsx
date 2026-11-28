@@ -106,7 +106,6 @@ export const ChoiceChip = memo(function ChoiceChip({ def, value, onChange }: Cho
         onChange={(event) => {
           const option = def.options[Number(event.currentTarget.value)];
           if (option) onChange({ ...(def.resetPatch ?? {}), [def.key]: option.value });
-          event.currentTarget.blur();
         }}
       >
         {index < 0 ? <option value="">-</option> : null}

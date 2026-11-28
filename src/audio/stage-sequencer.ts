@@ -143,7 +143,10 @@ export function createStageSequencer(
 
       // 1. Reconcile deleted or missing active stage immediately
       if (!orderStageSet.has(currentStageId) || !stageNodeById.has(currentStageId)) {
-        currentStageId = orderedStageIds[0];
+        const editorFallback = doc.transport.activeStageId;
+        currentStageId = orderStageSet.has(editorFallback) && stageNodeById.has(editorFallback)
+          ? editorFallback
+          : orderedStageIds[0];
         stageEntryCycle = Math.floor(safeCycle);
         stageChanged = true;
       }

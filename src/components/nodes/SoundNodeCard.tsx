@@ -37,7 +37,6 @@ function PresetPicker({ node }: { node: SoundNode }) {
       onChange={(event) => {
         const presetId = event.currentTarget.value;
         if (presetId) usePatchStore.getState().applySoundPresetToNode(node.id, presetId);
-        event.currentTarget.blur();
       }}
     >
       {known ? null : <option value="">{L.customSound}</option>}

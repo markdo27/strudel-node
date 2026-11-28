@@ -3,6 +3,7 @@ import { validatePatchDocument, type PatchDocument } from '../model/schema';
 
 export const STORAGE_KEY = 'strudel-node-studio:patch:v1';
 export const MAX_HASH_BYTES = 12 * 1024;
+export const MAX_PATCH_JSON_BYTES = 4 * 1024 * 1024;
 
 function resolveStorage(storage?: Storage): Storage | null {
   if (storage) return storage;
@@ -71,6 +72,7 @@ export function parsePatchJson(
   if (typeof raw !== 'string') {
     return { ok: false, error: 'Patch JSON input must be a string' };
   }
+  if (raw.length > MAX_PATCH_JSON_BYTES) return { ok: false, error: 'Patch file is too large' };
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -119,8 +121,11 @@ export function decodePatchFromHash(
     if (!payload) {
       return { ok: false, error: 'Patch payload in URL hash is empty' };
     }
+    if (payload.length > MAX_HASH_BYTES) return { ok: false, error: 'Patch link is too large' };
     const bytes = base64UrlToBytes(payload);
-    const decompressed = gunzipSync(bytes);
+    // Bound the inflate destination even when a forged gzip trailer lies about its size.
+    const decompressed = gunzipSync(bytes, { out: new Uint8Array(MAX_PATCH_JSON_BYTES + 1) });
+    if (decompressed.length > MAX_PATCH_JSON_BYTES) return { ok: false, error: 'Expanded patch is too large' };
     const json = strFromU8(decompressed);
     return parsePatchJson(json);
   } catch (err) {

@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Target repo path: `G:\OPENCODE\strudel-node` (standalone Vite + React + TypeScript SPA, 100% client-side, zero backend).
+- Target repo path: `the repo root` (standalone Vite + React + TypeScript SPA, 100% client-side, zero backend).
 - License: `AGPL-3.0-or-later` (`LICENSE` file in repo root, `"license": "AGPL-3.0-or-later"` in `package.json`, visible `"Powered by Strudel (AGPL-3.0) - Source code"` footer/about link).
 - Zero Strudel code visible on the main playing surface; pattern-level `"Copy Strudel Pattern"` lives only inside the Export modal.
 - Zero code/DSP jargon on compact Sound Node knobs (use musical labels: `Punch`, `Rumble`, `Drive`, `Openness`, `Movement`, `Brightness`, `Snap`, `Space`, `Fill`, `Tone`, `Bite`, `Weight`, `Duck`, `Darkness`, `Motion`).
@@ -35,7 +35,7 @@
 ## File Structure Map
 
 ```text
-G:\OPENCODE\strudel-node/
+./
   LICENSE
   package.json
   vite.config.ts
@@ -104,19 +104,19 @@ G:\OPENCODE\strudel-node/
 ### Task 1: Project Scaffold, AGPL License & Bundled Techno Sample Pack
 
 **Files:**
-- Create: `G:\OPENCODE\strudel-node\package.json`
-- Create: `G:\OPENCODE\strudel-node\LICENSE`
-- Create: `G:\OPENCODE\strudel-node\vite.config.ts`
-- Create: `G:\OPENCODE\strudel-node\vitest.config.ts`
-- Create: `G:\OPENCODE\strudel-node\index.html`
-- Create: `G:\OPENCODE\strudel-node\src\main.tsx`
-- Create: `G:\OPENCODE\strudel-node\src\App.tsx`
-- Create: `G:\OPENCODE\strudel-node\scripts\generate-techno-samples.mjs`
-- Create: `G:\OPENCODE\strudel-node\src\presets\sample-manifest.ts`
-- Create: `G:\OPENCODE\strudel-node\public\samples\techno\*.wav` (22 generated WAV files)
-- Create: `G:\OPENCODE\strudel-node\docs\superpowers\specs\2026-11-28-strudel-node-studio-design.md` (copy of approved spec)
-- Create: `G:\OPENCODE\strudel-node\docs\superpowers\plans\2026-11-28-strudel-node-studio-plan.md` (copy of this plan)
-- Test: `G:\OPENCODE\strudel-node\tests\unit\samples.test.ts`
+- Create: `package.json`
+- Create: `LICENSE`
+- Create: `vite.config.ts`
+- Create: `vitest.config.ts`
+- Create: `index.html`
+- Create: `src\main.tsx`
+- Create: `src\App.tsx`
+- Create: `scripts\generate-techno-samples.mjs`
+- Create: `src\presets\sample-manifest.ts`
+- Create: `public\samples\techno\*.wav` (22 generated WAV files)
+- Create: `docs\superpowers\specs\2026-11-28-strudel-node-studio-design.md` (copy of approved spec)
+- Create: `docs\superpowers\plans\2026-11-28-strudel-node-studio-plan.md` (copy of this plan)
+- Test: `tests\unit\samples.test.ts`
 
 **Interfaces:**
 - Consumes: none (bootstraps repo).
@@ -125,7 +125,7 @@ G:\OPENCODE\strudel-node/
   - `TECHNO_SAMPLE_BASE_URL = '/samples/techno/'`
 
 - [ ] **Step 1: Initialize repo & install dependencies**
-  Create `G:\OPENCODE\strudel-node`, run `git init`, create `LICENSE` (copy AGPL-3.0 text from `G:\OPENCODE\dollyzoom\LICENSE`), mirror spec & plan into `docs/superpowers/`, write `package.json` (`"license": "AGPL-3.0-or-later"`, Vite, React 19, TypeScript, `@xyflow/react`, `zustand`, `fflate`, `@strudel/core`, `@strudel/mini`, `@strudel/tonal`, `@strudel/transpiler`, `@strudel/webaudio`, `vitest`, `@playwright/test`, `jsdom`), `vite.config.ts`, `vitest.config.ts`, `tsconfig.json`, minimal `index.html`, `src/main.tsx`, `src/App.tsx`, and run `npm install`.
+  Create `the repo root`, run `git init`, create `LICENSE` (copy AGPL-3.0 text from `the AGPL-3.0 text`), mirror spec & plan into `docs/superpowers/`, write `package.json` (`"license": "AGPL-3.0-or-later"`, Vite, React 19, TypeScript, `@xyflow/react`, `zustand`, `fflate`, `@strudel/core`, `@strudel/mini`, `@strudel/tonal`, `@strudel/transpiler`, `@strudel/webaudio`, `vitest`, `@playwright/test`, `jsdom`), `vite.config.ts`, `vitest.config.ts`, `tsconfig.json`, minimal `index.html`, `src/main.tsx`, `src/App.tsx`, and run `npm install`.
 
 - [ ] **Step 2: Write the failing sample-pack & license test**
 
@@ -191,10 +191,10 @@ describe('bundled Techno sample pack & AGPL metadata', () => {
 ### Task 2: PatchDocument Schema, Musical Scales & DAG Topology Analyzer
 
 **Files:**
-- Create: `G:\OPENCODE\strudel-node\src\model\schema.ts`
-- Create: `G:\OPENCODE\strudel-node\src\model\scales.ts`
-- Create: `G:\OPENCODE\strudel-node\src\model\topology.ts`
-- Test: `G:\OPENCODE\strudel-node\tests\unit\topology.test.ts`
+- Create: `src\model\schema.ts`
+- Create: `src\model\scales.ts`
+- Create: `src\model\topology.ts`
+- Test: `tests\unit\topology.test.ts`
 
 **Interfaces:**
 - Consumes: `TECHNO_SAMPLE_MAP` keys from Task 1.
@@ -287,12 +287,12 @@ describe('topology rules, cycle guard, AUTO SEND, and fan-in', () => {
 ### Task 3: Curated Presets, Contextual Starter Rigs, Transition Kits, Inspire Mutator & Smart Guide
 
 **Files:**
-- Create: `G:\OPENCODE\strudel-node\src\presets\sound-presets.ts`
-- Create: `G:\OPENCODE\strudel-node\src\presets\starter-rigs.ts`
-- Create: `G:\OPENCODE\strudel-node\src\presets\transition-kits.ts`
-- Create: `G:\OPENCODE\strudel-node\src\presets\inspire.ts`
-- Create: `G:\OPENCODE\strudel-node\src\model\smart-guide.ts`
-- Test: `G:\OPENCODE\strudel-node\tests\unit\presets-and-guide.test.ts`
+- Create: `src\presets\sound-presets.ts`
+- Create: `src\presets\starter-rigs.ts`
+- Create: `src\presets\transition-kits.ts`
+- Create: `src\presets\inspire.ts`
+- Create: `src\model\smart-guide.ts`
+- Test: `tests\unit\presets-and-guide.test.ts`
 
 **Interfaces:**
 - Consumes: `PatchDocument`, `SoundNode`, `FxNode`, `StageKind`, `analyzeTopology`, `validatePatchDocument` from Task 2; `TECHNO_SAMPLE_MAP` from Task 1.
@@ -373,9 +373,9 @@ describe('presets, starter rigs, inspire, and smart guide', () => {
 ### Task 4: Zustand Patch Store, Undo/Redo, Auto-Splice & Persistence/Share Codec
 
 **Files:**
-- Create: `G:\OPENCODE\strudel-node\src\store\usePatchStore.ts`
-- Create: `G:\OPENCODE\strudel-node\src\store\persistence.ts`
-- Test: `G:\OPENCODE\strudel-node\tests\unit\store.test.ts`
+- Create: `src\store\usePatchStore.ts`
+- Create: `src\store\persistence.ts`
+- Test: `tests\unit\store.test.ts`
 
 **Interfaces:**
 - Consumes: `PatchDocument`, `validatePatchDocument`, `canConnect` from Task 2; `STARTER_RIGS`, `SOUND_PRESETS`, `TRANSITION_KITS` from Task 3.
@@ -460,9 +460,9 @@ describe('usePatchStore & persistence', () => {
 ### Task 5: One-Way Graph -> Strudel Voice Compiler & Pattern Export
 
 **Files:**
-- Create: `G:\OPENCODE\strudel-node\src\compiler\voice-builders.ts`
-- Create: `G:\OPENCODE\strudel-node\src\compiler\strudel-compiler.ts`
-- Test: `G:\OPENCODE\strudel-node\tests\unit\compiler.test.ts`
+- Create: `src\compiler\voice-builders.ts`
+- Create: `src\compiler\strudel-compiler.ts`
+- Test: `tests\unit\compiler.test.ts`
 
 **Interfaces:**
 - Consumes: `PatchDocument`, `SoundNode`, `StageNode`, `analyzeTopology` from Task 2; `degreeToNote`, `chordProgressionNotes` from Task 2.
@@ -552,10 +552,10 @@ describe('Strudel voice compiler', () => {
 ### Task 6: Real-Time WebAudio FX DSP Graph, StudioAudioController & Master Bus
 
 **Files:**
-- Create: `G:\OPENCODE\strudel-node\src\audio\studio-controller.ts`
-- Create: `G:\OPENCODE\strudel-node\src\audio\master-bus.ts`
-- Create: `G:\OPENCODE\strudel-node\src\audio\fx-graph.ts`
-- Test: `G:\OPENCODE\strudel-node\tests\unit\fx-graph.test.ts`
+- Create: `src\audio\studio-controller.ts`
+- Create: `src\audio\master-bus.ts`
+- Create: `src\audio\fx-graph.ts`
+- Test: `tests\unit\fx-graph.test.ts`
 
 **Interfaces:**
 - Consumes: `PatchDocument`, `FxNode`, `analyzeTopology` from Task 2; `SuperdoughAudioController` from `@strudel/webaudio` (`superdough`).
@@ -629,10 +629,10 @@ describe('WebAudio FX DSP math & routing contracts', () => {
 ### Task 7: Live Bar-Clocked Stage Sequencer, Live Engine & WAV Recorder
 
 **Files:**
-- Create: `G:\OPENCODE\strudel-node\src\audio\stage-sequencer.ts`
-- Create: `G:\OPENCODE\strudel-node\src\audio\live-engine.ts`
-- Create: `G:\OPENCODE\strudel-node\src\audio\live-recorder.ts`
-- Test: `G:\OPENCODE\strudel-node\tests\unit\stage-sequencer.test.ts`
+- Create: `src\audio\stage-sequencer.ts`
+- Create: `src\audio\live-engine.ts`
+- Create: `src\audio\live-recorder.ts`
+- Test: `tests\unit\stage-sequencer.test.ts`
 
 **Interfaces:**
 - Consumes: `PatchDocument`, `analyzeTopology` (Task 2); `compileStageForLive` (Task 5); `StudioAudioController`, `FxAudioGraph`, `MasterBus` (Task 6); `TECHNO_SAMPLE_MAP`, `TECHNO_SAMPLE_BASE_URL` (Task 1).
@@ -732,16 +732,16 @@ describe('StageSequencer state machine', () => {
 ### Task 8: Stage Collector Graph Canvas, Custom Nodes, Anti-Spaghetti Wires & Transport UI
 
 **Files:**
-- Create: `G:\OPENCODE\strudel-node\src\styles\theme.css`
-- Create: `G:\OPENCODE\strudel-node\src\components\TransportBar.tsx`
-- Create: `G:\OPENCODE\strudel-node\src\components\CanvasStage.tsx`
-- Create: `G:\OPENCODE\strudel-node\src\components\nodes\SoundNodeCard.tsx`
-- Create: `G:\OPENCODE\strudel-node\src\components\nodes\FxNodeCard.tsx`
-- Create: `G:\OPENCODE\strudel-node\src\components\nodes\StageNodeCard.tsx`
-- Create: `G:\OPENCODE\strudel-node\src\components\nodes\MasterNodeCard.tsx`
-- Create: `G:\OPENCODE\strudel-node\src\components\edges\SignalCableEdge.tsx`
-- Modify: `G:\OPENCODE\strudel-node\src\App.tsx`
-- Test: `G:\OPENCODE\strudel-node\tests\unit\ui-nodes.test.ts`
+- Create: `src\styles\theme.css`
+- Create: `src\components\TransportBar.tsx`
+- Create: `src\components\CanvasStage.tsx`
+- Create: `src\components\nodes\SoundNodeCard.tsx`
+- Create: `src\components\nodes\FxNodeCard.tsx`
+- Create: `src\components\nodes\StageNodeCard.tsx`
+- Create: `src\components\nodes\MasterNodeCard.tsx`
+- Create: `src\components\edges\SignalCableEdge.tsx`
+- Modify: `src\App.tsx`
+- Test: `tests\unit\ui-nodes.test.ts`
 
 **Interfaces:**
 - Consumes: `usePatchStore` (Task 4); `analyzeTopology` (Task 2); `liveEngine` & `LiveVisualFrame` (Task 7); `SOUND_PRESETS`, `STARTER_RIGS` (Task 3).
@@ -796,11 +796,11 @@ describe('Stage Collector visual rules & beginner-friendly labels', () => {
 ### Task 9: Contextual Preset Drawer, Smart Guide Pill & Save/Share/Pattern Modal
 
 **Files:**
-- Create: `G:\OPENCODE\strudel-node\src\components\PresetDrawer.tsx`
-- Create: `G:\OPENCODE\strudel-node\src\components\SmartGuidePill.tsx`
-- Create: `G:\OPENCODE\strudel-node\src\components\ExportModal.tsx`
-- Modify: `G:\OPENCODE\strudel-node\src\App.tsx`
-- Test: `G:\OPENCODE\strudel-node\tests\unit\drawer-and-modal.test.ts`
+- Create: `src\components\PresetDrawer.tsx`
+- Create: `src\components\SmartGuidePill.tsx`
+- Create: `src\components\ExportModal.tsx`
+- Modify: `src\App.tsx`
+- Test: `tests\unit\drawer-and-modal.test.ts`
 
 **Interfaces:**
 - Consumes: `usePatchStore` (Task 4); `SOUND_PRESETS`, `TRANSITION_KITS`, `getSuggestedPresetsForStage` (Task 3); `computeSmartGuide` (Task 3); `compileFullSongPatternCode` (Task 5); `parsePatchJson`, `serializePatchJson`, `encodePatchToHash`, `decodePatchFromHash` (Task 4); `liveEngine` & `LiveWavRecorder` (Task 7).
@@ -852,18 +852,18 @@ describe('contextual preset suggestions', () => {
 ### Task 10: Ableton Live 12 Export Pipeline (WAV Stems, `-14 LUFS` Master, MIDI, `.als` ZIP) & End-to-End Verification
 
 **Files:**
-- Create: `G:\OPENCODE\strudel-node\src\export\master-lufs.ts`
-- Create: `G:\OPENCODE\strudel-node\src\export\wav-encoder.ts`
-- Create: `G:\OPENCODE\strudel-node\src\export\midi-writer.ts`
-- Create: `G:\OPENCODE\strudel-node\src\export\als-template.ts`
-- Create: `G:\OPENCODE\strudel-node\src\export\als-writer.ts`
-- Create: `G:\OPENCODE\strudel-node\src\export\ableton-export.ts`
-- Modify: `G:\OPENCODE\strudel-node\src\components\ExportModal.tsx` (connect live exporter + progress/cancel)
-- Test: `G:\OPENCODE\strudel-node\tests\unit\ableton-export.test.ts`
-- Test: `G:\OPENCODE\strudel-node\tests\e2e\studio.spec.ts`
+- Create: `src\export\master-lufs.ts`
+- Create: `src\export\wav-encoder.ts`
+- Create: `src\export\midi-writer.ts`
+- Create: `src\export\als-template.ts`
+- Create: `src\export\als-writer.ts`
+- Create: `src\export\ableton-export.ts`
+- Modify: `src\components\ExportModal.tsx` (connect live exporter + progress/cancel)
+- Test: `tests\unit\ableton-export.test.ts`
+- Test: `tests\e2e\studio.spec.ts`
 
 **Interfaces:**
-- Consumes: `PatchDocument`, `analyzeTopology`, `noteNameToMidi` (Task 2); `compileTrackForExport` (Task 5); `StudioAudioController`, `createFxAudioGraph` (Task 6); reference Live 12 schema from `G:\OPENCODE\dollyzoom-ableton\_ref\default.xml` & `Techno kho hang.als`; BS.1770 algorithm from `G:\OPENCODE\dollyzoom\src\audio\master.ts`.
+- Consumes: `PatchDocument`, `analyzeTopology`, `noteNameToMidi` (Task 2); `compileTrackForExport` (Task 5); `StudioAudioController`, `createFxAudioGraph` (Task 6); reference Live 12 schema from `the earlier dollyzoom project-ableton\_ref\default.xml` & `Techno kho hang.als`; BS.1770 algorithm from `the earlier dollyzoom project\src\audio\master.ts`.
 - Produces:
   - `masterToLufs(channels: [Float32Array, Float32Array], sampleRate: number, targetLufs?: number): [Float32Array, Float32Array]` in `src/export/master-lufs.ts` (safe on all-zero silence -> returns zeros, zero NaN)
   - `encodeStereoWav16(left: Float32Array, right: Float32Array, sampleRate: number): Uint8Array` in `src/export/wav-encoder.ts`
@@ -942,7 +942,7 @@ describe('Ableton Live 12 export modules', () => {
   Expected: FAIL.
 
 - [ ] **Step 3: Implement `master-lufs.ts`, `wav-encoder.ts`, `midi-writer.ts`, `als-template.ts`, `als-writer.ts`, `ableton-export.ts`, and wire `ExportModal.tsx`**
-  - Extract a minimal clean Live 12 XML skeleton from `G:\OPENCODE\dollyzoom-ableton\_ref\default.xml` & `Techno kho hang.als` (zero personal machine paths, `<RelativePathType Value="3" />`, valid `PointeeId` sequence, exact `DefaultDuration` frame count and `DefaultSampleRate="44100"`, exact `AudioClip` `CurrentEnd` in beats, exact `<Locator>` elements per Stage).
+  - Extract a minimal clean Live 12 XML skeleton from `the earlier dollyzoom project-ableton\_ref\default.xml` & `Techno kho hang.als` (zero personal machine paths, `<RelativePathType Value="3" />`, valid `PointeeId` sequence, exact `DefaultDuration` frame count and `DefaultSampleRate="44100"`, exact `AudioClip` `CurrentEnd` in beats, exact `<Locator>` elements per Stage).
   - In `ableton-export.ts`:
     - Render each connected Sound Node stem offline via sliced `OfflineAudioContext` + `createFxAudioGraph(..., { bakeSidechain })` (when `bakeSidechain` is true, schedule silent Kick trigger bus into `fxGraph.triggerSidechain` without routing dry Kick to the stem output).
     - Render any `sharedFxIds` (fan-in FX) and standalone `Filter Riser` (`Noise Lift`) as dedicated `Samples/FX_<Name>_<bpm>bpm.wav` stems and Audio Tracks in `.als` so summing all stems in Live 12 never doubles shared FX/noise.

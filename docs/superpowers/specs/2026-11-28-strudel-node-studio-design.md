@@ -51,7 +51,7 @@ Mục tiêu của dự án là tạo ra một **nhạc cụ web live-jam không 
 - **Giấy phép AGPL-3.0-or-later:** Các gói `@strudel/core`, `@strudel/mini`, `@strudel/tonal`, `@strudel/transpiler`, `@strudel/webaudio` dùng AGPL-3.0-or-later. Khi deploy web app lên Vercel, repo GitHub phải ở chế độ **public**, có file `LICENSE` AGPL-3.0 và link "Powered by Strudel (AGPL-3.0) - Source code" trong footer / hộp thoại About (tương tự `markdo27/dollyzoom`).
 - **100% Client-side:** Chạy bằng Vite + React + TypeScript + `@xyflow/react`, không cần backend.
 - **Tài nguyên âm thanh offline-safe và sạch bản quyền:** Không phụ thuộc CDN bên ngoài cho bộ trống cốt lõi. Bộ sample trống Techno (909/808/industrial kicks, hats, claps, snares, percs) nằm ngay trong `public/samples/techno/*.wav`, được sinh quy trình (procedural DSP synthesis) hoặc từ nguồn CC0 đã kiểm định và commit thẳng vào repo.
-- **Chuẩn `.als` Ableton Live 12:** Bám theo schema Live 12 thực tế đã xác minh trên máy người dùng (`G:\OPENCODE\dollyzoom-ableton\_ref\default.xml`, `MajorVersion="5" MinorVersion="12.0_12049"`).
+- **Chuẩn `.als` Ableton Live 12:** Bám theo schema Live 12 thực tế đã xác minh trên máy người dùng (`the earlier dollyzoom project-ableton\_ref\default.xml`, `MajorVersion="5" MinorVersion="12.0_12049"`).
 - **Chính sách Autoplay của trình duyệt:** Chỉ khởi tạo/resume `AudioContext` khi người dùng bấm nút Play hoặc tương tác trực tiếp.
 
 ## 4. Các phương án kiến trúc đã cân nhắc (Approaches)
@@ -213,7 +213,7 @@ Chạy 100% trên trình duyệt (có thanh tiến trình và nút huỷ), đón
   - Query `pattern.queryArc(0, totalBars)` cho từng Sound Node, chuyển thành file `.mid` riêng (`MIDI/01_Kick_909.mid`, `MIDI/03_Acid_303.mid`...) và 1 file tổng hợp `MIDI/All_Tracks.mid`.
   - Dùng ánh xạ GM Drum Rack cho trống (Kick=36, Snare=38, Clap=39, Closed Hat=42, Open Hat=46, Perc=43/47), cao độ nốt thật cho Bass/Acid/Pad, kèm Meta Event Tempo và **Stage Marker events** (`INTRO`, `BUILD`, `MAIN`, `BREAK`, `OUTRO`).
 - **3. Ableton Live 12 Set (`<TrackName>.als`):**
-  - Dựng cây XML chuẩn **Ableton Live 12** (`MajorVersion="5" MinorVersion="12.0_12049"`, nén bằng `CompressionStream('gzip')`) dựa trên mẫu thực tế `G:\OPENCODE\dollyzoom-ableton\_ref\default.xml`:
+  - Dựng cây XML chuẩn **Ableton Live 12** (`MajorVersion="5" MinorVersion="12.0_12049"`, nén bằng `CompressionStream('gzip')`) dựa trên mẫu thực tế `the earlier dollyzoom project-ableton\_ref\default.xml`:
     - Cài sẵn Tempo (`BPM`) và Time Signature (`4/4`).
     - Đặt **Cue Point Locators** đúng toạ độ beat của mỗi Stage (`INTRO`, `BUILD`, `MAIN`, `BREAK`, `OUTRO`).
     - Tạo sẵn các **Audio Track** đặt tên theo từng Sound stem + Shared FX stem, trỏ đường dẫn tương đối tới `Samples/<stem>.wav` (file `.mid` đặt sẵn trong thư mục `MIDI/` để kéo thả khi muốn thay VST/synth ngoài).
@@ -229,7 +229,7 @@ Chạy 100% trên trình duyệt (có thanh tiến trình và nút huỷ), đón
 - Bộ kiểm thử chi tiết (Vitest unit tests cho compiler/sequencer/FX graph/WAV/MIDI/ALS + Playwright E2E browser tests).
 
 ### Các lựa chọn thiết kế đã đặt mặc định (Để bạn kiểm tra khi đọc)
-1. **Vị trí repo & tên tạm:** Tạo repo độc lập tại `G:\OPENCODE\strudel-node` (bạn có thể đổi tên thương hiệu trước khi tạo repo), public trên GitHub (`markdo27/...`) theo AGPL-3.0 và deploy lên Vercel.
+1. **Vị trí repo & tên tạm:** Tạo repo độc lập tại `the repo root` (bạn có thể đổi tên thương hiệu trước khi tạo repo), public trên GitHub (`markdo27/...`) theo AGPL-3.0 và deploy lên Vercel.
 2. **Ngôn ngữ giao diện (UI language):** Tiếng Anh ngắn gọn, dùng thuật ngữ âm nhạc quốc tế (`Kick`, `Intro`, `Build`, `Main`, `Break`, `Outro`, `Punch`, `Rumble`, `Bite`) - đồng bộ với `dollyzoom` và các nhạc cụ/DAW.
 3. **Ngôn ngữ thị giác (Visual style):** Tối giản đen/xám trầm (`#0A0A0B` / `#141418`), chữ trắng `#F4F4F1`, dùng **1 màu nhấn vàng tín hiệu `#FFD21F`** cho dây active, playhead và trạng thái chọn; font Google Sans + JetBrains Mono.
 4. **Hành vi Stage Sequencer live:** Bấm Stage khác khi đang `FLOW` sẽ nhảy tới bar 0 của Stage đó ở đầu ô nhịp tiếp theo và tiếp tục `FLOW`; chuyển `LOOP -> FLOW` đi tiếp từ Stage đang chơi và vòng lại `INTRO` sau `OUTRO`; mỗi khi vào Stage thì `Filter Riser`, `Auto-Build Roll`, `Bar Transpose` reset về bar 0; chuyển Stage mặc định quantize theo `bar`, cắm/rút dây theo `beat`, núm FX mượt ngay (20ms).

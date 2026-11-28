@@ -21,6 +21,8 @@ import { createStagePlanCache } from './stage-plan-cache';
 import { createMasterBus, type MasterBus, type MasterLevels } from './master-bus';
 import { createStageSequencer, type StageSequencer } from './stage-sequencer';
 import { StudioAudioController } from './studio-controller';
+import { createTransportClock } from './transport-clock';
+import { createSoundTypeLookup, createVoiceMeters, hitLevel01 } from './voice-meters';
 
 export interface LiveVisualFrame {
   playing: boolean;
@@ -32,6 +34,8 @@ export interface LiveVisualFrame {
   step16: number;
   stageProgress01: number;
   activeVoicePulses: Record<string, number>;
+  /** Per-sound peak meter (0..1, decaying), from scheduled hit gain x velocity. A copy per frame. */
+  levels?: Record<string, number>;
   masterLevels: { peakL: number; peakR: number; waveform: Float32Array };
 }
 
@@ -54,6 +58,8 @@ export interface LiveStudioEngine {
   subscribeContextState(cb: (state: LiveContextState) => void): () => void;
   getMasterBus(): MasterBus | null;
   getAudioContext(): AudioContext | null;
+  /** Live per-sound peak levels (0..1, decaying). The same object every call: read, do not keep. */
+  getVoiceLevels(): Readonly<Record<string, number>>;
   dispose(): void;
 }
 
@@ -81,7 +87,6 @@ interface PrearmedStageTransition {
 
 const PREVIEW_ORBIT_ID = 9999;
 const PATTERN_EDIT_DEBOUNCE_MS = 40;
-const PULSE_DECAY_SEC = 0.22;
 const SIDECHAIN_DEDUP_SEC = 1e-4;
 
 function clampBpm(bpm: number): number {
@@ -243,8 +248,6 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
   let activeRunToken = 0;
   let compileEpoch = 0;
   let pendingDebounceTimer: ReturnType<typeof setTimeout> | null = null;
-  let rafId: number | ReturnType<typeof setTimeout> | null = null;
-  let rafUsesTimeout = false;
 
   let lastCommittedCode = '';
   let lastValidPattern: StrudelPattern | null = null;
@@ -258,8 +261,8 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
   let lastFrameAudioTime = -1;
   let chopScheduledUntilSec = 0;
 
-  const scheduledVoiceTriggers = new Map<string, number[]>();
-  const activeVoicePulses: Record<string, number> = {};
+  const meters = createVoiceMeters();
+  const soundTypeOf = createSoundTypeLookup();
   let recentSidechainTimes: number[] = [];
 
   const visualListeners = new Set<(frame: LiveVisualFrame) => void>();
@@ -428,33 +431,10 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
     return bundle;
   };
 
-  const clearScheduledVisualLoop = (): void => {
-    if (rafId === null) return;
-    if (rafUsesTimeout) {
-      clearTimeout(rafId as ReturnType<typeof setTimeout>);
-    } else if (typeof globalThis.cancelAnimationFrame === 'function') {
-      globalThis.cancelAnimationFrame(rafId as number);
-    }
-    rafId = null;
-    rafUsesTimeout = false;
-  };
-
   const clearDebounceTimer = (): void => {
     if (pendingDebounceTimer !== null) {
       clearTimeout(pendingDebounceTimer);
       pendingDebounceTimer = null;
-    }
-  };
-
-  const recordVoiceTriggerTime = (nodeId: string, fireTime: number): void => {
-    let list = scheduledVoiceTriggers.get(nodeId);
-    if (!list) {
-      list = [];
-      scheduledVoiceTriggers.set(nodeId, list);
-    }
-    list.push(fireTime);
-    if (list.length > 32) {
-      list.splice(0, list.length - 32);
     }
   };
 
@@ -472,38 +452,6 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
     if (recentSidechainTimes.length > 24) {
       const cutoff = (ctx?.currentTime ?? fireTime) - 2;
       recentSidechainTimes = recentSidechainTimes.filter((t) => t >= cutoff);
-    }
-  };
-
-  const updateVoicePulsesForTime = (nowSec: number, dt: number): void => {
-    for (const [nodeId, times] of scheduledVoiceTriggers.entries()) {
-      let triggeredNow = false;
-      const remaining: number[] = [];
-      for (const t of times) {
-        if (t <= nowSec + 0.015) {
-          triggeredNow = true;
-        } else {
-          remaining.push(t);
-        }
-      }
-      if (remaining.length === 0) {
-        scheduledVoiceTriggers.delete(nodeId);
-      } else {
-        scheduledVoiceTriggers.set(nodeId, remaining);
-      }
-      if (triggeredNow) {
-        activeVoicePulses[nodeId] = 1.0;
-      }
-    }
-
-    const decayStep = dt / PULSE_DECAY_SEC;
-    for (const nodeId of Object.keys(activeVoicePulses)) {
-      const nextVal = activeVoicePulses[nodeId] - decayStep;
-      if (nextVal <= 0.001) {
-        delete activeVoicePulses[nodeId];
-      } else {
-        activeVoicePulses[nodeId] = Math.min(1, nextVal);
-      }
     }
   };
 
@@ -859,22 +807,16 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
     if (!nodeId) return;
 
     const fireTime = Number.isFinite(targetTime) ? targetTime : (ctx?.currentTime ?? 0);
-    recordVoiceTriggerTime(nodeId, fireTime);
-
     const doc = currentDoc;
-    if (!doc || !doc.meta.autoSidechain || !fxGraph) return;
+    const soundType = soundTypeOf(doc, nodeId);
+    meters.recordHit(nodeId, fireTime, hitLevel01(soundType, val));
+    if (!doc || !doc.meta.autoSidechain || !fxGraph || soundType !== 'kick') return;
 
     const sound = doc.nodes.find((n) => n.id === nodeId);
     const isInternalKickTimbreLayer =
       val !== undefined &&
       (val.s === 'sbd' || (typeof val.cutoff === 'number' && val.cutoff < 300));
-    if (
-      sound &&
-      sound.kind === 'sound' &&
-      sound.soundType === 'kick' &&
-      sound.params.sidechainTrigger &&
-      !isInternalKickTimbreLayer
-    ) {
+    if (sound && sound.kind === 'sound' && sound.soundType === 'kick' && sound.params.sidechainTrigger && !isInternalKickTimbreLayer) {
       if (!wasSidechainRecentlyTriggered(fireTime)) {
         recordSidechainTime(fireTime);
         fxGraph.triggerSidechain(fireTime, clampBpm(doc.meta.bpm));
@@ -882,18 +824,17 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
     }
   };
 
-  const stepFrame = (): void => {
+  /**
+   * The audio step: advance the Stage sequencer to the AudioContext clock and apply Stage
+   * changes, gates, pre-arming and the chop. The transport clock's interval drives it, so it
+   * keeps running in a background tab. Idempotent: the visual step calls it for a fresh tick.
+   */
+  const stepAudio = (): ReturnType<StageSequencer['advanceToCycle']> | null => {
     if (!playing || disposed || !ctx || !cyclist || !sequencer || !currentDoc || !fxGraph || !masterBus) {
-      return;
+      return null;
     }
 
     const nowSec = Number.isFinite(ctx.currentTime) ? ctx.currentTime : 0;
-    const dt =
-      lastFrameAudioTime >= 0
-        ? Math.max(0, Math.min(0.1, nowSec - lastFrameAudioTime))
-        : 0.016;
-    lastFrameAudioTime = nowSec;
-
     const nowCycle = Math.max(0, cyclist.now());
     const tick = sequencer.advanceToCycle(nowCycle, currentDoc);
 
@@ -960,9 +901,17 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
 
     prearmTransitionIfNeeded(currentDoc, nowCycle, nowSec);
     scheduleLiveChopIfNeeded(currentDoc, nowSec);
-    updateVoicePulsesForTime(nowSec, dt);
+    return tick;
+  };
 
-    const levels = masterBus.readLevels();
+  /** The visual step (requestAnimationFrame): meters and one frame for the UI. */
+  const stepVisual = (): void => {
+    const tick = stepAudio();
+    if (!tick || !ctx || !masterBus) return;
+    const nowSec = Number.isFinite(ctx.currentTime) ? ctx.currentTime : 0;
+    const dt = lastFrameAudioTime >= 0 ? Math.max(0, Math.min(0.1, nowSec - lastFrameAudioTime)) : 0.016;
+    lastFrameAudioTime = nowSec;
+    meters.update(nowSec, dt);
     emitVisualFrame({
       playing: true,
       currentStageId: tick.currentStageId,
@@ -972,31 +921,13 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
       beatInBar: tick.beatInBar,
       step16: tick.step16,
       stageProgress01: tick.stageProgress01,
-      activeVoicePulses: { ...activeVoicePulses },
-      masterLevels: levels,
+      activeVoicePulses: { ...meters.pulses },
+      levels: { ...meters.levels },
+      masterLevels: masterBus.readLevels(),
     });
   };
 
-  const scheduleNextFrame = (): void => {
-    if (!playing || disposed) return;
-    if (typeof globalThis.requestAnimationFrame === 'function') {
-      rafUsesTimeout = false;
-      rafId = globalThis.requestAnimationFrame(() => {
-        rafId = null;
-        if (!playing || disposed) return;
-        stepFrame();
-        scheduleNextFrame();
-      });
-    } else {
-      rafUsesTimeout = true;
-      rafId = setTimeout(() => {
-        rafId = null;
-        if (!playing || disposed) return;
-        stepFrame();
-        scheduleNextFrame();
-      }, 16);
-    }
-  };
+  const clock = createTransportClock({ onAudioTick: () => void stepAudio(), onVisualFrame: stepVisual });
 
   const stopInternal = (emitStoppedFrame: boolean): void => {
     activeRunToken += 1;
@@ -1004,7 +935,7 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
     playing = false;
 
     clearDebounceTimer();
-    clearScheduledVisualLoop();
+    clock.stop();
 
     if (cyclist) {
       try {
@@ -1026,11 +957,8 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
     lastCommittedCode = '';
     lastFrameAudioTime = -1;
     chopScheduledUntilSec = 0;
-    scheduledVoiceTriggers.clear();
+    meters.clear();
     recentSidechainTimes = [];
-    for (const key of Object.keys(activeVoicePulses)) {
-      delete activeVoicePulses[key];
-    }
 
     if (emitStoppedFrame) {
       const stageId = sequencer?.getState().currentStageId ?? currentDoc?.transport.activeStageId ?? '';
@@ -1050,6 +978,7 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
         step16: 0,
         stageProgress01: 0,
         activeVoicePulses: {},
+        levels: {},
         masterLevels: masterBus ? masterBus.readLevels() : emptyMasterLevels(),
       });
     }
@@ -1143,8 +1072,8 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
         return;
       }
 
-      stepFrame();
-      scheduleNextFrame();
+      stepVisual();
+      clock.start();
     },
 
     stop(): void {
@@ -1263,7 +1192,8 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
           beatInBar: tick.beatInBar,
           step16: tick.step16,
           stageProgress01: tick.stageProgress01,
-          activeVoicePulses: { ...activeVoicePulses },
+          activeVoicePulses: { ...meters.pulses },
+          levels: { ...meters.levels },
           masterLevels: masterBus.readLevels(),
         });
       } else {
@@ -1290,7 +1220,7 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
 
       const nowCycle = Math.max(0, cyclist.now());
       sequencer.queueStageJump(stageId, nowCycle, currentDoc.transport.stageQuantize);
-      stepFrame();
+      stepVisual();
     },
 
     setPlayMode(mode: 'loop' | 'flow'): void {
@@ -1449,6 +1379,10 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
 
     getAudioContext(): AudioContext | null {
       return ctx;
+    },
+
+    getVoiceLevels(): Readonly<Record<string, number>> {
+      return meters.levels;
     },
 
     dispose(): void {

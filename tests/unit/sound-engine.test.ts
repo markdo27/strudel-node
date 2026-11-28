@@ -223,16 +223,22 @@ describe('stage energy', () => {
   const voiceLines = (code: string, nodeId: string): string =>
     code.split('\n').filter((l) => l.includes(`_nodeId: '${nodeId}'`)).join('\n');
 
+  /** The rigs set their mix on the faders; these checks are about the Stage gain alone. */
+  const atUnity = (doc: PatchDocument): PatchDocument => ({
+    ...doc,
+    nodes: doc.nodes.map((n) => (n.kind === 'sound' ? ({ ...n, level: undefined } as typeof n) : n)),
+  });
+
   it('BUILD drops its voices and thins the kick, but not the build roll', () => {
-    const code = compileStageForLive(rig('berlin-warehouse'), 'build').code;
+    const code = compileStageForLive(atUnity(rig('berlin-warehouse')), 'build').code;
     const kick = voiceLines(code, 'kick-main');
     expect(kick).toContain('.hpf(200)');
-    expect(kick).toContain('.velocity(0.5)');
+    expect(kick).toContain('.velocity(0.35)');
     expect(voiceLines(code, 'roll-main')).not.toContain('.velocity(');
   });
 
   it('BREAK lifts its voices and MAIN plays them as they are', () => {
-    const doc = rig('berlin-warehouse');
+    const doc = atUnity(rig('berlin-warehouse'));
     expect(compileStageForLive(doc, 'break').code).toContain('.velocity(1.8)');
     expect(compileStageForLive(doc, 'main').code).not.toContain('.velocity(');
   });

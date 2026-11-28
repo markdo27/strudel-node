@@ -72,6 +72,15 @@ function makeSoundFromPreset(
   } as SoundNode;
 }
 
+/**
+ * A starter mix sets its balance on the track faders (dB), not in the presets, so a preset dropped
+ * into a new patch still starts at 0 dB. The kick comes down and the mids come up: a lone stab
+ * 20 dB under the kick never reads in the mix.
+ */
+function withLevel(node: SoundNode, levelDb: number): SoundNode {
+  return { ...node, level: levelDb };
+}
+
 function makeFxFromPreset(
   id: string,
   presetId: string,
@@ -154,18 +163,20 @@ export const STARTER_RIGS: readonly StarterRigDef[] = [
     description: 'Pounding 909 kick into deep rumble, Berlin offbeat hats, sweeping 303 acid, and echoing dark drone.',
     build: () => {
       const sounds: SoundNode[] = [
-        makeSoundFromPreset('kick-main', 'kick-warehouse-909', 1, 80, 110),
-        makeSoundFromPreset('hat-main', 'hat-berlin-offbeat', 2, 240, 110),
-        makeSoundFromPreset('acid-main', 'acid-warehouse-scream', 3, 400, 110),
-        makeSoundFromPreset('pad-main', 'pad-fm9-drone', 4, 560, 110),
-        makeSoundFromPreset('bass-main', 'bass-rolling-sub', 5, 720, 110),
+        withLevel(makeSoundFromPreset('kick-main', 'kick-warehouse-909', 1, 80, 110), -4),
+        withLevel(makeSoundFromPreset('hat-main', 'hat-berlin-offbeat', 2, 240, 110), 3),
+        withLevel(makeSoundFromPreset('acid-main', 'acid-warehouse-scream', 3, 400, 110), 2),
+        withLevel(makeSoundFromPreset('pad-main', 'pad-fm9-drone', 4, 560, 110), 5),
+        withLevel(makeSoundFromPreset('bass-main', 'bass-rolling-sub', 5, 720, 110), -1),
         makeSoundFromPreset('roll-main', 'snare-build-roll', 6, 880, 110),
+        withLevel(makeSoundFromPreset('stab-main', 'stab-dub-techno', 7, 1040, 110), 6),
       ];
       const fxs: FxNode[] = [
         makeFxFromPreset('fx-rumble', 'fx-rumble', 80, 480),
         makeFxFromPreset('fx-riser', 'fx-filter-riser', 240, 480),
         makeFxFromPreset('fx-delay', 'fx-tape-delay', 400, 480),
         makeFxFromPreset('fx-hall', 'fx-hall-space', 560, 480),
+        makeFxFromPreset('fx-stab-echo', 'fx-tape-delay', 1040, 480, 'Stab Echo'),
       ];
       const edges = makeEdges([
         ['kick-main', 'fx-rumble'],
@@ -186,8 +197,12 @@ export const STARTER_RIGS: readonly StarterRigDef[] = [
         ['fx-hall', 'break'],
         ['bass-main', 'main'],
         ['roll-main', 'build'],
+        // The mid stab: chord hits through their own echo in MAIN and BREAK.
+        ['stab-main', 'fx-stab-echo'],
+        ['fx-stab-echo', 'main'],
+        ['fx-stab-echo', 'break'],
       ]);
-      return assembleDocument('Berlin Warehouse', 134, 'F', 'minor', 0.08, 'main', sounds, fxs, edges);
+      return assembleDocument('Berlin Warehouse', 134, 'F', 'minor', 0.14, 'main', sounds, fxs, edges);
     },
   },
   {
@@ -199,17 +214,19 @@ export const STARTER_RIGS: readonly StarterRigDef[] = [
     description: 'High-velocity 138 BPM 303 screamer backed by driving 909 drums, build riser, and cavernous break pad.',
     build: () => {
       const sounds: SoundNode[] = [
-        makeSoundFromPreset('kick-acid', 'kick-warehouse-909', 1, 60, 110),
-        makeSoundFromPreset('hat-acid', 'hat-acid-16th', 2, 200, 110),
-        makeSoundFromPreset('clap-acid', 'clap-industrial-909', 3, 340, 110),
-        makeSoundFromPreset('acid-peak', 'acid-303-peak', 4, 480, 110),
-        makeSoundFromPreset('pad-acid', 'pad-fm9-drone', 5, 620, 110),
+        withLevel(makeSoundFromPreset('kick-acid', 'kick-warehouse-909', 1, 60, 110), -6),
+        withLevel(makeSoundFromPreset('hat-acid', 'hat-acid-16th', 2, 200, 110), 2),
+        withLevel(makeSoundFromPreset('clap-acid', 'clap-industrial-909', 3, 340, 110), 3),
+        withLevel(makeSoundFromPreset('acid-peak', 'acid-303-peak', 4, 480, 110), 2),
+        withLevel(makeSoundFromPreset('pad-acid', 'pad-fm9-drone', 5, 620, 110), 3),
         makeSoundFromPreset('roll-acid', 'snare-build-roll', 6, 760, 110),
+        withLevel(makeSoundFromPreset('stab-acid', 'stab-dub-techno', 7, 900, 110), 6),
       ];
       const fxs: FxNode[] = [
         makeFxFromPreset('fx-riser', 'fx-filter-riser', 180, 480),
         makeFxFromPreset('fx-acid-echo', 'fx-acid-echo', 380, 480),
         makeFxFromPreset('fx-hall', 'fx-hall-space', 580, 480),
+        makeFxFromPreset('fx-stab-echo', 'fx-tape-delay', 900, 480, 'Stab Echo'),
       ];
       const edges = makeEdges([
         ['kick-acid', 'intro'],
@@ -229,8 +246,12 @@ export const STARTER_RIGS: readonly StarterRigDef[] = [
         ['pad-acid', 'fx-hall'],
         ['fx-hall', 'break'],
         ['roll-acid', 'build'],
+        ['stab-acid', 'fx-stab-echo'],
+        ['fx-stab-echo', 'main'],
+        ['fx-stab-echo', 'break'],
       ]);
-      return assembleDocument('Acid Peak Hour', 138, 'A', 'minor', 0.05, 'main', sounds, fxs, edges);
+      // A dense rig: a lower master keeps MAIN off the limiter, so the drop from BUILD survives it.
+      return assembleDocument('Acid Peak Hour', 138, 'A', 'minor', 0.12, 'main', sounds, fxs, edges, 0.8);
     },
   },
   {
@@ -242,10 +263,10 @@ export const STARTER_RIGS: readonly StarterRigDef[] = [
     description: 'Focused minimal kick, Euclidean hi-hat rotation, rolling sub bass, and dub chords soaked in tape echo.',
     build: () => {
       const sounds: SoundNode[] = [
-        makeSoundFromPreset('kick-min', 'kick-minimal-tight', 1, 80, 110),
-        makeSoundFromPreset('hat-min', 'hat-euclidean-minimal', 2, 240, 110),
-        makeSoundFromPreset('sub-min', 'bass-rolling-sub', 3, 400, 110),
-        makeSoundFromPreset('pad-min', 'pad-dub-chord', 4, 560, 110),
+        withLevel(makeSoundFromPreset('kick-min', 'kick-minimal-tight', 1, 80, 110), -6),
+        withLevel(makeSoundFromPreset('hat-min', 'hat-euclidean-minimal', 2, 240, 110), 6),
+        withLevel(makeSoundFromPreset('sub-min', 'bass-rolling-sub', 3, 400, 110), -1),
+        withLevel(makeSoundFromPreset('pad-min', 'pad-dub-chord', 4, 560, 110), 6),
         makeSoundFromPreset('roll-min', 'snare-build-roll', 5, 720, 110),
       ];
       const hatFilter = makeFxFromPreset('fx-filter', 'fx-filter', 240, 480);
@@ -275,7 +296,7 @@ export const STARTER_RIGS: readonly StarterRigDef[] = [
         ['fx-delay', 'build'],
       ]);
       // A sparse rig with a tight kick: it sat about 3 LU under the others, so it drives the master harder.
-      return assembleDocument('Hypnotic Minimal', 128, 'D', 'minor', 0.1, 'main', sounds, fxs, edges, 1.5);
+      return assembleDocument('Hypnotic Minimal', 128, 'D', 'minor', 0.18, 'main', sounds, fxs, edges, 2);
     },
   },
   {
@@ -287,11 +308,12 @@ export const STARTER_RIGS: readonly StarterRigDef[] = [
     description: 'Hammering industrial kick, metallic snare clangs, gritty EBM bass, and sliced Drive & Chop tension.',
     build: () => {
       const sounds: SoundNode[] = [
-        makeSoundFromPreset('kick-ind', 'kick-industrial-hammer', 1, 80, 110),
-        makeSoundFromPreset('metal-ind', 'metal-ebm-clang', 2, 240, 110),
-        makeSoundFromPreset('rim-ind', 'rim-minimal-click', 3, 400, 110),
-        makeSoundFromPreset('bass-ind', 'bass-ebm-drive', 4, 560, 110),
+        withLevel(makeSoundFromPreset('kick-ind', 'kick-industrial-hammer', 1, 80, 110), -8),
+        withLevel(makeSoundFromPreset('metal-ind', 'metal-ebm-clang', 2, 240, 110), 4),
+        withLevel(makeSoundFromPreset('rim-ind', 'rim-minimal-click', 3, 400, 110), 6),
+        withLevel(makeSoundFromPreset('bass-ind', 'bass-ebm-drive', 4, 560, 110), 1),
         makeSoundFromPreset('roll-ind', 'snare-build-roll', 5, 720, 110),
+        withLevel(makeSoundFromPreset('stab-ind', 'stab-ebm-presence', 6, 880, 110), 6),
       ];
       const fxs: FxNode[] = [
         makeFxFromPreset('fx-drive', 'fx-drive-chop', 260, 480),
@@ -313,8 +335,11 @@ export const STARTER_RIGS: readonly StarterRigDef[] = [
         ['metal-ind', 'fx-hall'],
         ['fx-hall', 'break'],
         ['roll-ind', 'build'],
+        // The presence stab only plays in MAIN and BREAK, so MAIN lifts clear of BUILD.
+        ['stab-ind', 'main'],
+        ['stab-ind', 'break'],
       ]);
-      return assembleDocument('Industrial 90s EBM', 124, 'C', 'minor', 0.04, 'main', sounds, fxs, edges);
+      return assembleDocument('Industrial 90s EBM', 124, 'C', 'minor', 0.12, 'main', sounds, fxs, edges, 0.85);
     },
   },
   {
@@ -346,7 +371,7 @@ export const STARTER_RIGS: readonly StarterRigDef[] = [
         ['clap-kit', 'outro'],
         ['roll-kit', 'build'],
       ]);
-      return assembleDocument('Starter Drum Kit', 132, 'F', 'minor', 0.07, 'main', sounds, [], edges);
+      return assembleDocument('Starter Drum Kit', 132, 'F', 'minor', 0.14, 'main', sounds, [], edges);
     },
   },
   {
@@ -357,6 +382,6 @@ export const STARTER_RIGS: readonly StarterRigDef[] = [
     keyLabel: 'F Minor',
     description: 'Blank 5-stage Techno spine ready to build your live rig from scratch with Smart Guide coaching.',
     build: () =>
-      assembleDocument('Empty Guided Canvas', 132, 'F', 'minor', 0.06, 'intro', [], [], []),
+      assembleDocument('Empty Guided Canvas', 132, 'F', 'minor', 0.12, 'intro', [], [], []),
   },
 ];

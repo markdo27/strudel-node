@@ -243,7 +243,7 @@ describe('flow graph', () => {
       if (!edge || edge.type !== 'cable' || !edge.data) throw new Error(`cable ${id} missing`);
       return edge;
     };
-    expect(edges.map((e) => e.id).sort()).toEqual(['edge-1', 'edge-11', 'edge-13', 'edge-9']);
+    expect(edges.map((e) => e.id).sort()).toEqual(['edge-1', 'edge-11', 'edge-13', 'edge-19', 'edge-9']);
     expect(cable('edge-1').data?.active).toBe(true);
     expect(cable('edge-13').data?.active).toBe(true);
     expect(cable('edge-9').data?.active).toBe(false);

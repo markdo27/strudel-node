@@ -81,13 +81,14 @@ describe('voice-builders & strudel-compiler', () => {
     expect(plan.stageId).toBe('main');
     expect(plan.bars).toBe(16);
     expect(plan.isSilent).toBe(false);
-    expect(plan.activeSoundIds).toEqual(['kick-main', 'hat-main', 'acid-main', 'pad-main', 'bass-main']);
+    expect(plan.activeSoundIds).toEqual(['kick-main', 'hat-main', 'acid-main', 'pad-main', 'bass-main', 'stab-main']);
     expect(plan.code).toContain('t909_bd');
     expect(plan.code).toContain('.orbit(1)');
     expect(plan.code).toContain('.orbit(2)');
     expect(plan.code).toContain('.orbit(3)');
     expect(plan.code).toContain('.orbit(4)');
     expect(plan.code).toContain('.orbit(5)');
+    expect(plan.code).toContain('.orbit(7)');
     expect(plan.code).not.toContain('.late(');
     expect(plan.code).not.toContain('\u2014');
 
@@ -107,7 +108,7 @@ describe('voice-builders & strudel-compiler', () => {
     expect(onsets.length).toBeGreaterThan(8);
 
     const nodeIds = new Set(onsets.map((h) => h.value?._nodeId));
-    expect(nodeIds).toEqual(new Set(['kick-main', 'hat-main', 'acid-main', 'pad-main', 'bass-main']));
+    expect(nodeIds).toEqual(new Set(['kick-main', 'hat-main', 'acid-main', 'pad-main', 'bass-main', 'stab-main']));
 
     const kickHaps = onsets.filter((h) => h.value?._nodeId === 'kick-main');
     expect(kickHaps.length).toBe(8); // 4 sample hits + 4 sbd hits, no internal rumble
@@ -545,7 +546,7 @@ describe('voice-builders & strudel-compiler', () => {
       ],
     };
     const parallelPlan = compileStageForLive(parallelDoc, 'main');
-    expect(parallelPlan.activeSoundIds).toEqual(['kick-main', 'hat-main', 'acid-main', 'pad-main', 'bass-main']);
+    expect(parallelPlan.activeSoundIds).toEqual(['kick-main', 'hat-main', 'acid-main', 'pad-main', 'bass-main', 'stab-main']);
     const parallelPat = await evalStrudelCode(parallelPlan.code);
     expect(
       parallelPat.queryArc(0, 1).filter((h) => h.hasOnset() && h.value._nodeId === 'kick-main'),
@@ -556,7 +557,7 @@ describe('voice-builders & strudel-compiler', () => {
     const hatStepCode = compileSoundVoice(hatNode, baseMeta, { stageBars: 16 });
     expect(hatStepCode).toContain('t909_ch');
     expect(hatStepCode).toContain('t909_oh');
-    expect(hatStepCode).toContain('.pan(sine.range(');
+    expect(hatStepCode).toContain('.pan("');
     const hatStepPat = await evalStrudelCode(hatStepCode);
     const hatOnsets = hatStepPat.queryArc(0, 1).filter((h) => h.hasOnset());
     expect(hatOnsets.some((h) => h.value.s === 't909_ch')).toBe(true);

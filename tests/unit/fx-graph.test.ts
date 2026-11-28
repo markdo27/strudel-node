@@ -542,7 +542,8 @@ describe('mixed AUTO SEND dry routing', () => {
     graph.syncTopology(doc, analyzeTopology(doc));
     expect(dryTransfer(graph.getOrbitInput(1) as unknown as MockAudioNode, ctx.destination)).toBeCloseTo(1);
     expect(dryTransfer(graph.getOrbitInput(2) as unknown as MockAudioNode, ctx.destination)).toBeCloseTo(1);
-    expect(ctx.delays).toHaveLength(1);
+    // One ping-pong tape delay owns two delay lines
+    expect(ctx.delays).toHaveLength(2);
     graph.dispose();
   });
 
@@ -1125,8 +1126,10 @@ describe('FxAudioGraph', () => {
     graph.syncTopology(doc, analyzeTopology(doc));
 
     // Tape delay: 3/16 of 120 BPM bar (2.0s) = 0.375s, feedback clamped <= 0.85
-    expect(mockCtx.delays).toHaveLength(1);
+    // Ping-pong: two delay lines, both at the synced time
+    expect(mockCtx.delays).toHaveLength(2);
     expect(mockCtx.delays[0].delayTime.value).toBeCloseTo(0.375, 3);
+    expect(mockCtx.delays[1].delayTime.value).toBeCloseTo(0.375, 3);
     const delayFeedbackGain = mockCtx.gains.find(
       (g) =>
         g.connectedTo.has(mockCtx.delays[0]) &&

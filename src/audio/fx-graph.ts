@@ -5,13 +5,11 @@ import type {
   FilterFxParams,
   FilterRiserFxParams,
   FxNode,
-  FxNodeType,
   HallSpaceFxParams,
   PatchDocument,
   RumbleFxParams,
   SoundNode,
   StageNode,
-  TapeDelayFxParams,
 } from '../model/schema';
 import type { TopologyAnalysis } from '../model/topology';
 import {
@@ -27,6 +25,19 @@ import {
   findTailCarriers,
   tailReleaseSec,
 } from './stage-routing';
+import {
+  PARAM_SMOOTH_SEC,
+  clamp01,
+  clampFreq,
+  computeAutoSendDryGain,
+  createStereoGain,
+  safeDisconnect,
+  safeStopSource,
+  type FxInstance,
+} from './fx-shared';
+import { createTapeDelayFxInstance } from './fx-tape-delay';
+
+export { computeAutoSendDryGain } from './fx-shared';
 
 export interface FxGraphOptions {
   bakeSidechain?: boolean;
@@ -53,59 +64,10 @@ export interface FxAudioGraph {
   dispose(): void;
 }
 
-const MIN_FREQ_HZ = 20;
-const MAX_FREQ_HZ = 20000;
-const PARAM_SMOOTH_SEC = 0.02;
 /** Mute, solo and bypass ramp time: short enough to feel instant, long enough not to click. */
 const MIX_RAMP_SEC = 0.015;
 
-function clamp(value: number, min: number, max: number): number {
-  if (!Number.isFinite(value)) return min;
-  return Math.min(max, Math.max(min, value));
-}
-
-function clamp01(value: number): number {
-  if (Number.isNaN(value)) return 0;
-  if (!Number.isFinite(value)) return value > 0 ? 1 : 0;
-  return Math.min(1, Math.max(0, value));
-}
-
-function clampFreq(hz: number, fallback: number): number {
-  if (!Number.isFinite(hz) || hz <= 0) return fallback;
-  return Math.min(MAX_FREQ_HZ, Math.max(MIN_FREQ_HZ, hz));
-}
-
 const stageGateKey = (stageId: string): string => `stage:${stageId}`;
-
-function createStereoGain(ctx: BaseAudioContext, initialGain = 1): GainNode {
-  const node = ctx.createGain();
-  node.gain.value = initialGain;
-  try {
-    node.channelCount = 2;
-    node.channelCountMode = 'explicit';
-  } catch {
-    // Ignore read-only channelCount in minimal mocks
-  }
-  return node;
-}
-
-function safeDisconnect(node: AudioNode | undefined | null): void {
-  if (!node) return;
-  try {
-    node.disconnect();
-  } catch {
-    // Ignore already-disconnected nodes
-  }
-}
-
-function safeStopSource(node: AudioScheduledSourceNode | undefined | null): void {
-  if (!node) return;
-  try {
-    node.stop();
-  } catch {
-    // Ignore already-stopped sources
-  }
-}
 
 function computeRiserCurveProgress(
   shape: 'openUp' | 'closeDown' | 'tensionRise',
@@ -142,23 +104,6 @@ export function computeRiserFrequency(
   return clampFreq(safeStart * Math.pow(safeEnd / safeStart, curved), safeStart);
 }
 
-export function computeAutoSendDryGain(
-  fxType: FxNodeType,
-  dryPass: boolean,
-  isAutoSend: boolean,
-): number {
-  if (fxType === 'filter' || fxType === 'filterRiser') {
-    return 0;
-  }
-  if (isAutoSend && (fxType === 'hallSpace' || fxType === 'tapeDelay' || fxType === 'rumble')) {
-    return 0;
-  }
-  if (fxType === 'rumble') {
-    return dryPass ? 1 : 0;
-  }
-  return isAutoSend ? 0 : 1;
-}
-
 export function computeSidechainCurve(
   bpm: number,
   depth: number,
@@ -184,44 +129,12 @@ function buildTanhCurve(grit: number): Float32Array<ArrayBuffer> {
   return curve;
 }
 
-function syncFractionToSeconds(sync: TapeDelayFxParams['sync'], bpm: number): number {
-  const safeBpm = Number.isFinite(bpm) ? Math.min(240, Math.max(40, bpm)) : 132;
-  const barSec = (60 / safeBpm) * 4;
-  const ratio =
-    sync === '3/16'
-      ? 3 / 16
-      : sync === '1/8'
-        ? 1 / 8
-        : sync === '1/4'
-          ? 1 / 4
-          : 3 / 8;
-  return clamp(barSec * ratio, 0.01, 4.0);
-}
-
 interface SoundBusEntry {
   node: SoundNode;
   isAudible: boolean;
   duckerGain: GainNode;
   muteGain: GainNode;
   output: GainNode;
-}
-
-interface FxInstance {
-  readonly id: string;
-  readonly fxType: FxNodeType;
-  readonly input: GainNode;
-  readonly wetOut: GainNode;
-  readonly inlineDryOut: GainNode | null;
-  readonly combinedOut: GainNode;
-  bypassed: boolean;
-  isAutoSendGlobal: boolean;
-  params: FxNode['params'];
-  updateParams(params: FxNode['params'], bypassed: boolean, bpm: number, atTime?: number): void;
-  updateProgress?(progress01: number, atTime: number, immediate?: boolean): void;
-  scheduleRiserAutomation?(startSec: number, durationSec: number, steps: number): void;
-  scheduleChop?(startTime: number, durationSec: number, bpm: number): void;
-  triggerSidechainDuck?(atTime: number, bpm: number, depthOverride?: number): void;
-  dispose(): void;
 }
 
 function createFilterFxInstance(
@@ -619,109 +532,6 @@ function createRumbleFxInstance(
   };
 
   applyParams(node.params, node.bypassed, 0, true);
-  return instance;
-}
-
-function createTapeDelayFxInstance(
-  ctx: BaseAudioContext,
-  node: FxNode & { fxType: 'tapeDelay' },
-  bpm: number,
-  isAutoSendGlobal: boolean,
-): FxInstance {
-  const input = createStereoGain(ctx, 1);
-  const dryGain = createStereoGain(ctx, 1);
-  const delay = ctx.createDelay(4.0);
-  const lpFilter = ctx.createBiquadFilter();
-  lpFilter.type = 'lowpass';
-  lpFilter.Q.value = 0.707;
-  const feedbackGain = createStereoGain(ctx, 0);
-  const wetGain = createStereoGain(ctx, 0);
-  const combinedOut = createStereoGain(ctx, 1);
-
-  input.connect(delay);
-  delay.connect(lpFilter);
-  lpFilter.connect(feedbackGain);
-  feedbackGain.connect(delay);
-  lpFilter.connect(wetGain);
-
-  dryGain.connect(combinedOut);
-  wetGain.connect(combinedOut);
-
-  let currentParams: TapeDelayFxParams = { ...node.params };
-  let currentBypassed = node.bypassed;
-
-  const instance: FxInstance = {
-    id: node.id,
-    fxType: 'tapeDelay',
-    input,
-    wetOut: wetGain,
-    inlineDryOut: dryGain,
-    combinedOut,
-    get bypassed() {
-      return currentBypassed;
-    },
-    set bypassed(val: boolean) {
-      currentBypassed = val;
-    },
-    isAutoSendGlobal,
-    get params() {
-      return currentParams;
-    },
-    set params(val: FxNode['params']) {
-      currentParams = val as TapeDelayFxParams;
-    },
-    updateParams(params, bypassed, nextBpm, atTime) {
-      applyParams(params as TapeDelayFxParams, bypassed, nextBpm, atTime, false);
-    },
-    dispose() {
-      safeDisconnect(input);
-      safeDisconnect(dryGain);
-      safeDisconnect(delay);
-      safeDisconnect(lpFilter);
-      safeDisconnect(feedbackGain);
-      safeDisconnect(wetGain);
-      safeDisconnect(combinedOut);
-    },
-  };
-
-  const applyParams = (
-    next: TapeDelayFxParams,
-    bypassed: boolean,
-    nextBpm: number,
-    atTime: number | undefined,
-    immediate: boolean,
-  ): void => {
-    currentParams = { ...next };
-    currentBypassed = bypassed;
-
-    const delayTimeSec = syncFractionToSeconds(next.sync, nextBpm);
-    const feedback = Math.min(0.85, Math.max(0, clamp01(next.echoes) * 0.85));
-    const darknessHz = 9000 * Math.pow(650 / 9000, clamp01(next.darkness));
-    const mix = clamp01(next.mix);
-    const wetLevel = bypassed ? 0 : mix;
-    const dryLevel = bypassed
-      ? instance.isAutoSendGlobal
-        ? 0
-        : 1
-      : computeAutoSendDryGain('tapeDelay', true, instance.isAutoSendGlobal) * (1 - mix);
-
-    if (immediate) {
-      delay.delayTime.value = delayTimeSec;
-      feedbackGain.gain.value = feedback;
-      lpFilter.frequency.value = darknessHz;
-      wetGain.gain.value = wetLevel;
-      dryGain.gain.value = dryLevel;
-    } else {
-      const t = Number.isFinite(atTime) ? (atTime as number) : (ctx.currentTime || 0);
-      delay.delayTime.setTargetAtTime(delayTimeSec, t, PARAM_SMOOTH_SEC);
-      feedbackGain.gain.setTargetAtTime(feedback, t, PARAM_SMOOTH_SEC);
-      lpFilter.frequency.setTargetAtTime(darknessHz, t, PARAM_SMOOTH_SEC);
-      wetGain.gain.setTargetAtTime(wetLevel, t, PARAM_SMOOTH_SEC);
-      dryGain.gain.setTargetAtTime(dryLevel, t, PARAM_SMOOTH_SEC);
-    }
-  };
-
-  applyParams(node.params, node.bypassed, bpm, 0, true);
   return instance;
 }
 

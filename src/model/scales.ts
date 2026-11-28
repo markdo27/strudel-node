@@ -51,6 +51,13 @@ const PROGRESSION_DEGREES: Record<DarkPadParams['progressionId'], readonly (read
     [3, 5, 7],
     [4, 6, 8, 10],
   ],
+  /** Dub techno minor 9th stabs: root, 5th, 7th, 9th and the 3rd on top, moving i, VI, i, iv. */
+  dub_m9: [
+    [0, 4, 6, 8, 9],
+    [5, 9, 11, 13, 14],
+    [0, 4, 6, 8, 9],
+    [3, 7, 9, 11, 12],
+  ],
   hypnotic_fifth: [
     [0, 4, 7],
     [0, 3, 7],

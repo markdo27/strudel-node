@@ -43,7 +43,7 @@ const SOUND_RULES: Record<SoundNodeType, Rules> = {
   darkPad: {
     ...controls('darkness space motion attack release detune hpTrim duckDepth'),
     mode: oneOf('drone', 'dubChord', 'warehouseStab'),
-    progressionId: oneOf('fm9_drone', 'dub_minor', 'berlin_tension', 'hypnotic_fifth'),
+    progressionId: oneOf('fm9_drone', 'dub_minor', 'berlin_tension', 'hypnotic_fifth', 'dub_m9'),
     stabHits: integer(1, 8),
   },
 };

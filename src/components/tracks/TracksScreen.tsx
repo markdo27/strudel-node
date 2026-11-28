@@ -1,7 +1,6 @@
 import { useMemo, useRef, type CSSProperties } from 'react';
-import { cellTapIds, listTrackRows, preferredTapId, stageSpans, type StageSpan, type TrackRow } from '../../model/arrangement';
+import { cellTapIds, listTrackRows, preferredTapId, stageSpans, type StageSpan } from '../../model/arrangement';
 import { usePatchStore } from '../../store/usePatchStore';
-import { useViewStore } from '../../store/view';
 import { SmartGuidePill } from '../SmartGuidePill';
 import { AddStagePanel } from '../AddStagePanel';
 import { useStableTopology } from '../graph/canvas-hooks';
@@ -9,11 +8,11 @@ import { resolveFocusStageId } from '../graph/highlight';
 import { energySegments } from '../nodes/stage-logic';
 import { useFrameListener, useTransportSnapshot } from '../visual-bus';
 import { StageHeader } from './StageHeader';
-import { TrackCell } from './TrackCell';
+import { TrackRowView } from './TrackRowView';
 import { TRACKS_LABELS as L } from './tracks-labels';
 
 /** Grid column of the row names; stage columns follow it. */
-const NAME_COLUMN = 'minmax(150px, 200px)';
+const NAME_COLUMN = 'minmax(210px, 260px)';
 /** A short part still has room for its launch button and controls. */
 const MIN_STAGE_WIDTH_PX = 104;
 
@@ -50,54 +49,10 @@ function Playhead({ spans }: { spans: readonly StageSpan[] }) {
   );
 }
 
-function RowHeader({ row }: { row: TrackRow }) {
-  const store = usePatchStore.getState;
-  return (
-    <div className={`track-row-head role-${row.role}`} role="rowheader">
-      <button
-        type="button"
-        className="track-row-name"
-        title={L.openRow(row.label)}
-        onClick={() => useViewStore.getState().showNode(row.id)}
-      >
-        <span className="track-row-dot" aria-hidden="true" />
-        <span className="track-row-label">{row.label}</span>
-      </button>
-      {row.kind === 'fx' ? (
-        <span className="track-tag" title={L.fxRowTitle}>
-          {L.fxTag}
-        </span>
-      ) : (
-        <span className="track-row-tools">
-          <button
-            type="button"
-            className={`track-icon ${row.muted ? 'on' : ''}`}
-            aria-pressed={row.muted}
-            aria-label={L.muteTitle(row.label)}
-            title={L.muteTitle(row.label)}
-            onClick={() => store().toggleNodeMute(row.id)}
-          >
-            {L.mute}
-          </button>
-          <button
-            type="button"
-            className={`track-icon ${row.solo ? 'on' : ''}`}
-            aria-pressed={row.solo}
-            aria-label={L.soloTitle(row.label)}
-            title={L.soloTitle(row.label)}
-            onClick={() => store().toggleNodeSolo(row.id)}
-          >
-            {L.solo}
-          </button>
-        </span>
-      )}
-    </div>
-  );
-}
-
 /** The TRACKS screen: the song as a grid, sounds down the side and its parts across the top. */
 export function TracksScreen() {
   const doc = usePatchStore((s) => s.doc);
+  const selectedNodeId = usePatchStore((s) => s.selectedNodeId);
   const snapshot = useTransportSnapshot();
   const topology = useStableTopology(doc);
   const { spans, totalBars } = useMemo(() => stageSpans(doc), [doc]);
@@ -106,6 +61,7 @@ export function TracksScreen() {
     () =>
       rows.map((row) => ({
         row,
+        node: doc.nodes.find((node) => node.id === row.id),
         preferred: preferredTapId(doc, row),
         tapIds: spans.map((span) => cellTapIds(doc, row, span.id)),
       })),
@@ -142,25 +98,28 @@ export function TracksScreen() {
               />
             ))}
           </div>
-          {cells.map(({ row, preferred, tapIds }) => (
-            <div className="track-row" role="row" key={row.id}>
-              <RowHeader row={row} />
-              {spans.map((span, index) => (
-                <TrackCell
-                  key={span.id}
-                  row={row}
-                  stageId={span.id}
-                  stageLabel={span.label}
-                  tapIds={tapIds[index]}
-                  preferredTapId={preferred}
-                  focused={span.id === focusStageId}
-                />
-              ))}
-            </div>
+          {cells.map(({ row, node, preferred, tapIds }) => (
+            <TrackRowView
+              key={row.id}
+              row={row}
+              node={node}
+              spans={spans}
+              tapIds={tapIds}
+              preferredTapId={preferred}
+              focusStageId={focusStageId}
+              selected={row.id === selectedNodeId}
+            />
           ))}
           <Playhead spans={spans} />
         </div>
-        {rows.length === 0 ? <p className="tracks-empty">{L.empty}</p> : null}
+        {rows.length === 0 ? (
+          <p className="tracks-empty">
+            <span className="tracks-empty-arrow" aria-hidden="true">
+              {L.emptyArrow}
+            </span>
+            {L.empty}
+          </p>
+        ) : null}
       </div>
     </section>
   );

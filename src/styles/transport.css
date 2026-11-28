@@ -94,6 +94,17 @@
   font-size: 9px;
 }
 
+/* The browser paused the sound while the set plays: PLAY plus a small note, one click resumes. */
+.play-paused {
+  padding: 1px 5px;
+  font: 600 9px var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: #0006;
+  border-radius: 4px;
+}
+
 .segmented {
   display: flex;
   gap: 4px;

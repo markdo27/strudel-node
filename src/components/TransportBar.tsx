@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { usePatchStore } from '../store/usePatchStore';
+import { audioPausedWhilePlaying, useAudioContextState } from './audio-paused';
 import { releaseFocusAfterPointerClick } from './keyboard';
 import { togglePlayback } from './playback';
 import { SetMenu } from './SetMenu';
@@ -15,22 +16,26 @@ interface TransportBarProps {
 
 function PlayButton() {
   const { playing, starting } = useTransportSnapshot();
-  const label = starting ? L.loading : playing ? L.stop : L.play;
+  const paused = audioPausedWhilePlaying(playing, useAudioContextState());
+  const stopping = playing && !paused;
+  const label = starting ? L.loading : stopping ? L.stop : L.play;
+  const title = paused ? L.pausedTitle : stopping ? L.stopTitle : L.playTitle;
   return (
     <button
       type="button"
-      className={`btn play-btn ${playing ? 'active' : 'accent'}`}
-      aria-pressed={playing}
-      title={playing ? L.stopTitle : L.playTitle}
+      className={`btn play-btn ${stopping ? 'active' : 'accent'} ${paused ? 'paused' : ''}`}
+      aria-pressed={stopping}
+      title={title}
       onClick={(event) => {
         void togglePlayback();
         releaseFocusAfterPointerClick(event);
       }}
     >
       <span className="play-glyph" aria-hidden="true">
-        {playing || starting ? '■' : '▶'}
+        {stopping || starting ? '■' : '▶'}
       </span>
       {label}
+      {paused ? <span className="play-paused">{L.paused}</span> : null}
     </button>
   );
 }

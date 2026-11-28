@@ -7,7 +7,8 @@ import { HANDLE_OUT, type SoundFlowNode } from '../graph/flow-types';
 import { releaseFocusAfterPointerClick } from '../keyboard';
 import { WIRING_LABELS as W } from '../onboarding-labels';
 import { SOUND_CARD_LABELS as L } from '../ui-labels';
-import { COMPACT_KNOBS, COMPACT_KNOB_LABELS, DEEP_CONTROLS, ROLE_BADGES } from './knob-defs';
+import { ROLE_WORDS, roleKeyForNode, roleStyle } from '../role-colors';
+import { COMPACT_KNOBS, COMPACT_KNOB_LABELS, DEEP_CONTROLS } from './knob-defs';
 import { Knob, NO_DRAG, StepStrip, cardClassName, readNumber, useVoicePulse, type ParamChange } from './node-parts';
 import { SoundDeepPanel } from './SoundDeepPanel';
 import { mainStepCells, toggleMainStep } from './step-logic';
@@ -124,9 +125,11 @@ function SoundNodeCardView({ id, data }: NodeProps<SoundFlowNode>) {
   );
 
   const store = usePatchStore.getState;
+  const role = roleKeyForNode(node);
   return (
     <div
       ref={rootRef}
+      style={roleStyle(role)}
       className={cardClassName('node-card sound-card', tone, {
         expanded: node.expanded,
         muted: node.muted,
@@ -140,7 +143,7 @@ function SoundNodeCardView({ id, data }: NodeProps<SoundFlowNode>) {
           <span className="node-title" title={node.label}>
             {node.label}
           </span>
-          <span className="role-badge">{ROLE_BADGES[node.role] ?? node.role.toUpperCase()}</span>
+          <span className="role-badge role-tinted">{ROLE_WORDS[role]}</span>
         </div>
         <div className="node-tools">
           <ToolButton label={L.mute} title={L.muteTitle} active={node.muted} onClick={() => store().toggleNodeMute(id)} />

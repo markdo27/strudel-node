@@ -1,53 +1,56 @@
 /* Wiring help, box selection and the first-run tour. */
 
-/* ---------- Lane legend (top-left) ---------- */
+/* ---------- Canvas help ("?" in the SOUND toolbar) ---------- */
 
-.lane-legend {
-  max-width: 330px;
-  padding: 8px 10px;
+.canvas-help {
+  position: relative;
+}
+
+.canvas-help-btn {
+  min-width: 30px;
+  justify-content: center;
+}
+
+.canvas-help-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  width: 320px;
+  padding: 10px 12px;
+  background: rgba(18, 18, 21, 0.98);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  box-shadow: 0 8px 30px #0008;
+}
+
+.canvas-help-pop p {
+  margin: 0 0 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.canvas-help-pop p:last-child {
+  margin-bottom: 0;
+  color: var(--ink-3);
+}
+
+/* ---------- Empty SOUND canvas ---------- */
+
+.canvas-empty {
+  max-width: 420px;
+  margin: 18px;
+  padding: 10px 14px;
+  font-size: 13px;
   background: rgba(18, 18, 21, 0.92);
   border: 1px solid var(--line);
   border-radius: 8px;
-  pointer-events: none;
 }
 
-.lane-legend-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-}
-
-.lane-legend-step {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.lane-chip {
-  padding: 2px 6px;
-  font: 600 9px var(--mono);
-  letter-spacing: 0.05em;
-  color: var(--ink-2);
-  border: 1px solid var(--line-strong);
-  border-radius: 4px;
-}
-
-.lane-chip.lane-2 {
-  color: var(--accent);
-  border-color: var(--accent-border);
-}
-
-.lane-arrow {
-  color: var(--ink-3);
-  font-size: 11px;
-}
-
-.lane-legend-hint {
-  margin: 6px 0 0;
-  font-size: 11px;
-  line-height: 1.4;
-  color: var(--ink-3);
+.canvas-empty .tracks-empty {
+  margin: 0;
+  line-height: 1.45;
 }
 
 /* ---------- Top-centre notices ---------- */

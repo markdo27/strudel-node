@@ -3,6 +3,8 @@ import { STARTER_RIGS } from '../presets/starter-rigs';
 import { useGuidePrefs } from '../store/guide-prefs';
 import { usePatchStore } from '../store/usePatchStore';
 import { PROJECT_LABELS as P } from './onboarding-labels';
+import { SHORTCUT_LABELS } from './shortcuts/shortcut-labels';
+import { useShortcutsOverlay } from './shortcuts/shortcuts-store';
 import { useTourStore } from './tour/tour-model';
 import { TRANSPORT_LABELS } from './ui-labels';
 
@@ -132,6 +134,15 @@ export function SetMenu() {
             }
           >
             {P.showGuide}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="set-menu-item"
+            title={SHORTCUT_LABELS.menuItemTitle}
+            onClick={() => run(() => useShortcutsOverlay.getState().show())}
+          >
+            {SHORTCUT_LABELS.menuItem}
           </button>
         </div>
       ) : null}

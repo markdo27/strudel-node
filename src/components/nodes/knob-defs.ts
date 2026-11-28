@@ -271,10 +271,11 @@ export const FX_CONTROLS: Record<FxNodeType, FxCardDef> = {
   },
 };
 
+/** Drawer tags per musical role, in the words a musician uses (same words as role-colors.ts). */
 export const ROLE_BADGES: Record<string, string> = {
-  pulse: 'PULSE',
-  top: 'TOP',
+  pulse: 'KICK',
+  top: 'HATS',
   perc: 'PERC',
   bass: 'BASS',
-  space: 'SPACE',
+  space: 'PAD',
 };

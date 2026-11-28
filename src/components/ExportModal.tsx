@@ -34,7 +34,11 @@ export function ExportModal({ onClose, exporter }: ExportModalProps) {
   return <div className="modal-backdrop" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <div className="export-modal" ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="export-modal-title" tabIndex={-1}>
       <header className="modal-head"><h2 id="export-modal-title">{L.title}</h2><button type="button" className="btn modal-close" aria-label={L.closeTitle} onClick={onClose}>{L.close}</button></header>
-      <div className="modal-body"><AbletonSection exporter={exporter} /><FileSection /><ShareSection /><RecordingSection /><PatternSection /></div>
+      <div className="modal-body">
+        <RecordingSection /><FileSection /><ShareSection />
+        <div className="export-group-head"><h3>{L.producersHead}</h3><p>{L.producersNote}</p></div>
+        <AbletonSection exporter={exporter} /><PatternSection />
+      </div>
     </div>
   </div>;
 }

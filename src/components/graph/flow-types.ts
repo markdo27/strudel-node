@@ -16,6 +16,7 @@ export type FxFlowNode = Node<FxCardData, 'fx'>;
 export type MasterFlowNode = Node<MasterCardData, 'master'>;
 export type StudioFlowNode = SoundFlowNode | FxFlowNode | MasterFlowNode;
 
-export type CableEdgeData = { active: boolean; hovered: boolean; spliceTarget: boolean };
+/** `virtual`: a display-only cable into MASTER OUT (see master-cables.ts); never saved. */
+export type CableEdgeData = { active: boolean; hovered: boolean; spliceTarget: boolean; virtual?: boolean };
 export type CableFlowEdge = Edge<CableEdgeData, 'cable'>;
 export type StudioFlowEdge = CableFlowEdge;

@@ -1,0 +1,160 @@
+/* TRACKS, round two: selected row, volume fader, meter, rename box and the signs of life. */
+
+.track-row-head.selected {
+  box-shadow: inset 2px 0 0 var(--accent);
+  background: linear-gradient(rgba(255, 210, 31, 0.04), rgba(255, 210, 31, 0.04)), var(--canvas);
+}
+
+.track-row-head,
+.track-corner {
+  padding-left: 8px;
+}
+
+/* ---------- Volume fader and peak meter ---------- */
+
+.level-fader {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.level-input {
+  --level: 0.8;
+  width: 48px;
+  height: 14px;
+  margin: 0;
+  background: transparent;
+  cursor: ew-resize;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.level-input::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--role, var(--ink-2)) calc(var(--level) * 100%),
+    var(--line-strong) calc(var(--level) * 100%)
+  );
+}
+
+.level-input::-moz-range-track {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--role, var(--ink-2)) calc(var(--level) * 100%),
+    var(--line-strong) calc(var(--level) * 100%)
+  );
+}
+
+.level-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 8px;
+  height: 12px;
+  margin-top: -4.5px;
+  border-radius: 2px;
+  border: 1px solid var(--canvas);
+  background: var(--ink);
+}
+
+.level-input::-moz-range-thumb {
+  width: 7px;
+  height: 11px;
+  border-radius: 2px;
+  border: 1px solid var(--canvas);
+  background: var(--ink);
+}
+
+.level-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.level-meter {
+  position: relative;
+  width: 3px;
+  height: 16px;
+  border-radius: 1px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.level-meter-bar {
+  --meter: 0;
+  position: absolute;
+  inset: 0;
+  background: var(--role, var(--ink-2));
+  transform: scaleY(var(--meter));
+  transform-origin: bottom;
+}
+
+/* ---------- Rename a part ---------- */
+
+.track-stage-rename {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  padding: 1px 4px;
+  font: 600 12px var(--mono);
+  letter-spacing: 0.05em;
+  color: var(--ink);
+  background: var(--well);
+  border: 1px solid var(--accent-border);
+  border-radius: 4px;
+  outline: none;
+}
+
+/* ---------- Signs of life: every hit lights the row dot and the cell that plays ---------- */
+
+.track-row-dot {
+  box-shadow: 0 0 calc(var(--pulse, 0) * 9px) var(--role, transparent);
+  transform: scale(calc(1 + var(--pulse, 0) * 0.45));
+}
+
+.track-cell.on.playing .track-cell-toggle {
+  border-color: var(--role-ink, var(--ink));
+  box-shadow: 0 0 calc(var(--pulse, 0) * 12px) var(--role, transparent);
+  filter: brightness(calc(1 + var(--pulse, 0) * 0.4));
+}
+
+/* ---------- Empty song ---------- */
+
+.tracks-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-2);
+}
+
+.tracks-empty-arrow {
+  font: 600 16px var(--mono);
+  color: var(--accent);
+  animation: nudge-left 1.6s ease-in-out infinite;
+}
+
+@keyframes nudge-left {
+  50% {
+    transform: translateX(-5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track-row-dot {
+    transform: none;
+    box-shadow: none;
+    opacity: calc(0.7 + var(--pulse, 0) * 0.3);
+  }
+
+  .track-cell.on.playing .track-cell-toggle {
+    box-shadow: none;
+    filter: none;
+  }
+
+  .tracks-empty-arrow {
+    animation: none;
+  }
+}

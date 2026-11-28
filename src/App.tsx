@@ -9,6 +9,7 @@ import './styles/presets.css';
 import './styles/export.css';
 import './styles/onboarding.css';
 import './styles/tracks.css';
+import './styles/tracks-live.css';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { liveEngine, preloadAudioModules } from './audio/live-engine';
 import { CanvasStage } from './components/CanvasStage';
@@ -19,6 +20,8 @@ import { useRecordingSnapshot } from './components/export/recording-store';
 import { isLayoutOnlyChange } from './components/graph/highlight';
 import { hasOpenModal, isEditableTarget, isSpaceKey, resolveShortcut, shouldToggleOnSpace } from './components/keyboard';
 import { togglePlayback } from './components/playback';
+import { ShortcutsOverlay } from './components/shortcuts/ShortcutsOverlay';
+import { useStudioShortcuts } from './components/shortcuts/useStudioShortcuts';
 import { ToastBanner } from './components/ToastBanner';
 import { GuideTour } from './components/tour/GuideTour';
 import { TransportBar } from './components/TransportBar';
@@ -147,6 +150,7 @@ function Studio({ transportActions }: AppProps) {
   const { recording } = useRecordingSnapshot();
   useEngineBridge();
   useGlobalShortcuts();
+  useStudioShortcuts();
   usePreloadAudioModules();
   return (
     <div className="app">
@@ -161,6 +165,7 @@ function Studio({ transportActions }: AppProps) {
         </Suspense>
       ) : null}
       <ToastBanner />
+      <ShortcutsOverlay />
       <GuideTour />
       <DesktopNotice />
     </div>

@@ -8,7 +8,6 @@ import {
   type SoundNode,
   type StageBars,
   type StageKind,
-  type StageNode,
   type StudioEdge,
   type StudioNode,
   type TransportConfig,
@@ -27,6 +26,7 @@ import { keepStagesAfterRemoval } from '../model/stage-reach';
 import { markDocumentLoad, pushHistory, redoState, undoState } from './history';
 import { dropFromSelection, selectMany, selectOnly } from './selection';
 import { buildNewSongDocument, NEW_SONG_LABELS } from './new-song';
+import { addStageToDoc, duplicateStageInDoc, reorderStagesInDoc, setStageBarsInDoc } from './stage-edits';
 
 /** The blank five-part starter set, kept for the starter list. "New empty song" builds its own doc. */
 export const NEW_CANVAS_RIG_ID = 'empty-guided';
@@ -101,6 +101,8 @@ export interface PatchStoreState {
   unplugKickFromStage: (stageId: string) => void;
 
   addStage: (name: string, kind: StageKind, bars: StageBars) => string;
+  /** A copy of a part right after it, playing the same sounds. One undo step. Null if no such part. */
+  duplicateStage: (stageId: string) => string | null;
   reorderStages: (stageOrder: string[]) => void;
   updateStageBars: (stageId: string, bars: StageBars) => void;
   /** TRACKS grid: exactly these versions of a row play in the stage. One undo step. */
@@ -832,73 +834,28 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
     },
 
     addStage: (name, kind, bars) => {
-      const { doc } = get();
-      const slug =
-        name
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/^-+|-+$/g, '') || 'custom';
-      const id = nextUniqueNodeId(`stage-${slug}`, doc.nodes);
+      const added = addStageToDoc(get().doc, name, kind, bars, nextUniqueNodeId);
+      commitDoc(added.doc, true);
+      return added.id;
+    },
 
-      const stages = doc.nodes.filter((n): n is StageNode => n.kind === 'stage');
-      const maxStageY = stages.length > 0 ? Math.max(...stages.map((s) => s.position.y)) : -70;
-      const newY = maxStageY + 130;
-
-      const newStage: StageNode = {
-        id,
-        kind: 'stage',
-        stageKind: kind,
-        label: name.trim() || 'STAGE',
-        bars,
-        position: { x: 820, y: newY },
-      };
-
-      const nextNodes = doc.nodes.map((node) => {
-        if (node.kind === 'master' && node.position.y <= newY + 120) {
-          return { ...node, position: { x: node.position.x, y: newY + 160 } };
-        }
-        return node;
-      });
-      nextNodes.push(newStage);
-
-      commitDoc(
-        {
-          ...doc,
-          stageOrder: [...doc.stageOrder, id],
-          nodes: nextNodes,
-        },
-        true,
-      );
-      return id;
+    duplicateStage: (stageId) => {
+      const copied = duplicateStageInDoc(get().doc, stageId, nextUniqueNodeId, nextUniqueEdgeId);
+      if (!copied) return null;
+      commitDoc(copied.doc, true);
+      return copied.id;
     },
 
     reorderStages: (stageOrder) => {
       const { doc } = get();
-      if (stageOrder.length === 0) return;
-      const stageIdSet = new Set(doc.nodes.filter((n) => n.kind === 'stage').map((n) => n.id));
-      const uniqueOrder: string[] = [];
-      const seen = new Set<string>();
-      for (const id of stageOrder) {
-        if (stageIdSet.has(id) && !seen.has(id)) {
-          uniqueOrder.push(id);
-          seen.add(id);
-        }
-      }
-      if (uniqueOrder.length !== doc.stageOrder.length) return;
-      const same = uniqueOrder.every((id, i) => id === doc.stageOrder[i]);
-      if (same) return;
-
-      commitDoc({ ...doc, stageOrder: uniqueOrder }, true);
+      const next = reorderStagesInDoc(doc, stageOrder);
+      if (next !== doc) commitDoc(next, true);
     },
 
     updateStageBars: (stageId, bars) => {
       const { doc } = get();
-      const target = doc.nodes.find((n) => n.id === stageId && n.kind === 'stage');
-      if (!target || (target.kind === 'stage' && target.bars === bars)) return;
-      const nextNodes = doc.nodes.map((node) =>
-        node.id === stageId && node.kind === 'stage' ? { ...node, bars } : node,
-      );
-      commitDoc({ ...doc, nodes: nextNodes }, true);
+      const next = setStageBarsInDoc(doc, stageId, bars);
+      if (next !== doc) commitDoc(next, true);
     },
 
     setTrackCell: (rowId, stageId, tapIds) => {

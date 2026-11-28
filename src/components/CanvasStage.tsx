@@ -22,7 +22,7 @@ import { resolveFocusStageId } from './graph/highlight';
 import { usePresetDrop } from './graph/preset-drop';
 import { useDeepPanelPush } from './graph/useDeepPanelPush';
 import { useFlowGraph } from './graph/useFlowGraph';
-import { CanvasNotices, LaneLegend, useWiringFrom } from './graph/CanvasOverlays';
+import { CanvasEmpty, CanvasHelp, CanvasNotices, useWiringFrom } from './graph/CanvasOverlays';
 import { PartStrip } from './graph/PartStrip';
 import { useViewStore } from '../store/view';
 import { sameSelection, selectedIdsOf } from '../store/selection';
@@ -45,9 +45,9 @@ const EDGE_TYPES: EdgeTypes = {
   cable: SignalCableEdge,
 };
 
-/** Keeps the top strip free for the lane legend so it never sits on a card. */
-const LEGEND_CLEARANCE = '122px' as const;
-const FIT_VIEW_OPTIONS = { padding: { top: LEGEND_CLEARANCE, x: 0.06, bottom: 0.06 }, maxZoom: 1 };
+/** A little room at the top so the selection bar never sits on a card. */
+const TOP_CLEARANCE = '56px' as const;
+const FIT_VIEW_OPTIONS = { padding: { top: TOP_CLEARANCE, x: 0.06, bottom: 0.06 }, maxZoom: 1 };
 const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 1.6;
 const BACKGROUND_GAP = 20;
@@ -218,6 +218,7 @@ function CanvasStageInner() {
         <div className="toolbar-guide">
           <SmartGuidePill />
         </div>
+        <CanvasHelp />
         <FitViewButton />
       </div>
       <div className={className} onDragOver={onDragOver} onDrop={onDrop}>
@@ -251,7 +252,7 @@ function CanvasStageInner() {
           colorMode="dark"
         >
           <Background variant={BackgroundVariant.Dots} gap={BACKGROUND_GAP} color={BACKGROUND_DOT} />
-          <LaneLegend />
+          <CanvasEmpty />
           <CanvasNotices wiringFrom={wiringFrom} />
           <Panel position="bottom-left">
             <StudioFooter />

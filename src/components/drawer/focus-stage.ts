@@ -1,5 +1,6 @@
 import { useShallow } from 'zustand/react/shallow';
 import type { PatchDocument, StageKind, StageNode } from '../../model/schema';
+import { usePickedStage } from '../../store/picked-stage';
 import { usePatchStore } from '../../store/usePatchStore';
 import { resolveFocusStageId } from '../graph/highlight';
 import { useTransportSnapshot } from '../visual-bus';
@@ -22,11 +23,24 @@ export function selectFocusStage(doc: PatchDocument, focusId: string): FocusStag
   return stage ? { id: stage.id, label: stage.label, kind: stage.stageKind } : null;
 }
 
-/** The playing stage while the set plays, else the stage the player picked. */
+/**
+ * The drawer's target: the part the user picked by hand, as long as it still exists.
+ * With no pick, it follows the music: the playing part, else the set's current part.
+ */
+export function resolveDrawerStageId(
+  doc: PatchDocument,
+  pickedStageId: string | null,
+  playing: boolean,
+  currentStageId: string | null,
+): string {
+  if (pickedStageId && stagesOf(doc).some((stage) => stage.id === pickedStageId)) return pickedStageId;
+  return resolveFocusStageId(playing, currentStageId, doc.transport.activeStageId);
+}
+
 export function useFocusStageId(): string {
   const snapshot = useTransportSnapshot();
-  const activeStageId = usePatchStore((s) => s.doc.transport.activeStageId);
-  return resolveFocusStageId(snapshot.playing, snapshot.currentStageId, activeStageId);
+  const picked = usePickedStage((s) => s.pickedStageId);
+  return usePatchStore((s) => resolveDrawerStageId(s.doc, picked, snapshot.playing, snapshot.currentStageId));
 }
 
 export function useFocusStage(): FocusStage | null {

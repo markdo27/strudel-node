@@ -24,9 +24,9 @@ test('the quick tour opens on a first visit only', async ({ page }) => {
   await page.goto('/');
   const tour = page.getByRole('dialog', { name: 'Quick tour' });
   await expect(tour).toBeVisible();
-  await expect(tour).toContainText('STEP 1 / 7');
+  await expect(tour).toContainText('STEP 1 / 3');
   await tour.getByRole('button', { name: 'NEXT' }).click();
-  await expect(tour).toContainText('STEP 2 / 7');
+  await expect(tour).toContainText('STEP 2 / 3');
   await tour.getByRole('button', { name: 'SKIP' }).click();
   await expect(tour).not.toBeVisible();
 

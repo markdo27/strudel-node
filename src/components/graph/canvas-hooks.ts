@@ -8,6 +8,7 @@ import { canDeleteSelection, resolveShortcut } from '../keyboard';
 import type { NodeSize } from './flow-graph';
 import type { StudioFlowNode } from './flow-types';
 import { isLayoutOnlyChange } from './highlight';
+import { masterCableSource, masterCables } from './master-cables';
 import { findNearestCable, isUnwiredFx, type CableGeometry, type Point } from './splice';
 
 /** Sizes used before React Flow has measured a card. */
@@ -86,6 +87,41 @@ export function cableGeometries(doc: PatchDocument, measured: ReadonlyMap<string
   });
 }
 
+/** Where each display cable into MASTER OUT runs (see master-cables.ts). */
+export function masterCableGeometries(doc: PatchDocument, measured: ReadonlyMap<string, NodeSize>): CableGeometry[] {
+  const byId = new Map(doc.nodes.map((n) => [n.id, n]));
+  return masterCables(doc).flatMap((cable) => {
+    const source = byId.get(cable.source);
+    const target = byId.get(cable.target);
+    if (!source || !target || target.kind === 'stage' || source.kind === 'stage') return [];
+    const sourceSize = sizeOf(doc, measured, source.id);
+    const targetSize = sizeOf(doc, measured, target.id);
+    return [
+      {
+        id: cable.id,
+        source: { x: source.position.x + sourceSize.width, y: source.position.y + sourceSize.height / 2 },
+        target: { x: target.position.x, y: target.position.y + targetSize.height / 2 },
+      },
+    ];
+  });
+}
+
+/** The cable an FX lands on: a real cable wins, else a display cable into master. */
+export function findDropCable(point: Point, doc: PatchDocument, measured: ReadonlyMap<string, NodeSize>): string | null {
+  return findNearestCable(point, cableGeometries(doc, measured)) ?? findNearestCable(point, masterCableGeometries(doc, measured));
+}
+
+/**
+ * Puts a free FX card into the cable it was dropped on, as one undo step. On a display cable
+ * into master the FX goes right after that cable's source and takes over its parts.
+ */
+export function insertExistingFx(edgeId: string, fxId: string): boolean {
+  const store = usePatchStore.getState();
+  const source = masterCableSource(edgeId);
+  if (source) return store.connectEdge(source, fxId, { keepStages: true });
+  return store.spliceExistingFx(edgeId, fxId);
+}
+
 /** Drag a free FX card onto a cable to drop it into the chain. */
 export function useFxSpliceDrag(measured: ReadonlyMap<string, NodeSize>): {
   spliceEdgeId: string | null;
@@ -110,7 +146,7 @@ export function useFxSpliceDrag(measured: ReadonlyMap<string, NodeSize>): {
       }
       const size = sizeOf(doc, measured, node.id);
       const centre: Point = { x: node.position.x + size.width / 2, y: node.position.y + size.height / 2 };
-      setTarget(findNearestCable(centre, cableGeometries(doc, measured)));
+      setTarget(findDropCable(centre, doc, measured));
     },
     [measured, setTarget],
   );
@@ -120,7 +156,7 @@ export function useFxSpliceDrag(measured: ReadonlyMap<string, NodeSize>): {
       const edgeId = targetRef.current;
       setTarget(null);
       if (!edgeId) return;
-      usePatchStore.getState().spliceExistingFx(edgeId, node.id);
+      insertExistingFx(edgeId, node.id);
     },
     [setTarget],
   );

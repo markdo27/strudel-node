@@ -72,6 +72,7 @@ function TrackCellView({ row, stageId, stageLabel, tapIds, preferredTapId, focus
     <div
       ref={ref}
       role="gridcell"
+      data-stage={stageId}
       className={['track-cell', on ? 'on' : '', focused ? 'focus' : '', row.muted ? 'muted' : '', open ? 'open' : '']
         .filter(Boolean)
         .join(' ')}

@@ -8,7 +8,7 @@
 
 **Tech Stack:** Vite, React 19, TypeScript, `@xyflow/react`, `zustand`, `@strudel/core` (^1.2.6), `@strudel/mini` (^1.2.6), `@strudel/tonal` (^1.2.6), `@strudel/transpiler` (^1.2.6), `@strudel/webaudio` (^1.3.0), `fflate` (ZIP), Vitest, Playwright.
 
-**Spec:** `G:\OPENCODE\VIETNAMESEFONTCREATOR\javis\brains\Brain Default\reports\2026-11-28-strudel-node-studio-design.md` (mirrored to `docs/superpowers/specs/2026-11-28-strudel-node-studio-design.md` in Task 1).
+**Spec:** the original design notes (mirrored to `docs/superpowers/specs/2026-11-28-strudel-node-studio-design.md` in Task 1).
 
 ## Global Constraints
 

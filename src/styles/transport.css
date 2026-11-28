@@ -1,4 +1,4 @@
-/* Top transport bar: play, mode, tempo, key, swing, clock, starter sets, undo/redo. */
+/* Top transport bar: screens, play, LOOP|SONG, tempo, key, swing, clock, SET menu, undo/redo, export. */
 
 /* ---------- Transport ---------- */
 
@@ -125,7 +125,6 @@
 }
 
 .readout select,
-.rig-select,
 .field {
   font-family: var(--mono);
   font-size: 11px;
@@ -134,11 +133,6 @@
   border: 1px solid var(--line);
   border-radius: 5px;
   padding: 3px 5px;
-}
-
-.rig-select {
-  padding: 6px 8px;
-  max-width: 150px;
 }
 
 /* Size each picker to the chosen option, not the longest one (Chromium; others fall back to normal width). */
@@ -183,6 +177,160 @@
   color: var(--ink-2);
 }
 
+.clock-short {
+  display: none;
+}
+
+.swing-value {
+  color: var(--ink-2);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  min-width: 62px;
+}
+
+/* LOOP | SONG: one segmented switch, the lit half is the mode in use. */
+.mode-switch {
+  display: inline-flex;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  overflow: hidden;
+  background: #0d0d10;
+}
+
+.mode-option {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  padding: 6px 10px;
+  border: none;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+
+.mode-option + .mode-option {
+  border-left: 1px solid var(--line-strong);
+}
+
+.mode-option:hover {
+  color: var(--ink);
+}
+
+.mode-option.on {
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+.mode-option:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 29px;
+  padding: 0;
+}
+
+/* SET menu: the set name plus everything about the whole set. */
+.set-menu {
+  position: relative;
+}
+
+.set-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 220px;
+}
+
+.set-menu-label {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.set-menu-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink-2);
+  min-width: 0;
+}
+
+.set-menu-caret {
+  color: var(--ink-3);
+  font-size: 9px;
+}
+
+.set-menu-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  min-width: 230px;
+  display: flex;
+  flex-direction: column;
+  padding: 5px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+}
+
+.set-menu-group {
+  display: flex;
+  flex-direction: column;
+  margin: 4px 0;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.set-menu-heading {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  padding: 4px 9px 3px;
+}
+
+.set-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+  text-align: left;
+  padding: 7px 9px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.set-menu-item:hover,
+.set-menu-item:focus-visible {
+  background: var(--surface-2);
+  outline: none;
+}
+
+.set-menu-check {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  border: 1px solid var(--line-strong);
+}
+
+.set-menu-rig[aria-checked='true'] .set-menu-check {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
 /* Narrow desktops: tighten the bar before it has to scroll. */
 @media (max-width: 1700px) {
   .transport {
@@ -206,8 +354,8 @@
   .transport-group {
     gap: 6px;
   }
-  .rig-select {
-    max-width: 104px;
+  .set-menu-btn {
+    max-width: 150px;
   }
   .swing input[type='range'] {
     width: 44px;
@@ -223,13 +371,22 @@
   }
 }
 
-/* Smallest supported desktops: the clock steps aside, since TRACKS has its playhead and SOUND its part strip. */
+/* Smallest supported desktops: the clock switches to its short form, it never disappears. */
 @media (max-width: 1300px) {
   .clock {
+    min-width: 0;
+  }
+  .clock-long {
     display: none;
   }
-  .rig-select {
-    max-width: 88px;
+  .clock-short {
+    display: inline;
+  }
+  .set-menu-btn {
+    max-width: 118px;
+  }
+  .mode-option {
+    padding: 6px 8px;
   }
 }
 
@@ -237,8 +394,11 @@
   .btn {
     padding: 6px 6px;
   }
-  .rig-select {
-    max-width: 76px;
+  .set-menu-name {
+    display: none;
+  }
+  .swing-value {
+    min-width: 0;
   }
   .brand {
     display: none;

@@ -5,7 +5,8 @@
 .toast {
   position: fixed;
   left: 50%;
-  bottom: 22px;
+  /* Top centre, just under the top bar: clear of the grid, the canvas and the guide strip. */
+  top: 60px;
   transform: translateX(-50%);
   z-index: 50;
   display: flex;
@@ -61,6 +62,46 @@
   font-family: var(--mono);
   cursor: pointer;
   padding: 0 2px;
+}
+
+/* ---------- Crash screen ---------- */
+
+.crash-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--bg);
+}
+
+.crash-card {
+  max-width: 440px;
+  padding: 26px 28px;
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.crash-title {
+  margin: 0 0 10px;
+  font: 600 14px var(--mono);
+  letter-spacing: 0.06em;
+  color: var(--accent);
+}
+
+.crash-body {
+  margin: 0 0 18px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+.crash-actions {
+  display: flex;
+  gap: 8px;
 }
 
 /* ---------- Desktop notice ---------- */

@@ -210,7 +210,8 @@ describe('preset drawer', () => {
     const before = store().doc;
     const first = all('.preset-item[data-kind="sound"]')[0];
     const addButton = first.querySelector<HTMLButtonElement>('[data-action="add"]');
-    expect(addButton?.textContent).toBe(DRAWER_LABELS.addTo('MAIN'));
+    expect(addButton?.getAttribute('aria-label')).toBe(DRAWER_LABELS.addTo('MAIN'));
+    expect(addButton?.textContent).toBe(DRAWER_LABELS.add);
     click(addButton as HTMLButtonElement);
 
     const after = store().doc;

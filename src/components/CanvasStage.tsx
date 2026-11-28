@@ -30,6 +30,7 @@ import { releaseFocusAfterPointerClick } from './keyboard';
 import { FxNodeCard } from './nodes/FxNodeCard';
 import { MasterNodeCard } from './nodes/MasterNodeCard';
 import { SoundNodeCard } from './nodes/SoundNodeCard';
+import { SmartGuidePill } from './SmartGuidePill';
 import { StudioFooter } from './StudioFooter';
 import { CANVAS_LABELS } from './ui-labels';
 import { useTransportSnapshot } from './visual-bus';
@@ -211,48 +212,53 @@ function CanvasStageInner() {
     .join(' ');
 
   return (
-    <div className={className} onDragOver={onDragOver} onDrop={onDrop}>
-      <ReactFlow<StudioFlowNode, StudioFlowEdge>
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={NODE_TYPES}
-        edgeTypes={EDGE_TYPES}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        onConnect={onConnect}
-        onConnectEnd={onConnectEnd}
-        onNodeDrag={onNodeDrag}
-        onNodeDragStop={onNodeDragStop}
-        onNodeMouseEnter={onNodeMouseEnter}
-        onNodeMouseLeave={onNodeMouseLeave}
-        onPaneClick={onPaneClick}
-        onPaneContextMenu={suppressContextMenu}
-        selectionOnDrag
-        panOnDrag={PAN_BUTTONS}
-        panOnScroll
-        selectionMode={SelectionMode.Partial}
-        fitView
-        fitViewOptions={FIT_VIEW_OPTIONS}
-        minZoom={MIN_ZOOM}
-        maxZoom={MAX_ZOOM}
-        deleteKeyCode={null}
-        panActivationKeyCode={null}
-        selectionKeyCode={null}
-        multiSelectionKeyCode="Shift"
-        colorMode="dark"
-      >
-        <Background variant={BackgroundVariant.Dots} gap={BACKGROUND_GAP} color={BACKGROUND_DOT} />
-        <Panel position="top-right" className="canvas-tools">
-          <PartStrip />
-          <FitViewButton />
-        </Panel>
-        <LaneLegend />
-        <CanvasNotices wiringFrom={wiringFrom} />
-        <Panel position="bottom-left">
-          <StudioFooter />
-        </Panel>
-      </ReactFlow>
-    </div>
+    <section className="sound-screen">
+      <div className="sound-toolbar">
+        <PartStrip />
+        <div className="toolbar-guide">
+          <SmartGuidePill />
+        </div>
+        <FitViewButton />
+      </div>
+      <div className={className} onDragOver={onDragOver} onDrop={onDrop}>
+        <ReactFlow<StudioFlowNode, StudioFlowEdge>
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={NODE_TYPES}
+          edgeTypes={EDGE_TYPES}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onConnect={onConnect}
+          onConnectEnd={onConnectEnd}
+          onNodeDrag={onNodeDrag}
+          onNodeDragStop={onNodeDragStop}
+          onNodeMouseEnter={onNodeMouseEnter}
+          onNodeMouseLeave={onNodeMouseLeave}
+          onPaneClick={onPaneClick}
+          onPaneContextMenu={suppressContextMenu}
+          selectionOnDrag
+          panOnDrag={PAN_BUTTONS}
+          panOnScroll
+          selectionMode={SelectionMode.Partial}
+          fitView
+          fitViewOptions={FIT_VIEW_OPTIONS}
+          minZoom={MIN_ZOOM}
+          maxZoom={MAX_ZOOM}
+          deleteKeyCode={null}
+          panActivationKeyCode={null}
+          selectionKeyCode={null}
+          multiSelectionKeyCode="Shift"
+          colorMode="dark"
+        >
+          <Background variant={BackgroundVariant.Dots} gap={BACKGROUND_GAP} color={BACKGROUND_DOT} />
+          <LaneLegend />
+          <CanvasNotices wiringFrom={wiringFrom} />
+          <Panel position="bottom-left">
+            <StudioFooter />
+          </Panel>
+        </ReactFlow>
+      </div>
+    </section>
   );
 }
 

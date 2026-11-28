@@ -2,9 +2,8 @@ import type { ReactNode } from 'react';
 import { usePatchStore } from '../store/usePatchStore';
 import { releaseFocusAfterPointerClick } from './keyboard';
 import { togglePlayback } from './playback';
-import { BpmControl, ClockReadout, KeyControl, RigPicker, SwingControl } from './transport-controls';
-import { PROJECT_LABELS as P } from './onboarding-labels';
-import { useTourStore } from './tour/tour-model';
+import { SetMenu } from './SetMenu';
+import { BpmControl, ClockReadout, KeyControl, SwingControl } from './transport-controls';
 import { ViewTabs } from './tracks/ViewTabs';
 import { TRANSPORT_LABELS as L } from './ui-labels';
 import { useTransportSnapshot } from './visual-bus';
@@ -36,67 +35,52 @@ function PlayButton() {
   );
 }
 
+/** One switch: LOOP repeats the picked part, SONG plays the parts in order. */
 function PlayModeToggle() {
   const playMode = usePatchStore((s) => s.doc.transport.playMode);
   // The engine picks the new mode up from the document sync in App.
   const choose = (mode: 'loop' | 'flow') => usePatchStore.getState().setPlayMode(mode);
+  const option = (mode: 'loop' | 'flow', text: string, title: string) => (
+    <button
+      type="button"
+      className={`mode-option ${playMode === mode ? 'on' : ''}`}
+      aria-pressed={playMode === mode}
+      title={title}
+      onClick={(event) => {
+        choose(mode);
+        releaseFocusAfterPointerClick(event);
+      }}
+    >
+      {text}
+    </button>
+  );
   return (
-    <div className="segmented" role="group" aria-label={L.playModeGroup}>
-      <button
-        type="button"
-        className={`btn ${playMode === 'loop' ? 'active' : ''}`}
-        aria-pressed={playMode === 'loop'}
-        title={L.loopStageTitle}
-        onClick={(event) => {
-          choose('loop');
-          releaseFocusAfterPointerClick(event);
-        }}
-      >
-        {L.loopStage}
-      </button>
-      <button
-        type="button"
-        className={`btn ${playMode === 'flow' ? 'active' : ''}`}
-        aria-pressed={playMode === 'flow'}
-        title={L.flowSongTitle}
-        onClick={(event) => {
-          choose('flow');
-          releaseFocusAfterPointerClick(event);
-        }}
-      >
-        {L.flowSong}
-      </button>
+    <div className="mode-switch" role="group" aria-label={L.playModeGroup}>
+      {option('loop', L.loop, L.loopTitle)}
+      {option('flow', L.song, L.songTitle)}
     </div>
   );
 }
 
-/** NEW starts a blank project (undo brings the old one back); GUIDE replays the tour. */
-function ProjectButtons() {
+function UndoIcon({ flip = false }: { flip?: boolean }) {
   return (
-    <>
-      <button
-        type="button"
-        className="btn new-canvas-btn"
-        title={P.newCanvasTitle}
-        onClick={(event) => {
-          usePatchStore.getState().newProject();
-          releaseFocusAfterPointerClick(event);
-        }}
-      >
-        {P.newCanvas}
-      </button>
-      <button
-        type="button"
-        className="btn guide-btn"
-        title={P.guideTitle}
-        onClick={(event) => {
-          useTourStore.getState().start();
-          releaseFocusAfterPointerClick(event);
-        }}
-      >
-        {P.guide}
-      </button>
-    </>
+    <svg
+      viewBox="0 0 16 16"
+      width="14"
+      height="14"
+      aria-hidden="true"
+      focusable="false"
+      style={flip ? { transform: 'scaleX(-1)' } : undefined}
+    >
+      <path
+        d="M6 3 2.5 6.5 6 10M3 6.5h6.5a4 4 0 0 1 0 8H7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 
@@ -107,33 +91,35 @@ function UndoRedo() {
     <div className="segmented" role="group" aria-label={L.historyGroup}>
       <button
         type="button"
-        className="btn"
+        className="btn icon-btn"
         disabled={!canUndo}
+        aria-label={L.undo}
         title={L.undoTitle}
         onClick={(event) => {
           usePatchStore.getState().undo();
           releaseFocusAfterPointerClick(event);
         }}
       >
-        {L.undo}
+        <UndoIcon />
       </button>
       <button
         type="button"
-        className="btn"
+        className="btn icon-btn"
         disabled={!canRedo}
+        aria-label={L.redo}
         title={L.redoTitle}
         onClick={(event) => {
           usePatchStore.getState().redo();
           releaseFocusAfterPointerClick(event);
         }}
       >
-        {L.redo}
+        <UndoIcon flip />
       </button>
     </div>
   );
 }
 
-/** Top bar: play, tempo, key, groove, where the set is, and starter sets. No code anywhere. */
+/** Top bar: screens, play, tempo, key, groove, where the song is, the SET menu, undo and export. */
 export function TransportBar({ actions }: TransportBarProps) {
   return (
     <header className="transport">
@@ -154,8 +140,7 @@ export function TransportBar({ actions }: TransportBarProps) {
       <ClockReadout />
       <div className="transport-spacer" />
       <div className="transport-group">
-        <ProjectButtons />
-        <RigPicker />
+        <SetMenu />
         <UndoRedo />
         {actions}
       </div>

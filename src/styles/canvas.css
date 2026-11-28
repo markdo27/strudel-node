@@ -2,11 +2,30 @@
 
 /* ---------- Canvas ---------- */
 
+/* SOUND: a toolbar row (part strip, guide, fit) above the canvas, so nothing floats on the cards. */
+.sound-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--canvas);
+}
+
+.sound-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 49px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--canvas);
+}
+
 .studio-canvas {
   position: relative;
   flex: 1;
   min-width: 0;
-  height: 100%;
+  min-height: 0;
 }
 
 .studio-canvas .react-flow {
@@ -18,12 +37,6 @@
 
 .studio-canvas .react-flow__attribution a {
   color: var(--ink-3);
-}
-
-.canvas-tools {
-  display: flex;
-  gap: 6px;
-  align-items: center;
 }
 
 .add-stage {

@@ -80,12 +80,12 @@ describe('store bulk selection, delete and new canvas', () => {
     expect(state.doc.nodes.filter((n) => n.kind === 'stage')).toHaveLength(1);
   });
 
-  it('newProject opens a blank five-stage canvas that undo can bring back from', () => {
+  it('newProject opens an empty one-part song that undo can bring back from', () => {
     const before = usePatchStore.getState().doc;
     usePatchStore.getState().newProject();
     const fresh = usePatchStore.getState().doc;
     expect(fresh.nodes.filter((n) => n.kind === 'sound' || n.kind === 'fx')).toEqual([]);
-    expect(fresh.stageOrder).toHaveLength(5);
+    expect(fresh.stageOrder).toHaveLength(1);
     expect(fresh.edges).toEqual([]);
     expect(usePatchStore.getState().toast?.kind).toBe('info');
     usePatchStore.getState().undo();

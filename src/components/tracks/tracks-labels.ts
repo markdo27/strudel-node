@@ -11,7 +11,7 @@ export const VIEW_LABELS = {
 export const TRACKS_LABELS = {
   region: 'Song tracks',
   corner: 'SOUNDS',
-  hint: 'Click a cell to play a sound in that part. ▾ picks the clean sound or an FX version. Click a name to shape it in SOUND.',
+  hint: 'Click a cell to play a sound in that part. ▾ picks an FX version. Click a name to shape it in SOUND.',
   empty: 'No sounds yet. Add one from the drawer on the left.',
   totalBars: (bars: number) => `${bars} BARS IN THE SONG`,
   openRow: (name: string) => `Open ${name} in SOUND`,
@@ -40,6 +40,8 @@ export const TRACKS_LABELS = {
   remove: 'x',
   removeTitle: (stage: string) => `Remove ${stage}. UNDO brings it back.`,
   dragTitle: 'Drag a part to move it in the song',
+  barsUnit: 'BARS',
+  barsTitle: 'Length of this part, in bars',
   playhead: 'Now playing',
 } as const;
 

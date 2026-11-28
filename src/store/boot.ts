@@ -1,7 +1,7 @@
 import { BOOT_LABELS } from '../components/ui-labels';
 import type { PatchDocument } from '../model/schema';
 import { STARTER_RIGS } from '../presets/starter-rigs';
-import { decodePatchFromHash, loadPatchFromStorage, savePatchToStorage } from './persistence';
+import { backupUnreadableSave, decodePatchFromHash, loadPatchFromStorage, savePatchToStorage } from './persistence';
 import { usePatchStore, type StudioToast } from './usePatchStore';
 
 /** Autosave writes at most this often, with one trailing write for the latest change. */
@@ -15,6 +15,8 @@ export interface BootResult {
   source: BootSource;
   /** The address carried a set link that could not be read. */
   badLink: boolean;
+  /** A saved set could not be read; its raw text was copied to a backup key. */
+  backedUp?: boolean;
 }
 
 export interface BootInput {
@@ -44,7 +46,8 @@ export function resolveBootDocument({ hash, storage }: BootInput): BootResult {
   }
   const saved = storage === null ? null : loadPatchFromStorage(storage);
   if (saved) return { doc: saved, source: 'saved', badLink };
-  return { doc: starterDoc(), source: 'starter', badLink };
+  const backedUp = storage === null ? false : backupUnreadableSave(storage);
+  return { doc: starterDoc(), source: 'starter', badLink, backedUp };
 }
 
 export interface BootTarget {
@@ -55,6 +58,7 @@ export interface BootTarget {
 /** Puts the boot set in the store without an undo step; the store already starts on the starter. */
 export function applyBootResult(result: BootResult, target: BootTarget): void {
   if (result.source !== 'starter') target.loadDocument(result.doc, false);
+  if (result.backedUp && !result.badLink) target.showToast('warn', BOOT_LABELS.savedUnreadable);
   if (!result.badLink) return;
   target.showToast('warn', result.source === 'starter' ? BOOT_LABELS.badLinkStarter : BOOT_LABELS.badLinkSaved);
 }
@@ -116,10 +120,33 @@ export function createAutosaver(
   };
 }
 
+/**
+ * Saves with `save` and tells the player once when a write fails (storage full or blocked).
+ * After a write works again, a later failure warns again.
+ */
+export function warnOnceOnSaveFailure(
+  save: (doc: PatchDocument) => boolean,
+  warn: (text: string) => void,
+): (doc: PatchDocument) => void {
+  let warned = false;
+  return (doc) => {
+    if (save(doc)) {
+      warned = false;
+      return;
+    }
+    if (warned) return;
+    warned = true;
+    warn(BOOT_LABELS.autosaveFailed);
+  };
+}
+
 /** Saves the set whenever the document itself changes (not hover or selection). Returns stop. */
 export function startAutosave(storage?: Storage): () => void {
   const saver = createAutosaver(
-    (doc) => savePatchToStorage(doc, storage),
+    warnOnceOnSaveFailure(
+      (doc) => savePatchToStorage(doc, storage),
+      (text) => usePatchStore.getState().showToast('warn', text),
+    ),
     AUTOSAVE_INTERVAL_MS,
     usePatchStore.getState().doc,
   );

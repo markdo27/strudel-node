@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DesktopNotice } from '../../src/components/DesktopNotice';
 import { StageHeader } from '../../src/components/tracks/StageHeader';
 import { stageSpans } from '../../src/model/arrangement';
-import { KeyControl, RigPicker } from '../../src/components/transport-controls';
+import { KeyControl } from '../../src/components/transport-controls';
+import { SetMenu } from '../../src/components/SetMenu';
 import { liveEngine } from '../../src/audio/live-engine';
 import { usePatchStore } from '../../src/store/usePatchStore';
 
@@ -28,10 +29,10 @@ afterEach(() => {
 });
 
 describe('keyboard accessibility regressions', () => {
-  it('changing key, scale or starter set leaves the select focused', () => {
+  it('changing key or scale leaves the select focused', () => {
     act(() => usePatchStore.getState().loadRig('berlin-warehouse'));
-    const host = mount(<><KeyControl /><RigPicker /></>);
-    for (const [label, value] of [['Root note', 'A'], ['Scale', 'dorian'], ['Starter set', 'acid-peak']]) {
+    const host = mount(<KeyControl />);
+    for (const [label, value] of [['Root note', 'A'], ['Scale', 'dorian']]) {
       const select = host.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
       select.focus();
       act(() => {
@@ -41,6 +42,40 @@ describe('keyboard accessibility regressions', () => {
       expect(document.activeElement).toBe(select);
       expect(select.value).toBe(value);
     }
+  });
+
+  it('the SET menu opens from the keyboard, loads a starter set and gives focus back', () => {
+    act(() => usePatchStore.getState().loadRig('berlin-warehouse'));
+    const host = mount(<SetMenu />);
+    const button = host.querySelector<HTMLButtonElement>('.set-menu-btn')!;
+    button.focus();
+    act(() => {
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    });
+    const menu = host.querySelector<HTMLElement>('[role="menu"]')!;
+    expect(menu).not.toBeNull();
+    expect(document.activeElement?.getAttribute('role')).toBe('menuitem');
+    const checked = host.querySelector('[role="menuitemradio"][aria-checked="true"]');
+    expect(checked?.textContent).toContain('Berlin');
+    const acid = [...host.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')].find((item) =>
+      item.title.length > 0 && item.textContent?.toLowerCase().includes('acid'),
+    )!;
+    act(() => acid.click());
+    expect(host.querySelector('[role="menu"]')).toBeNull();
+    expect(document.activeElement).toBe(button);
+    expect(usePatchStore.getState().doc.meta.name.toLowerCase()).toContain('acid');
+  });
+
+  it('Escape closes the SET menu and returns focus to its button', () => {
+    const host = mount(<SetMenu />);
+    const button = host.querySelector<HTMLButtonElement>('.set-menu-btn')!;
+    act(() => button.click());
+    const menu = host.querySelector<HTMLElement>('[role="menu"]')!;
+    act(() => {
+      menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(host.querySelector('[role="menu"]')).toBeNull();
+    expect(document.activeElement).toBe(button);
   });
 
   it('a native Stage launch button in TRACKS queues the stage once while playing', () => {

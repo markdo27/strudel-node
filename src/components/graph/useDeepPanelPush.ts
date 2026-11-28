@@ -2,10 +2,15 @@ import { useEffect, useRef } from 'react';
 import type { PatchDocument } from '../../model/schema';
 import { usePatchStore } from '../../store/usePatchStore';
 import { sizeOf } from './canvas-hooks';
-import { computeDeepPush, mergePushRecords, planPushRestore, type LayoutBox, type PushRecord } from './deep-push';
+import {
+  computeDeepPush,
+  mergePushRecords,
+  planClosedPanels,
+  type LayoutBox,
+  type PanelPushRecords,
+  type PushRecord,
+} from './deep-push';
 import type { NodeSize } from './flow-graph';
-
-type PushRecords = ReadonlyMap<string, readonly PushRecord[]>;
 
 function layoutBoxes(doc: PatchDocument, measured: ReadonlyMap<string, NodeSize>): LayoutBox[] {
   return doc.nodes.map((node) => ({ id: node.id, x: node.position.x, y: node.position.y, ...sizeOf(doc, measured, node.id) }));
@@ -22,41 +27,59 @@ function openPanelIds(doc: PatchDocument): Set<string> {
 }
 
 /** Puts back the cards pushed by panels that are now closed; returns the records still open. */
-function restoreClosedPanels(records: PushRecords, open: ReadonlySet<string>): PushRecords {
-  const closed = [...records.keys()].filter((id) => !open.has(id));
-  if (closed.length === 0) return records;
-  for (const id of closed) {
-    const positions = new Map(usePatchStore.getState().doc.nodes.map((node) => [node.id, node.position]));
-    applyMoves(planPushRestore(records.get(id) ?? [], (nodeId) => positions.get(nodeId)));
+function restoreClosedPanels(records: PanelPushRecords, open: ReadonlySet<string>): PanelPushRecords {
+  const positions = new Map(usePatchStore.getState().doc.nodes.map((node) => [node.id, node.position]));
+  const result = planClosedPanels(records, open, (id) => positions.get(id));
+  applyMoves(result.moves);
+  return result.records;
+}
+
+interface PushState {
+  records: PanelPushRecords;
+  /** Panel height each open card was last pushed for. */
+  heights: ReadonlyMap<string, number>;
+}
+
+const EMPTY_PUSH_STATE: PushState = { records: new Map(), heights: new Map() };
+
+/** Pushes the cards below each open panel whose measured height is new; returns the updated state. */
+function pushForOpenPanels(state: PushState, open: ReadonlySet<string>, measured: ReadonlyMap<string, NodeSize>): PushState {
+  let records = state.records;
+  const heights = new Map([...state.heights].filter(([id]) => open.has(id)));
+  for (const id of open) {
+    const height = measured.get(id)?.height;
+    // Only a new height pushes: dragging the open card itself later does not push again.
+    if (height === undefined || heights.get(id) === height) continue;
+    heights.set(id, height);
+    const boxes = layoutBoxes(usePatchStore.getState().doc, measured);
+    const self = boxes.find((box) => box.id === id);
+    if (!self) continue;
+    const moves = computeDeepPush(self, boxes);
+    if (moves.length === 0) continue;
+    applyMoves(moves);
+    records = new Map(records).set(id, mergePushRecords(records.get(id) ?? [], moves));
   }
-  return new Map([...records].filter(([id]) => open.has(id)));
+  return { records, heights };
 }
 
 /**
  * Opening Deep on a card pushes the cards below it in the same column down by the measured
- * overlap; closing it puts them back unless the user has moved them since.
+ * overlap; closing it puts them back unless the user has moved them since. Loading a whole
+ * document (starter set, file, or undo/redo across a load) forgets earlier pushes, because
+ * a new set can reuse the same card ids.
  */
 export function useDeepPanelPush(doc: PatchDocument, measured: ReadonlyMap<string, NodeSize>): void {
-  const records = useRef<PushRecords>(new Map());
-  const handledHeights = useRef<ReadonlyMap<string, number>>(new Map());
+  const documentLoads = usePatchStore((s) => s.documentLoads);
+  const pushState = useRef<PushState>(EMPTY_PUSH_STATE);
+  const seenLoads = useRef(documentLoads);
 
   useEffect(() => {
-    const open = openPanelIds(doc);
-    records.current = restoreClosedPanels(records.current, open);
-
-    const heights = new Map([...handledHeights.current].filter(([id]) => open.has(id)));
-    for (const id of open) {
-      const height = measured.get(id)?.height;
-      if (height === undefined || heights.get(id) === height) continue;
-      heights.set(id, height);
-      const boxes = layoutBoxes(usePatchStore.getState().doc, measured);
-      const self = boxes.find((box) => box.id === id);
-      if (!self) continue;
-      const moves = computeDeepPush(self, boxes);
-      if (moves.length === 0) continue;
-      applyMoves(moves);
-      records.current = new Map(records.current).set(id, mergePushRecords(records.current.get(id) ?? [], moves));
+    if (seenLoads.current !== documentLoads) {
+      seenLoads.current = documentLoads;
+      pushState.current = EMPTY_PUSH_STATE;
     }
-    handledHeights.current = heights;
-  }, [doc, measured]);
+    const open = openPanelIds(doc);
+    const records = restoreClosedPanels(pushState.current.records, open);
+    pushState.current = pushForOpenPanels({ ...pushState.current, records }, open, measured);
+  }, [doc, measured, documentLoads]);
 }

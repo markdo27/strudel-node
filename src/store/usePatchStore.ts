@@ -37,6 +37,8 @@ export interface PatchStoreState {
   selectedNodeId: string | null;
   hoveredNodeId: string | null;
   toast: StudioToast | null;
+  /** Goes up whenever a whole document replaces the current one (starter set, file, or undo/redo across one). */
+  documentLoads: number;
 
   loadRig: (rigId: string) => void;
   loadDocument: (doc: PatchDocument, recordHistory?: boolean) => void;
@@ -229,6 +231,7 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
     selectedNodeId: null,
     hoveredNodeId: null,
     toast: null,
+    documentLoads: 0,
 
     loadRig: (rigId) => {
       const rig = STARTER_RIGS.find((r) => r.id === rigId);
@@ -241,6 +244,7 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
       commitDoc(loaded, true, {
         selectedNodeId: null,
         hoveredNodeId: null,
+        documentLoads: get().documentLoads + 1,
       });
       markDocumentLoad(replaced, loaded);
     },
@@ -257,6 +261,7 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
         commitDoc(cloned, true, {
           selectedNodeId: null,
           hoveredNodeId: null,
+          documentLoads: get().documentLoads + 1,
         });
         markDocumentLoad(replaced, cloned);
       } else {
@@ -266,6 +271,7 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
           future: [],
           selectedNodeId: null,
           hoveredNodeId: null,
+          documentLoads: get().documentLoads + 1,
         });
       }
     },

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import type { NodePosition } from '../../src/model/schema';
 import {
   computeDeepPush,
   mergePushRecords,
-  planPushRestore,
+  planClosedPanels,
   type LayoutBox,
+  type PanelPushRecords,
   type PushRecord,
 } from '../../src/components/graph/deep-push';
 
@@ -71,26 +73,98 @@ describe('computeDeepPush', () => {
   });
 });
 
-describe('planPushRestore', () => {
-  const records: PushRecord[] = [
-    { id: 'hat-main', from: { x: 110, y: 240 }, to: { x: 110, y: 280 } },
-    { id: 'acid-main', from: { x: 110, y: 400 }, to: { x: 110, y: 430 } },
-  ];
+type Positions = ReadonlyMap<string, NodePosition>;
 
-  it('returns each pushed card to where it was', () => {
-    const current = new Map([
-      ['hat-main', { x: 110, y: 280 }],
-      ['acid-main', { x: 110, y: 430 }],
+/** Closes every panel not in `open`, applies the moves, and returns where the cards end up. */
+function closePanels(records: PanelPushRecords, open: readonly string[], positions: Positions) {
+  const result = planClosedPanels(records, new Set(open), (id) => positions.get(id));
+  const moved = new Map(positions);
+  for (const move of result.moves) moved.set(move.id, move.to);
+  return { ...result, positions: moved as Positions };
+}
+
+const at = (y: number): NodePosition => ({ x: 110, y });
+const push = (id: string, fromY: number, toY: number): PushRecord => ({ id, from: at(fromY), to: at(toY) });
+
+describe('planClosedPanels', () => {
+  it('returns each card a closed panel pushed to where it was', () => {
+    const records: PanelPushRecords = new Map([['kick-main', [push('hat-main', 240, 280), push('acid-main', 400, 430)]]]);
+    const positions = new Map([['hat-main', at(280)], ['acid-main', at(430)]]);
+    const result = closePanels(records, [], positions);
+    expect(result.moves).toEqual([
+      { id: 'hat-main', from: at(280), to: at(240) },
+      { id: 'acid-main', from: at(430), to: at(400) },
     ]);
-    expect(planPushRestore(records, (id) => current.get(id))).toEqual([
-      { id: 'hat-main', from: { x: 110, y: 280 }, to: { x: 110, y: 240 } },
-      { id: 'acid-main', from: { x: 110, y: 430 }, to: { x: 110, y: 400 } },
-    ]);
+    expect(result.records.size).toBe(0);
   });
 
-  it('skips cards the user has moved since, or that are gone', () => {
-    const current = new Map([['hat-main', { x: 110, y: 300 }]]);
-    expect(planPushRestore(records, (id) => current.get(id))).toEqual([]);
+  it('keeps the records of panels that are still open', () => {
+    const records: PanelPushRecords = new Map([['kick-main', [push('hat-main', 240, 280)]]]);
+    const result = closePanels(records, ['kick-main'], new Map([['hat-main', at(280)]]));
+    expect(result.moves).toEqual([]);
+    expect(result.records).toEqual(records);
+  });
+
+  it('leaves cards the user has moved since, and cards that are gone', () => {
+    const records: PanelPushRecords = new Map([['kick-main', [push('hat-main', 240, 280), push('acid-main', 400, 430)]]]);
+    const result = closePanels(records, [], new Map([['hat-main', at(300)]]));
+    expect(result.moves).toEqual([]);
+    expect(result.records.size).toBe(0);
+  });
+
+  describe('two Deep panels stacked in one column (kick pushes acid 400 to 430, hat pushes it on to 470)', () => {
+    const stacked = (): PanelPushRecords =>
+      new Map([
+        ['kick-main', [push('acid-main', 400, 430)]],
+        ['hat-main', [push('acid-main', 430, 470)]],
+      ]);
+    const pushedFurther = new Map([['acid-main', at(470)]]);
+
+    it('closing the kick first leaves acid in place for the hat, then the hat sends it home', () => {
+      const kickClosed = closePanels(stacked(), ['hat-main'], pushedFurther);
+      expect(kickClosed.positions.get('acid-main')).toEqual(at(470));
+      expect(kickClosed.records).toEqual(new Map([['hat-main', [push('acid-main', 400, 470)]]]));
+
+      const allClosed = closePanels(kickClosed.records, [], kickClosed.positions);
+      expect(allClosed.positions.get('acid-main')).toEqual(at(400));
+    });
+
+    it('closing the hat first steps acid back to 430, then the kick sends it home', () => {
+      const hatClosed = closePanels(stacked(), ['kick-main'], pushedFurther);
+      expect(hatClosed.positions.get('acid-main')).toEqual(at(430));
+
+      const allClosed = closePanels(hatClosed.records, [], hatClosed.positions);
+      expect(allClosed.positions.get('acid-main')).toEqual(at(400));
+    });
+
+    it('closing both at once sends acid home', () => {
+      expect(closePanels(stacked(), [], pushedFurther).positions.get('acid-main')).toEqual(at(400));
+    });
+
+    it('does not change the records it was given', () => {
+      const records = stacked();
+      closePanels(records, ['hat-main'], pushedFurther);
+      expect(records).toEqual(stacked());
+    });
+
+    it('a card the user dragged between the two pushes returns to the user spot, not the old origin', () => {
+      // Kick pushed acid 400 -> 430, the user dragged it to 600, then the hat pushed it 600 -> 640.
+      const records: PanelPushRecords = new Map([
+        ['kick-main', [push('acid-main', 400, 430)]],
+        ['hat-main', [push('acid-main', 600, 640)]],
+      ]);
+      const kickClosed = closePanels(records, ['hat-main'], new Map([['acid-main', at(640)]]));
+      expect(kickClosed.positions.get('acid-main')).toEqual(at(640));
+      expect(kickClosed.records).toEqual(new Map([['hat-main', [push('acid-main', 600, 640)]]]));
+      expect(closePanels(kickClosed.records, [], kickClosed.positions).positions.get('acid-main')).toEqual(at(600));
+    });
+
+    it('a card the user dragged after both pushes stays where the user put it', () => {
+      const dragged = new Map([['acid-main', at(700)]]);
+      const kickClosed = closePanels(stacked(), ['hat-main'], dragged);
+      const allClosed = closePanels(kickClosed.records, [], kickClosed.positions);
+      expect(allClosed.positions.get('acid-main')).toEqual(at(700));
+    });
   });
 });
 

@@ -8,6 +8,7 @@ export interface HistoryState {
   past: PatchDocument[];
   future: PatchDocument[];
   selectedNodeId: string | null;
+  documentLoads: number;
 }
 
 /**
@@ -83,6 +84,7 @@ export function undoState(state: HistoryState): Partial<HistoryState> | null {
     past: state.past.slice(0, -1),
     future: [state.doc, ...state.future],
     selectedNodeId: keepSelection(state.selectedNodeId, doc),
+    documentLoads: crossesLoad ? state.documentLoads + 1 : state.documentLoads,
   };
 }
 
@@ -97,5 +99,6 @@ export function redoState(state: HistoryState): Partial<HistoryState> | null {
     past: pushHistory(state.past, state.doc),
     future: state.future.slice(1),
     selectedNodeId: keepSelection(state.selectedNodeId, doc),
+    documentLoads: crossesLoad ? state.documentLoads + 1 : state.documentLoads,
   };
 }

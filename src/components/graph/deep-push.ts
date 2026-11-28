@@ -61,19 +61,70 @@ function samePosition(a: NodePosition, b: NodePosition): boolean {
   return a.x === b.x && a.y === b.y;
 }
 
+/** Pushes recorded per open Deep panel, keyed by the id of the card whose panel is open. */
+export type PanelPushRecords = ReadonlyMap<string, readonly PushRecord[]>;
+
+/** The moves that put cards back, and the records of the panels that stay open. */
+export interface PanelCloseResult {
+  moves: PushRecord[];
+  records: PanelPushRecords;
+}
+
+type PositionOf = (id: string) => NodePosition | undefined;
+
 /**
- * When the Deep panel closes, each pushed card goes back to where it was, unless the user
- * has moved it since (or it was removed). Returns the moves to apply.
+ * A still-open panel pushed this card on from exactly where the closing panel left it, so it
+ * holds the card now. Returns the records with that push re-based on the closing push's start.
  */
-export function planPushRestore(
-  records: readonly PushRecord[],
-  positionOf: (id: string) => NodePosition | undefined,
-): PushRecord[] {
-  return records.flatMap((record) => {
-    const current = positionOf(record.id);
-    if (!current || !samePosition(current, record.to)) return [];
-    return [{ id: record.id, from: { x: current.x, y: current.y }, to: { x: record.from.x, y: record.from.y } }];
-  });
+function handDownOrigin(records: PanelPushRecords, closing: PushRecord, current: NodePosition): PanelPushRecords {
+  for (const [panelId, pushes] of records) {
+    const holder = pushes.find(
+      (p) => p.id === closing.id && samePosition(p.to, current) && samePosition(p.from, closing.to),
+    );
+    if (!holder) continue;
+    const rebased = pushes.map((p) => (p === holder ? { ...p, from: { ...closing.from } } : p));
+    return new Map(records).set(panelId, rebased);
+  }
+  return records;
+}
+
+function closePanel(panelId: string, records: PanelPushRecords, positionOf: PositionOf): PanelCloseResult {
+  const moves: PushRecord[] = [];
+  let remaining: PanelPushRecords = new Map([...records].filter(([id]) => id !== panelId));
+  for (const push of records.get(panelId) ?? []) {
+    const current = positionOf(push.id);
+    if (!current) continue;
+    if (samePosition(current, push.to)) {
+      moves.push({ id: push.id, from: { ...current }, to: { ...push.from } });
+    } else {
+      remaining = handDownOrigin(remaining, push, current);
+    }
+  }
+  return { moves, records: remaining };
+}
+
+/**
+ * Closing a Deep panel puts back each card it pushed. When another open panel pushed the
+ * same card further, the card stays put and that panel takes over the closing push's
+ * starting spot, so the card still gets home when the last panel closes, whatever the
+ * order. A card the user moved (or removed) stays where the user left it.
+ */
+export function planClosedPanels(
+  records: PanelPushRecords,
+  open: ReadonlySet<string>,
+  positionOf: PositionOf,
+): PanelCloseResult {
+  const closed = [...records.keys()].filter((id) => !open.has(id));
+  let remaining = records;
+  const moved = new Map<string, NodePosition>();
+  const moves: PushRecord[] = [];
+  for (const panelId of closed) {
+    const result = closePanel(panelId, remaining, (id) => moved.get(id) ?? positionOf(id));
+    for (const move of result.moves) moved.set(move.id, move.to);
+    moves.push(...result.moves);
+    remaining = result.records;
+  }
+  return { moves, records: remaining };
 }
 
 /**

@@ -165,3 +165,41 @@ describe('spliceExistingFx', () => {
     expect(state.toast?.text).toMatch(/free FX card/);
   });
 });
+
+describe('whole-document loads are counted so layout helpers can start fresh', () => {
+  beforeEach(() => resetStore());
+  const loads = () => usePatchStore.getState().documentLoads;
+
+  it('counts starter set and file loads, with or without history', () => {
+    const start = loads();
+    usePatchStore.getState().loadRig('berlin-warehouse');
+    expect(loads()).toBe(start + 1);
+    usePatchStore.getState().loadDocument(rigDoc('berlin-warehouse'));
+    expect(loads()).toBe(start + 2);
+    usePatchStore.getState().loadDocument(rigDoc('berlin-warehouse'), false);
+    expect(loads()).toBe(start + 3);
+  });
+
+  it('does not count a failed load, an edit, or an undo and redo of an edit', () => {
+    const start = loads();
+    usePatchStore.getState().loadRig('no-such-set');
+    usePatchStore.getState().toggleNodeMute('kick-main');
+    usePatchStore.getState().undo();
+    usePatchStore.getState().redo();
+    expect(loads()).toBe(start);
+  });
+
+  it('counts an undo or redo that steps across a load, since that swaps the whole set back', () => {
+    usePatchStore.getState().toggleNodeMute('kick-main');
+    usePatchStore.getState().loadRig('berlin-warehouse');
+    const afterLoad = loads();
+    usePatchStore.getState().undo();
+    expect(loads()).toBe(afterLoad + 1);
+    usePatchStore.getState().undo();
+    expect(loads()).toBe(afterLoad + 1);
+    usePatchStore.getState().redo();
+    expect(loads()).toBe(afterLoad + 1);
+    usePatchStore.getState().redo();
+    expect(loads()).toBe(afterLoad + 2);
+  });
+});

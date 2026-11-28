@@ -32,12 +32,14 @@ function createStandardStages(): StageNode[] {
   ];
 }
 
-function createMasterNode(): MasterNode {
+const DEFAULT_MASTER_GAIN = 0.9;
+
+function createMasterNode(gain = DEFAULT_MASTER_GAIN): MasterNode {
   return {
     id: 'master',
     kind: 'master',
     label: 'Master',
-    gain: 0.9,
+    gain,
     position: { x: 820, y: 740 },
   };
 }
@@ -111,12 +113,13 @@ function assembleDocument(
   soundNodes: SoundNode[],
   fxNodes: FxNode[],
   edges: StudioEdge[],
+  masterGain = DEFAULT_MASTER_GAIN,
 ): PatchDocument {
   const nodes: StudioNode[] = [
     ...soundNodes,
     ...fxNodes,
     ...createStandardStages(),
-    createMasterNode(),
+    createMasterNode(masterGain),
   ];
 
   return {
@@ -155,6 +158,8 @@ export const STARTER_RIGS: readonly StarterRigDef[] = [
         makeSoundFromPreset('hat-main', 'hat-berlin-offbeat', 2, 240, 110),
         makeSoundFromPreset('acid-main', 'acid-warehouse-scream', 3, 400, 110),
         makeSoundFromPreset('pad-main', 'pad-fm9-drone', 4, 560, 110),
+        makeSoundFromPreset('bass-main', 'bass-rolling-sub', 5, 720, 110),
+        makeSoundFromPreset('roll-main', 'snare-build-roll', 6, 880, 110),
       ];
       const fxs: FxNode[] = [
         makeFxFromPreset('fx-rumble', 'fx-rumble', 80, 480),
@@ -177,7 +182,10 @@ export const STARTER_RIGS: readonly StarterRigDef[] = [
         ['fx-delay', 'main'],
         ['pad-main', 'fx-hall'],
         ['fx-hall', 'intro'],
+        ['fx-hall', 'main'],
         ['fx-hall', 'break'],
+        ['bass-main', 'main'],
+        ['roll-main', 'build'],
       ]);
       return assembleDocument('Berlin Warehouse', 134, 'F', 'minor', 0.08, 'main', sounds, fxs, edges);
     },
@@ -196,6 +204,7 @@ export const STARTER_RIGS: readonly StarterRigDef[] = [
         makeSoundFromPreset('clap-acid', 'clap-industrial-909', 3, 340, 110),
         makeSoundFromPreset('acid-peak', 'acid-303-peak', 4, 480, 110),
         makeSoundFromPreset('pad-acid', 'pad-fm9-drone', 5, 620, 110),
+        makeSoundFromPreset('roll-acid', 'snare-build-roll', 6, 760, 110),
       ];
       const fxs: FxNode[] = [
         makeFxFromPreset('fx-riser', 'fx-filter-riser', 180, 480),
@@ -219,6 +228,7 @@ export const STARTER_RIGS: readonly StarterRigDef[] = [
         ['fx-acid-echo', 'main'],
         ['pad-acid', 'fx-hall'],
         ['fx-hall', 'break'],
+        ['roll-acid', 'build'],
       ]);
       return assembleDocument('Acid Peak Hour', 138, 'A', 'minor', 0.05, 'main', sounds, fxs, edges);
     },
@@ -236,9 +246,12 @@ export const STARTER_RIGS: readonly StarterRigDef[] = [
         makeSoundFromPreset('hat-min', 'hat-euclidean-minimal', 2, 240, 110),
         makeSoundFromPreset('sub-min', 'bass-rolling-sub', 3, 400, 110),
         makeSoundFromPreset('pad-min', 'pad-dub-chord', 4, 560, 110),
+        makeSoundFromPreset('roll-min', 'snare-build-roll', 5, 720, 110),
       ];
+      const hatFilter = makeFxFromPreset('fx-filter', 'fx-filter', 240, 480);
       const fxs: FxNode[] = [
-        makeFxFromPreset('fx-filter', 'fx-filter', 240, 480),
+        // The hats sweep through a high-pass: the preset low-pass near 1.4 kHz muffled them away.
+        { ...hatFilter, params: { mode: 'highpass', tone: 0.62, resonance: 0.3, autoMove: 0.28 } } as FxNode,
         makeFxFromPreset('fx-delay', 'fx-tape-delay', 480, 480),
       ];
       const edges = makeEdges([
@@ -257,8 +270,12 @@ export const STARTER_RIGS: readonly StarterRigDef[] = [
         ['fx-delay', 'intro'],
         ['fx-delay', 'main'],
         ['fx-delay', 'break'],
+        ['roll-min', 'build'],
+        // The dub chord echoes tease in BUILD, so the build is more than a thinned kick.
+        ['fx-delay', 'build'],
       ]);
-      return assembleDocument('Hypnotic Minimal', 128, 'D', 'minor', 0.1, 'main', sounds, fxs, edges);
+      // A sparse rig with a tight kick: it sat about 3 LU under the others, so it drives the master harder.
+      return assembleDocument('Hypnotic Minimal', 128, 'D', 'minor', 0.1, 'main', sounds, fxs, edges, 1.5);
     },
   },
   {
@@ -274,6 +291,7 @@ export const STARTER_RIGS: readonly StarterRigDef[] = [
         makeSoundFromPreset('metal-ind', 'metal-ebm-clang', 2, 240, 110),
         makeSoundFromPreset('rim-ind', 'rim-minimal-click', 3, 400, 110),
         makeSoundFromPreset('bass-ind', 'bass-ebm-drive', 4, 560, 110),
+        makeSoundFromPreset('roll-ind', 'snare-build-roll', 5, 720, 110),
       ];
       const fxs: FxNode[] = [
         makeFxFromPreset('fx-drive', 'fx-drive-chop', 260, 480),
@@ -294,6 +312,7 @@ export const STARTER_RIGS: readonly StarterRigDef[] = [
         ['bass-ind', 'outro'],
         ['metal-ind', 'fx-hall'],
         ['fx-hall', 'break'],
+        ['roll-ind', 'build'],
       ]);
       return assembleDocument('Industrial 90s EBM', 124, 'C', 'minor', 0.04, 'main', sounds, fxs, edges);
     },
@@ -310,6 +329,7 @@ export const STARTER_RIGS: readonly StarterRigDef[] = [
         makeSoundFromPreset('kick-kit', 'kick-warehouse-909', 1, 120, 110),
         makeSoundFromPreset('hat-kit', 'hat-berlin-offbeat', 2, 300, 110),
         makeSoundFromPreset('clap-kit', 'clap-industrial-909', 3, 480, 110),
+        makeSoundFromPreset('roll-kit', 'snare-build-roll', 4, 660, 110),
       ];
       const edges = makeEdges([
         ['kick-kit', 'intro'],
@@ -324,6 +344,7 @@ export const STARTER_RIGS: readonly StarterRigDef[] = [
         ['clap-kit', 'build'],
         ['clap-kit', 'main'],
         ['clap-kit', 'outro'],
+        ['roll-kit', 'build'],
       ]);
       return assembleDocument('Starter Drum Kit', 132, 'F', 'minor', 0.07, 'main', sounds, [], edges);
     },

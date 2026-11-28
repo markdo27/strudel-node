@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { createSoftClipStage } from './soft-clip';
+
+/**
+ * Fixed drive into the glue and limiter, on top of the Master volume. With the kick brought down
+ * to sane levels the sum reached the limiter about 2 dB short of a club master.
+ */
+export const MASTER_DRIVE_DB = 4;
+
 export interface MasterLevels {
   peakL: number;
   peakR: number;
@@ -40,15 +48,18 @@ export function createMasterBus(
     // Ignore read-only channelCount in minimal mocks
   }
 
+  const drive = ctx.createGain();
+  drive.gain.value = 10 ** (MASTER_DRIVE_DB / 20);
+
   const hpf = ctx.createBiquadFilter();
   hpf.type = 'highpass';
   hpf.frequency.value = 28;
   hpf.Q.value = 0.707;
 
   const glueCompressor = ctx.createDynamicsCompressor();
-  glueCompressor.threshold.value = -14;
+  glueCompressor.threshold.value = -8;
   glueCompressor.knee.value = 10;
-  glueCompressor.ratio.value = 3;
+  glueCompressor.ratio.value = 2;
   glueCompressor.attack.value = 0.008;
   glueCompressor.release.value = 0.14;
 
@@ -59,9 +70,15 @@ export function createMasterBus(
   limiter.attack.value = 0.001;
   limiter.release.value = 0.06;
 
-  input.connect(hpf);
+  // The compressor limiter overshoots on fast transients (and adds its own make-up gain), so
+  // a soft clipper with a brickwall clamp after it holds the true ceiling.
+  const softClip = createSoftClipStage(ctx);
+
+  input.connect(drive);
+  drive.connect(hpf);
   hpf.connect(glueCompressor);
   glueCompressor.connect(limiter);
+  limiter.connect(softClip.input);
 
   let analyser: AnalyserNode;
   let output: AudioNode;
@@ -69,12 +86,12 @@ export function createMasterBus(
   if (enableAnalyser) {
     analyser = ctx.createAnalyser();
     analyser.fftSize = 256;
-    limiter.connect(analyser);
+    softClip.output.connect(analyser);
     analyser.connect(destination);
     output = analyser;
   } else {
-    limiter.connect(destination);
-    output = limiter;
+    softClip.output.connect(destination);
+    output = softClip.output;
     analyser = {
       fftSize: 256,
       frequencyBinCount: 128,
@@ -122,9 +139,11 @@ export function createMasterBus(
 
     disconnect(): void {
       safeDisconnect(input);
+      safeDisconnect(drive);
       safeDisconnect(hpf);
       safeDisconnect(glueCompressor);
       safeDisconnect(limiter);
+      softClip.disconnect();
       if (enableAnalyser) {
         safeDisconnect(analyser);
       }

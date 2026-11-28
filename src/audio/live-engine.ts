@@ -4,7 +4,6 @@ import type { StrudelHap, StrudelPattern } from '@strudel/core';
 import { compileStageForLive } from '../compiler/strudel-compiler';
 import { compileSoundVoice } from '../compiler/voice-builders';
 import type {
-  FxNode,
   MasterNode,
   PatchDocument,
   ScaleName,
@@ -15,7 +14,10 @@ import { TECHNO_SAMPLE_BASE_URL, TECHNO_SAMPLE_MAP } from '../presets/sample-man
 import { getPresetById } from '../presets/sound-presets';
 import { createAudioContextNow, loadStrudelBundle, type StrudelBundle } from './audio-boot';
 import { assertLiveAudioAvailable } from './audio-session';
+import { createContextStateWatcher, type LiveContextState } from './context-state';
 import { createFxAudioGraph, type FxAudioGraph } from './fx-graph';
+import { buildRoutingSignature, mixStateChanged } from './routing-signature';
+import { createStagePlanCache } from './stage-plan-cache';
 import { createMasterBus, type MasterBus, type MasterLevels } from './master-bus';
 import { createStageSequencer, type StageSequencer } from './stage-sequencer';
 import { StudioAudioController } from './studio-controller';
@@ -48,6 +50,8 @@ export interface LiveStudioEngine {
   ): Promise<void>;
   subscribeVisualFrame(cb: (frame: LiveVisualFrame) => void): () => void;
   subscribeError(cb: (message: string) => void): () => void;
+  /** AudioContext state; a suspended or interrupted context is resumed while playing. */
+  subscribeContextState(cb: (state: LiveContextState) => void): () => void;
   getMasterBus(): MasterBus | null;
   getAudioContext(): AudioContext | null;
   dispose(): void;
@@ -102,25 +106,6 @@ function resolveInitialStageId(doc: PatchDocument): string {
     if (validIds.has(id)) return id;
   }
   return Array.from(validIds)[0] ?? doc.transport.activeStageId;
-}
-
-function buildRoutingSignature(doc: PatchDocument): string {
-  const edgePart = doc.edges
-    .map((e) => `${e.source}->${e.target}`)
-    .sort()
-    .join(';');
-  const soundPart = doc.nodes
-    .filter((n): n is SoundNode => n.kind === 'sound')
-    .map((n) => `${n.id}:${n.soundType}:${n.orbitId}:${n.muted ? 1 : 0}:${n.solo ? 1 : 0}`)
-    .sort()
-    .join(';');
-  const fxPart = doc.nodes
-    .filter((n): n is FxNode => n.kind === 'fx')
-    .map((n) => `${n.id}:${n.fxType}:${n.bypassed ? 1 : 0}`)
-    .sort()
-    .join(';');
-  const stagePart = doc.stageOrder.join(',');
-  return `${doc.meta.autoSidechain ? 1 : 0}|${stagePart}|${soundPart}|${fxPart}|${edgePart}`;
 }
 
 function isRigReplaced(prev: PatchDocument | null, next: PatchDocument): boolean {
@@ -266,6 +251,8 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
   let currentActivePattern: StrudelPattern | null = null;
   let pendingTransition: PendingPatternTransition | null = null;
   let prearmedTransition: PrearmedStageTransition | null = null;
+  // Pre-arm runs every frame in the lead window: compile each upcoming Stage once per document.
+  const compileStageCached = createStagePlanCache();
   let prearmEpoch = 0;
   let prearmInFlightKey = '';
   let lastFrameAudioTime = -1;
@@ -288,6 +275,8 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
       }
     }
   };
+  const contextWatcher = createContextStateWatcher({ shouldRun: () => playing && !disposed,
+    onResumeFailed: (why) => emitError(`Audio paused by the browser; press Play to resume (${why})`) });
 
   /** setPattern never rejects into the frame loop: failures surface through emitError. */
   const safeSetPattern = async (pattern: StrudelPattern): Promise<boolean> => {
@@ -351,6 +340,7 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
       releaseAudioGraph();
       audioReadyPromise = null;
       ctx = createAudioContextNow();
+      contextWatcher.attach(ctx);
     }
     return ctx.state === 'running' ? Promise.resolve() : ctx.resume();
   };
@@ -612,7 +602,7 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
       return;
     }
 
-    const plan = compileStageForLive(doc, upcoming.nextStageId, upcoming.transitionCycle);
+    const plan = compileStageCached(doc, upcoming.nextStageId, upcoming.transitionCycle);
     const key = `${upcoming.nextStageId}|${upcoming.transitionCycle}|${plan.code}`;
 
     if (
@@ -940,7 +930,7 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
         }
         fxGraph.updateStageProgress(tick.currentStageId, tick.stageProgress01, nowSec);
 
-        const expectedCode = compileStageForLive(
+        const expectedCode = compileStageCached(
           currentDoc,
           tick.currentStageId,
           tick.stageEntryCycle,
@@ -1219,6 +1209,11 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
       } else {
         const prevById = new Map(prevDoc.nodes.map((n) => [n.id, n]));
         let chopModeOrBpmDirty = bpmChanged;
+        // Mute, solo and bypass ramp in place (no graph rebuild, no click).
+        if (mixStateChanged(prevDoc, doc)) {
+          fxGraph.applyMixState(doc, safeBpm, nowSec);
+          chopModeOrBpmDirty = true;
+        }
 
         for (const node of doc.nodes) {
           if (node.kind === 'sound') {
@@ -1444,6 +1439,10 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
       };
     },
 
+    subscribeContextState(cb: (state: LiveContextState) => void): () => void {
+      return contextWatcher.subscribe(cb);
+    },
+
     getMasterBus(): MasterBus | null {
       return masterBus;
     },
@@ -1459,6 +1458,7 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
 
       visualListeners.clear();
       errorListeners.clear();
+      contextWatcher.dispose();
 
       releaseAudioGraph();
 

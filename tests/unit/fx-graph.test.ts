@@ -22,7 +22,7 @@ import type {
 import { analyzeTopology } from '../../src/model/topology';
 import { STARTER_RIGS } from '../../src/presets/starter-rigs';
 import { StudioAudioController } from '../../src/audio/studio-controller';
-import { createMasterBus } from '../../src/audio/master-bus';
+import { MASTER_DRIVE_DB, createMasterBus } from '../../src/audio/master-bus';
 import {
   computeAutoSendDryGain,
   computeRiserFrequency,
@@ -734,7 +734,7 @@ describe('StudioAudioController', () => {
 });
 
 describe('MasterBus', () => {
-  it('builds HPF 28Hz -> Soft Glue -> Safety Limiter -> Analyser chain, smooths gain, and reads levels', () => {
+  it('builds HPF 28Hz -> Soft Glue -> Safety Limiter -> Soft Clip -> Brickwall -> Analyser chain, smooths gain, and reads levels', () => {
     const mockCtx = new MockAudioContext();
     const dest = mockCtx.destination as unknown as AudioNode;
     const master = createMasterBus(mockCtx.asBaseAudioContext(), dest);
@@ -745,9 +745,9 @@ describe('MasterBus', () => {
 
     expect(mockCtx.compressors).toHaveLength(2);
     const [glue, limiter] = mockCtx.compressors;
-    expect(glue.threshold.value).toBe(-14);
+    expect(glue.threshold.value).toBe(-8);
     expect(glue.knee.value).toBe(10);
-    expect(glue.ratio.value).toBe(3);
+    expect(glue.ratio.value).toBe(2);
     expect(glue.attack.value).toBeCloseTo(0.008, 4);
     expect(glue.release.value).toBeCloseTo(0.14, 4);
 
@@ -761,11 +761,29 @@ describe('MasterBus', () => {
     const analyser = mockCtx.analysers[0];
     expect(analyser.fftSize).toBe(256);
 
+    // input -> fixed drive -> hpf -> glue -> limiter
     const inputMock = master.input as unknown as MockGainNode;
-    expect(inputMock.connectedTo.has(mockCtx.biquads[0])).toBe(true);
+    const inputTargets = [...inputMock.connectedTo] as unknown as MockGainNode[];
+    expect(inputTargets).toHaveLength(1);
+    const drive = inputTargets[0];
+    expect(drive.gain.value).toBeCloseTo(10 ** (MASTER_DRIVE_DB / 20), 6);
+    expect(drive.connectedTo.has(mockCtx.biquads[0])).toBe(true);
     expect(mockCtx.biquads[0].connectedTo.has(glue)).toBe(true);
     expect(glue.connectedTo.has(limiter)).toBe(true);
-    expect(limiter.connectedTo.has(analyser)).toBe(true);
+    expect(limiter.connectedTo.has(analyser)).toBe(false);
+
+    expect(mockCtx.waveShapers).toHaveLength(2);
+    const [softClip, brickwall] = mockCtx.waveShapers;
+    expect(softClip.oversample).toBe('4x');
+    expect(brickwall.oversample).toBe('4x');
+    // limiter -> pre-gain -> soft clip -> range gain -> brickwall -> analyser
+    const limiterTargets = [...limiter.connectedTo] as unknown as MockGainNode[];
+    expect(limiterTargets).toHaveLength(1);
+    expect(limiterTargets[0].connectedTo.has(softClip)).toBe(true);
+    const softClipTargets = [...softClip.connectedTo] as unknown as MockGainNode[];
+    expect(softClipTargets).toHaveLength(1);
+    expect(softClipTargets[0].connectedTo.has(brickwall)).toBe(true);
+    expect(brickwall.connectedTo.has(analyser)).toBe(true);
     expect(analyser.connectedTo.has(mockCtx.destination)).toBe(true);
 
     master.setGain(0.85, 1.5);
@@ -792,7 +810,8 @@ describe('MasterBus', () => {
       offlineCtx.destination as unknown as AudioNode,
       { enableAnalyser: false },
     );
-    expect(offlineCtx.compressors[1].connectedTo.has(offlineCtx.destination)).toBe(true);
+    expect(offlineCtx.waveShapers).toHaveLength(2);
+    expect(offlineCtx.waveShapers[1].connectedTo.has(offlineCtx.destination)).toBe(true);
     expect(offlineMaster.readLevels().peakL).toBe(0);
   });
 });
@@ -1116,8 +1135,9 @@ describe('FxAudioGraph', () => {
     expect(delayFeedbackGain).toBeDefined();
     expect(delayFeedbackGain!.gain.value).toBeLessThanOrEqual(0.85);
 
-    // Rumble & Hall each created a ConvolverNode with a deterministic stereo IR buffer
-    expect(mockCtx.convolvers).toHaveLength(2);
+    // Rumble has one ConvolverNode; Hall has two so a new IR can crossfade in. All hold a
+    // deterministic stereo IR buffer.
+    expect(mockCtx.convolvers).toHaveLength(3);
     for (const conv of mockCtx.convolvers) {
       expect(conv.buffer).not.toBeNull();
       expect(conv.buffer!.numberOfChannels).toBe(2);
@@ -1276,16 +1296,19 @@ describe('FxAudioGraph', () => {
     // At 120 BPM, 1 bar = 2.0s, so build = [0, 8s], main = [8s, 16s]
     graph.scheduleOfflineAutomation(doc, topology, 120, [0, 0.5, 1.0, 8.0, 8.5]);
 
-    const stageGates = mockCtx.gains.filter((g) => g.connectedTo.has(dest as unknown as MockAudioNode));
-    expect(stageGates).toHaveLength(2);
-    // Stage 2 switches on at 8.008s
-    expect(
-      stageGates.some((g) =>
+    // Two Stage gates plus one output gate per FX (riser, chop). Neither FX carries a reverb or
+    // echo tail, so every gate switches in the short 8 ms crossfade.
+    const destGates = mockCtx.gains.filter((g) => g.connectedTo.has(dest as unknown as MockAudioNode));
+    expect(destGates).toHaveLength(4);
+    const rampsAt = (value: number) =>
+      destGates.filter((g) =>
         g.gain.events.some(
-          (e) => e.method === 'linearRampToValueAtTime' && e.value === 1 && Math.abs(e.time - 8.008) < 1e-6,
+          (e) => e.method === 'linearRampToValueAtTime' && e.value === value && Math.abs(e.time - 8.008) < 1e-6,
         ),
-      ),
-    ).toBe(true);
+      ).length;
+    // MAIN and the chop output open at 8.008s; BUILD and the riser output close at 8.008s.
+    expect(rampsAt(1)).toBe(2);
+    expect(rampsAt(0)).toBe(2);
 
     // Filter Riser main LPF sweeps upward across build [0..8s]
     const riserLpf = mockCtx.biquads.find((b) => b.type === 'lowpass');
@@ -1329,13 +1352,15 @@ describe('FxAudioGraph', () => {
       { activeStageId: 'main' },
     );
     inlineGraph.syncTopology(inlineDoc, analyzeTopology(inlineDoc));
-    const inlineStageGate = inlineCtx.gains.find((g) =>
+    // The FX output gate (to the Stage mix) takes both the wet return and the inline dry.
+    const inlineOutGates = inlineCtx.gains.filter((g) =>
       g.connectedTo.has(inlineDest as unknown as MockAudioNode),
-    )!;
+    );
     const inlineDryConnected = inlineCtx.gains.filter(
-      (g) => g.connectedTo.has(inlineStageGate) && g.gain.value === 1,
+      (g) => inlineOutGates.some((out) => g.connectedTo.has(out)) && g.gain.value === 1,
     );
     expect(inlineDryConnected.length).toBeGreaterThanOrEqual(1);
+    expect(dryTransfer(inlineGraph.getOrbitInput(1) as unknown as MockAudioNode, inlineDest as unknown as MockAudioNode)).toBeCloseTo(1);
 
     inlineGraph.updateFxParam(
       'fx-rumble',

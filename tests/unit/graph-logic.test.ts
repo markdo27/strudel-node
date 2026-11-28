@@ -210,20 +210,25 @@ describe('flow graph', () => {
     const byId = new Map(nodes.map((n) => [n.id, n]));
     const kick = byId.get('kick-main');
     const pad = byId.get('pad-main');
+    const roll = byId.get('roll-main');
     const master = byId.get('master');
     expect(kick?.type === 'sound' && kick.data.tone).toBe('live');
-    expect(pad?.type === 'sound' && pad.data.tone).toBe('dim');
+    // The drone pad plays through the hall into MAIN; the snare roll only feeds BUILD.
+    expect(pad?.type === 'sound' && pad.data.tone).toBe('live');
+    expect(roll?.type === 'sound' && roll.data.tone).toBe('dim');
     expect(master?.type === 'master' && master.data.autoSidechain).toBe(true);
     expect(byId.has('main')).toBe(false);
     expect(nodes).toHaveLength(doc.nodes.filter((n) => n.kind !== 'stage').length);
   });
 
   it('hovering a card reveals its branch', () => {
-    const nodes = buildFlowNodes(flowInput(berlin(), { hoveredNodeId: 'pad-main' }));
-    const pad = nodes.find((n) => n.id === 'pad-main');
-    const hall = nodes.find((n) => n.id === 'fx-hall');
-    expect(pad?.type === 'sound' && pad.data.tone).toBe('neutral');
-    expect(hall?.type === 'fx' && hall.data.tone).toBe('neutral');
+    const idle = buildFlowNodes(flowInput(berlin())).find((n) => n.id === 'fx-riser');
+    expect(idle?.type === 'fx' && idle.data.tone).toBe('dim');
+    const nodes = buildFlowNodes(flowInput(berlin(), { hoveredNodeId: 'fx-riser' }));
+    const riser = nodes.find((n) => n.id === 'fx-riser');
+    const acid = nodes.find((n) => n.id === 'acid-main');
+    expect(riser?.type === 'fx' && riser.data.tone).toBe('neutral');
+    expect(acid?.type === 'sound' && acid.data.tone).toBe('live');
   });
 
   it('draws only cables, none into a stage, flagged active, hovered, selected and splice target', () => {
@@ -240,7 +245,8 @@ describe('flow graph', () => {
     };
     expect(edges.map((e) => e.id).sort()).toEqual(['edge-1', 'edge-11', 'edge-13', 'edge-9']);
     expect(cable('edge-1').data?.active).toBe(true);
-    expect(cable('edge-13').data?.active).toBe(false);
+    expect(cable('edge-13').data?.active).toBe(true);
+    expect(cable('edge-9').data?.active).toBe(false);
     expect(cable('edge-13').data?.hovered).toBe(true);
     expect(cable('edge-11').selected).toBe(true);
     expect(cable('edge-9').data?.spliceTarget).toBe(true);

@@ -10,10 +10,14 @@ export const SELECTION_LABELS = {
 } as const;
 
 export const PROJECT_LABELS = {
-  newCanvas: 'NEW',
-  newCanvasTitle: 'Start a new project on a blank canvas. UNDO brings your last set back.',
-  guide: '? GUIDE',
-  guideTitle: 'Show the quick tour again',
+  setMenu: 'SET',
+  setMenuTitle: 'New song, starter sets and the guide',
+  menu: 'Set menu',
+  newSong: 'New empty song',
+  newSongTitle: 'One empty 8-bar part with the same tempo and key. UNDO brings your last set back.',
+  starters: 'Load a starter set',
+  showGuide: 'Show the guide and tour',
+  showGuideTitle: 'Bring back the tips and play the quick tour again',
 } as const;
 
 export const WIRING_LABELS = {
@@ -44,7 +48,7 @@ export const TOUR_LABELS = {
   back: 'BACK',
   done: 'START JAMMING',
   skip: 'SKIP',
-  skipTitle: 'Close the tour. ? GUIDE in the top bar opens it again.',
+  skipTitle: 'Close the tour. The SET menu in the top bar opens it again.',
   steps: {
     tabs: {
       title: 'Two screens, one song',
@@ -68,11 +72,11 @@ export const TOUR_LABELS = {
     },
     play: {
       title: 'Press play',
-      body: 'PLAY or the Space bar starts the music. LOOP STAGE repeats the part you picked, FLOW SONG walks through every part like a full track.',
+      body: 'PLAY or the Space bar starts the music. LOOP repeats the part you picked, SONG walks through every part like a full track.',
     },
     project: {
       title: 'Start fresh, tidy up, take it out',
-      body: 'NEW opens a blank song. On SOUND, drag a box on empty canvas to select many cards, then press Delete. EXPORT saves your set or sends it to Ableton Live 12.',
+      body: 'SET starts a new empty song, loads a starter set or replays this tour. On SOUND, drag a box on empty canvas to select many cards, then press Delete. EXPORT saves your set or sends it to Ableton Live 12.',
     },
   },
 } as const;

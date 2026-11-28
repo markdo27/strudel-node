@@ -57,7 +57,7 @@ export function StageHeader({ span, index, count, energy, focused, queued, stage
     <div
       className={['track-stage', focused ? 'focus' : '', queued ? 'queued' : ''].filter(Boolean).join(' ')}
       role="columnheader"
-      draggable
+      draggable={true}
       title={L.dragTitle}
       onDragStart={(event) => {
         event.dataTransfer.setData(STAGE_DRAG_TYPE, span.id);
@@ -83,50 +83,57 @@ export function StageHeader({ span, index, count, energy, focused, queued, stage
           <span className="track-stage-name">{span.label}</span>
         </button>
         {queued ? <span className="queued-tag">{STAGE_LABELS.next}</span> : null}
-        <button
-          type="button"
-          className="track-icon"
-          aria-label={L.removeTitle(span.label)}
-          title={L.removeTitle(span.label)}
-          disabled={count <= 1}
-          onClick={() => store().removeNodes([span.id])}
-        >
-          {L.remove}
-        </button>
+        {/* Shown on hover or keyboard focus only; still in the tab order. */}
+        <span className="track-stage-tools">
+          <button
+            type="button"
+            className="track-icon"
+            aria-label={L.moveEarlierTitle(span.label)}
+            title={L.moveEarlierTitle(span.label)}
+            disabled={index === 0}
+            onClick={() => store().reorderStages(moveBy(stageOrder, span.id, -1))}
+          >
+            {L.moveEarlier}
+          </button>
+          <button
+            type="button"
+            className="track-icon"
+            aria-label={L.moveLaterTitle(span.label)}
+            title={L.moveLaterTitle(span.label)}
+            disabled={index === count - 1}
+            onClick={() => store().reorderStages(moveBy(stageOrder, span.id, 1))}
+          >
+            {L.moveLater}
+          </button>
+          <button
+            type="button"
+            className="track-icon"
+            aria-label={L.removeTitle(span.label)}
+            title={L.removeTitle(span.label)}
+            disabled={count <= 1}
+            onClick={() => store().removeNodes([span.id])}
+          >
+            {L.remove}
+          </button>
+        </span>
       </div>
       <div className="track-stage-controls">
-        <button
-          type="button"
-          className="track-icon"
-          aria-label={L.moveEarlierTitle(span.label)}
-          title={L.moveEarlierTitle(span.label)}
-          disabled={index === 0}
-          onClick={() => store().reorderStages(moveBy(stageOrder, span.id, -1))}
-        >
-          {L.moveEarlier}
-        </button>
         <select
           className="track-bars"
           aria-label={STAGE_LABELS.barsSelect(span.label)}
+          title={L.barsTitle}
           value={span.bars}
           onChange={(event) => store().updateStageBars(span.id, Number(event.currentTarget.value) as StageBars)}
         >
           {STAGE_BAR_OPTIONS.map((bars) => (
             <option key={bars} value={bars}>
-              {STAGE_LABELS.bars(bars)}
+              {bars}
             </option>
           ))}
         </select>
-        <button
-          type="button"
-          className="track-icon"
-          aria-label={L.moveLaterTitle(span.label)}
-          title={L.moveLaterTitle(span.label)}
-          disabled={index === count - 1}
-          onClick={() => store().reorderStages(moveBy(stageOrder, span.id, 1))}
-        >
-          {L.moveLater}
-        </button>
+        <span className="track-bars-unit" aria-hidden="true">
+          {L.barsUnit}
+        </span>
       </div>
       <div className="energy" aria-label={STAGE_LABELS.energy(energy, ENERGY_SEGMENTS)}>
         {SEGMENTS.map((i) => (

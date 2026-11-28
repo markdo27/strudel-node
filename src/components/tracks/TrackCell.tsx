@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import type { TrackRow, TrackVersion } from '../../model/arrangement';
 import { usePatchStore } from '../../store/usePatchStore';
 import { TRACKS_LABELS as L } from './tracks-labels';
@@ -40,8 +40,14 @@ function moveMenuFocus(menu: HTMLElement | null, step: 1 | -1): void {
   items[(index + step + items.length) % items.length].focus();
 }
 
+/** Names of the FX versions playing in a cell; empty when only the clean sound plays. */
+export function fxChipText(playing: readonly TrackVersion[]): string {
+  const fxVersions = playing.filter((version) => !version.clean);
+  return fxVersions.map(versionLabel).join(' + ');
+}
+
 /** One grid cell: is this sound in this part, and which version of it (clean or through FX). */
-export function TrackCell({ row, stageId, stageLabel, tapIds, preferredTapId, focused }: TrackCellProps) {
+function TrackCellView({ row, stageId, stageLabel, tapIds, preferredTapId, focused }: TrackCellProps) {
   const [open, setOpen] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -59,6 +65,7 @@ export function TrackCell({ row, stageId, stageLabel, tapIds, preferredTapId, fo
     close();
     moreRef.current?.focus();
   };
+  const chip = on ? fxChipText(playing) : '';
   const toggleText = on ? L.cellOn(row.label, stageLabel) : L.cellOff(row.label, stageLabel);
 
   return (
@@ -89,7 +96,11 @@ export function TrackCell({ row, stageId, stageLabel, tapIds, preferredTapId, fo
         title={toggleText}
         onClick={() => set(on ? [] : [preferredTapId])}
       >
-        {on ? <span className="track-cell-version">{playing.map(versionLabel).join(' + ')}</span> : null}
+        {chip ? (
+          <span className="track-cell-version" title={chip}>
+            {chip}
+          </span>
+        ) : null}
       </button>
       {row.versions.length > 1 ? (
         <button
@@ -130,3 +141,6 @@ export function TrackCell({ row, stageId, stageLabel, tapIds, preferredTapId, fo
     </div>
   );
 }
+
+/** Cells only redraw when their own data changes, not on every transport tick. */
+export const TrackCell = memo(TrackCellView);

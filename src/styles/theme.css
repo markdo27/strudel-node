@@ -12,10 +12,12 @@
   --line-strong: #3d3d46;
   --ink: #f4f4f1;
   --ink-2: #a0a0aa;
-  --ink-3: #666670;
+  --ink-3: #8a8a94;
   --accent: #ffd21f;
   --accent-dim: rgba(255, 210, 31, 0.14);
   --accent-border: rgba(255, 210, 31, 0.58);
+  /* Fill of a switched-on cell on TRACKS: the accent, a step calmer. */
+  --cell-on: #d9b21c;
   --ok: #3ad27a;
   --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
   --sans: 'Google Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;

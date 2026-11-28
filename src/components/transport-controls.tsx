@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { ScaleName } from '../model/schema';
 import { ROOT_NOTES } from '../model/scales';
 import { clampBpm, stepBpm } from '../model/tempo';
-import { STARTER_RIGS } from '../presets/starter-rigs';
 import { usePatchStore } from '../store/usePatchStore';
 import { releaseFocusAfterPointerClick } from './keyboard';
 import { SCALE_LABELS, TEMPO_LABELS, TRANSPORT_LABELS } from './ui-labels';
@@ -123,7 +122,7 @@ export function SwingControl() {
   };
   return (
     <label className="readout swing" title={TEMPO_LABELS.swingTitle}>
-      <span className="unit">{TEMPO_LABELS.swingUnit}</span>
+      <span className="swing-value">{TEMPO_LABELS.swingValue(Math.round(swing * 100))}</span>
       <input
         type="range"
         aria-label={TEMPO_LABELS.swing}
@@ -143,7 +142,6 @@ export function SwingControl() {
         onKeyUp={rearm}
         onBlur={rearm}
       />
-      <span className="value">{Math.round(swing * 100)}%</span>
     </label>
   );
 }
@@ -152,9 +150,20 @@ function pad2(value: number): string {
   return String(Math.max(0, Math.floor(value))).padStart(2, '0');
 }
 
+/** Where the song is right now, long and short (the short one shows on narrow screens). */
+interface ClockText {
+  long: string;
+  short: string;
+}
+
+function idleClock(stage: string): ClockText {
+  return { long: TRANSPORT_LABELS.clockIdle(stage), short: TRANSPORT_LABELS.clockIdleShort(stage) };
+}
+
 /** Where the set is right now. Updated straight from audio frames, never through React state. */
 export function ClockReadout() {
-  const ref = useRef<HTMLDivElement>(null);
+  const longRef = useRef<HTMLSpanElement>(null);
+  const shortRef = useRef<HTMLSpanElement>(null);
   const activeStageId = usePatchStore((s) => s.doc.transport.activeStageId);
   const nodes = usePatchStore((s) => s.doc.nodes);
   const lastText = useRef('');
@@ -163,55 +172,45 @@ export function ClockReadout() {
     const stage = nodes.find((n) => n.id === stageId && n.kind === 'stage');
     return stage ? stage.label.toUpperCase() : stageId.toUpperCase();
   };
-  const idleText = TRANSPORT_LABELS.clockIdle(labelOf(activeStageId));
+  const idle = idleClock(labelOf(activeStageId));
 
-  const write = (text: string) => {
-    if (!ref.current || text === lastText.current) return;
-    lastText.current = text;
-    ref.current.textContent = text;
+  const write = (text: ClockText) => {
+    if (!longRef.current || !shortRef.current || text.long === lastText.current) return;
+    lastText.current = text.long;
+    longRef.current.textContent = text.long;
+    shortRef.current.textContent = text.short;
   };
 
   useFrameListener((frame) => {
     if (!frame.playing) {
-      write(idleText);
+      write(idle);
       return;
     }
-    write(TRANSPORT_LABELS.clockPlaying(labelOf(frame.currentStageId), pad2(frame.barInStage + 1), pad2(frame.stageBars)));
+    const stage = labelOf(frame.currentStageId);
+    const bar = pad2(frame.barInStage + 1);
+    const bars = pad2(frame.stageBars);
+    write({
+      long: TRANSPORT_LABELS.clockPlaying(stage, bar, bars),
+      short: TRANSPORT_LABELS.clockPlayingShort(stage, bar, bars),
+    });
   });
 
   useEffect(() => {
-    if (getTransportSnapshot().playing || !ref.current || ref.current.textContent === idleText) return;
-    lastText.current = idleText;
-    ref.current.textContent = idleText;
-  }, [idleText]);
+    if (getTransportSnapshot().playing || !longRef.current || !shortRef.current) return;
+    if (longRef.current.textContent === idle.long) return;
+    lastText.current = idle.long;
+    longRef.current.textContent = idle.long;
+    shortRef.current.textContent = idle.short;
+  }, [idle.long, idle.short]);
 
   return (
-    <div className="readout clock" ref={ref} aria-live="off">
-      {idleText}
+    <div className="readout clock" aria-live="off">
+      <span ref={longRef} className="clock-long">
+        {idle.long}
+      </span>
+      <span ref={shortRef} className="clock-short">
+        {idle.short}
+      </span>
     </div>
-  );
-}
-
-export function RigPicker() {
-  const rigName = usePatchStore((s) => s.doc.meta.name);
-  const current = STARTER_RIGS.find((rig) => rig.name === rigName);
-  return (
-    <select
-      className="rig-select"
-      aria-label={TRANSPORT_LABELS.rigPicker}
-      title={TRANSPORT_LABELS.rigPickerTitle}
-      value={current ? current.id : ''}
-      onChange={(event) => {
-        const rigId = event.currentTarget.value;
-        if (rigId) usePatchStore.getState().loadRig(rigId);
-      }}
-    >
-      {current ? null : <option value="">{rigName || TRANSPORT_LABELS.mySet}</option>}
-      {STARTER_RIGS.map((rig) => (
-        <option key={rig.id} value={rig.id}>
-          {rig.name}
-        </option>
-      ))}
-    </select>
   );
 }

@@ -45,7 +45,8 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 10px 16px;
+  min-height: 49px;
+  padding: 6px 16px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -70,8 +71,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  /* Room under the last row for the guide pill. */
-  padding: 0 16px 110px;
+  padding: 0 16px 32px;
 }
 
 .tracks-grid {
@@ -117,19 +117,53 @@
 }
 
 .track-stage.focus {
-  box-shadow: inset 0 2px 0 var(--accent);
+  background: linear-gradient(rgba(255, 210, 31, 0.045), rgba(255, 210, 31, 0.045)), var(--canvas);
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 
 .track-stage-top,
 .track-stage-controls {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
   min-width: 0;
 }
 
+/* Move and remove sit over the right end of the header, shown on hover or keyboard focus. */
+.track-stage-tools {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  display: flex;
+  gap: 3px;
+  padding-left: 6px;
+  transform: translateY(-50%);
+  background: var(--canvas);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.track-stage:hover .track-stage-tools,
+.track-stage:focus-within .track-stage-tools {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* The tools sit over the header's right end; the name gives them room instead of hiding under them. */
+.track-stage:hover .track-stage-top .track-stage-launch,
+.track-stage:focus-within .track-stage-top .track-stage-launch {
+  max-width: calc(100% - 76px);
+}
+
+.track-stage-tools .track-icon {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+}
+
 .track-stage-launch {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   display: flex;
   align-items: baseline;
@@ -164,7 +198,7 @@
 }
 
 .track-bars {
-  flex: 1;
+  flex: none;
   min-width: 0;
   padding: 3px 4px;
   font: 10px var(--mono);
@@ -172,6 +206,12 @@
   background: var(--surface-2);
   border: 1px solid var(--line-strong);
   border-radius: 4px;
+}
+
+.track-bars-unit {
+  font: 600 9px var(--mono);
+  letter-spacing: 0.08em;
+  color: var(--ink-3);
 }
 
 .track-stage .energy {
@@ -289,8 +329,9 @@
   border-bottom: 1px solid var(--line);
 }
 
+/* The selected part: a faint column tint, plus the underline on its header. */
 .track-cell.focus {
-  background: rgba(255, 210, 31, 0.03);
+  background: rgba(255, 210, 31, 0.045);
 }
 
 .track-cell-toggle {
@@ -298,7 +339,7 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  padding: 0 8px;
+  padding: 0 6px;
   border: 1px dashed transparent;
   border-radius: 5px;
   background: transparent;
@@ -310,12 +351,13 @@
   border-color: var(--line-strong);
 }
 
+/* One "on" fill in every part, so a lit cell always means the same thing. */
 .track-cell.on .track-cell-toggle {
-  background: var(--ink-2);
+  background: var(--cell-on);
   border: 1px solid transparent;
 }
 
-.track-cell.on.focus .track-cell-toggle {
+.track-cell.on .track-cell-toggle:hover {
   background: var(--accent);
 }
 
@@ -327,8 +369,15 @@
   border-radius: 5px 0 0 5px;
 }
 
+/* Small chip naming the FX, only when the cell plays an FX version. */
 .track-cell-version {
-  font: 600 10px var(--mono);
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: rgba(10, 10, 11, 0.78);
+  color: var(--cell-on);
+  font: 600 9px var(--mono);
   letter-spacing: 0.04em;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -512,6 +561,10 @@
 @media (max-width: 1300px) {
   .view-tab {
     padding: 5px 9px;
+  }
+
+  .track-bars-unit {
+    display: none;
   }
 }
 

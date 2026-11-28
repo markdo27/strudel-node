@@ -9,13 +9,12 @@ import './styles/presets.css';
 import './styles/export.css';
 import './styles/onboarding.css';
 import './styles/tracks.css';
-import { useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { liveEngine, preloadAudioModules } from './audio/live-engine';
 import { CanvasStage } from './components/CanvasStage';
 import { DesktopNotice } from './components/DesktopNotice';
-import { ExportModal } from './components/ExportModal';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { PresetDrawer } from './components/PresetDrawer';
-import { SmartGuidePill } from './components/SmartGuidePill';
 import { useRecordingSnapshot } from './components/export/recording-store';
 import { isLayoutOnlyChange } from './components/graph/highlight';
 import { hasOpenModal, isEditableTarget, isSpaceKey, resolveShortcut, shouldToggleOnSpace } from './components/keyboard';
@@ -26,9 +25,14 @@ import { TransportBar } from './components/TransportBar';
 import { TracksScreen } from './components/tracks/TracksScreen';
 import { publishFrame } from './components/visual-bus';
 import { EXPORT_LABELS } from './components/ui-labels';
-import { exportAbletonProjectZip } from './export/ableton-export';
+import type { AbletonExporter } from './export/types';
 import { usePatchStore } from './store/usePatchStore';
 import { useViewStore } from './store/view';
+
+/** The export window and its export code load the first time EXPORT is opened. */
+const ExportModal = lazy(() => import('./components/ExportModal'));
+const lazyAbletonExporter: AbletonExporter = (doc, options) =>
+  import('./export/ableton-export').then((module) => module.exportAbletonProjectZip(doc, options));
 
 const ENGINE_ERROR_TOAST = 'The audio engine hit a problem and kept going. Details are in the browser console.';
 /** At most one engine-problem toast in this window, so a repeating error does not flood the screen. */
@@ -123,7 +127,7 @@ interface AppProps {
   transportActions?: ReactNode;
 }
 
-/** TRACKS (the song grid) or SOUND (the card canvas). The drawer and the guide stay on both. */
+/** TRACKS (the song grid) or SOUND (the card canvas). Each screen docks the guide in its toolbar. */
 function StudioView() {
   const view = useViewStore((s) => s.view);
   return (
@@ -134,12 +138,11 @@ function StudioView() {
       aria-labelledby={`view-tab-${view}`}
     >
       {view === 'tracks' ? <TracksScreen /> : <CanvasStage />}
-      <SmartGuidePill />
     </div>
   );
 }
 
-export function App({ transportActions }: AppProps = {}) {
+function Studio({ transportActions }: AppProps) {
   const [exportOpen, setExportOpen] = useState(false);
   const { recording } = useRecordingSnapshot();
   useEngineBridge();
@@ -152,11 +155,24 @@ export function App({ transportActions }: AppProps = {}) {
         <PresetDrawer />
         <StudioView />
       </div>
-      {exportOpen ? <ExportModal onClose={() => setExportOpen(false)} exporter={exportAbletonProjectZip} /> : null}
+      {exportOpen ? (
+        <Suspense fallback={null}>
+          <ExportModal onClose={() => setExportOpen(false)} exporter={lazyAbletonExporter} />
+        </Suspense>
+      ) : null}
       <ToastBanner />
       <GuideTour />
       <DesktopNotice />
     </div>
+  );
+}
+
+/** The studio inside a crash guard: a render error shows a way back instead of a blank page. */
+export function App({ transportActions }: AppProps = {}) {
+  return (
+    <ErrorBoundary>
+      <Studio transportActions={transportActions} />
+    </ErrorBoundary>
   );
 }
 

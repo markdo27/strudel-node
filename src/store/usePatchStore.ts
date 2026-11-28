@@ -26,8 +26,9 @@ import { removeNodesFromDoc } from './bulk-remove';
 import { keepStagesAfterRemoval } from '../model/stage-reach';
 import { markDocumentLoad, pushHistory, redoState, undoState } from './history';
 import { dropFromSelection, selectMany, selectOnly } from './selection';
+import { buildNewSongDocument, NEW_SONG_LABELS } from './new-song';
 
-/** The blank five-stage rig that NEW opens. */
+/** The blank five-part starter set, kept for the starter list. "New empty song" builds its own doc. */
 export const NEW_CANVAS_RIG_ID = 'empty-guided';
 
 export { MAX_UNDO_HISTORY } from './history';
@@ -802,8 +803,15 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
     },
 
     newProject: () => {
-      get().loadRig(NEW_CANVAS_RIG_ID);
-      set({ toast: makeToast('info', 'Fresh canvas. UNDO brings your last set back.') });
+      const replaced = get().doc;
+      const loaded = buildNewSongDocument(replaced);
+      commitDoc(loaded, true, {
+        ...selectOnly(null),
+        hoveredNodeId: null,
+        documentLoads: get().documentLoads + 1,
+        toast: makeToast('info', NEW_SONG_LABELS.toast),
+      });
+      markDocumentLoad(replaced, loaded);
     },
 
     unplugKickFromStage: (stageId) => {

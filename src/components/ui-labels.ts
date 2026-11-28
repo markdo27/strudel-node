@@ -1,5 +1,6 @@
 import { PROJECT_LABELS, SELECTION_LABELS, TOUR_LABELS, WIRING_LABELS } from './onboarding-labels';
 import { PART_STRIP_LABELS, TRACKS_LABELS, VIEW_LABELS } from './tracks/tracks-labels';
+import { NEW_SONG_LABELS } from '../store/new-song';
 
 import type { ScaleName } from '../model/schema';
 import { BPM_SUGGESTED_MAX, BPM_SUGGESTED_MIN } from '../model/tempo';
@@ -17,20 +18,20 @@ export const TRANSPORT_LABELS = {
   playTitle: 'Play (Space)',
   stopTitle: 'Stop (Space)',
   playModeGroup: 'Play mode',
-  loopStage: 'LOOP STAGE',
-  loopStageTitle: 'Keep looping the stage you picked',
-  flowSong: 'FLOW SONG',
-  flowSongTitle: 'Play the stages one after another like a full track',
+  loop: 'LOOP',
+  loopTitle: 'Keep looping the part you picked',
+  song: 'SONG',
+  songTitle: 'Play the parts one after another like a full track',
   historyGroup: 'History',
-  undo: 'UNDO',
+  undo: 'Undo',
   undoTitle: 'Undo (Ctrl+Z)',
-  redo: 'REDO',
+  redo: 'Redo',
   redoTitle: 'Redo (Ctrl+Shift+Z)',
-  rigPicker: 'Starter set',
-  rigPickerTitle: 'Load a starter set',
   mySet: 'My set',
   clockIdle: (stage: string) => `${stage} - READY`,
   clockPlaying: (stage: string, bar: string, bars: string) => `${stage} - BAR ${bar} / ${bars}`,
+  clockIdleShort: (stage: string) => stage,
+  clockPlayingShort: (stage: string, bar: string, bars: string) => `${stage} ${bar}/${bars}`,
 } as const;
 
 export const TEMPO_LABELS = {
@@ -47,6 +48,7 @@ export const TEMPO_LABELS = {
   scale: 'Scale',
   swingTitle: 'Push every second hi-hat late for more groove',
   swingUnit: 'SWING',
+  swingValue: (percent: number) => `SWING ${percent}%`,
   swing: 'Swing',
 } as const;
 
@@ -154,17 +156,29 @@ export const DRAWER_LABELS = {
   heading: 'PRESETS',
   forStage: (stage: string) => `FOR: ${stage}`,
   forStageTitle: 'Suggestions and + Add follow the stage you are working on',
+  forSoundTitle: 'Effects go right after this sound. Select another card to change it.',
   tabsGroup: 'Preset types',
   tabs: {
     suggested: 'Suggested',
     drums: 'Drums',
-    synth: 'Bass & Synth',
-    fx: 'FX & Motion',
-    kits: 'Kits & Transitions',
+    synth: 'Synth',
+    fx: 'FX',
+    kits: 'Kits',
   },
+  tabTitles: {
+    suggested: 'What this part still needs',
+    drums: 'Drums and percussion',
+    synth: 'Bass, leads and pads',
+    fx: 'Effects and motion',
+    kits: 'Kits of cards and transitions',
+  },
+  add: '+',
   addTo: (stage: string) => `+ Add to ${stage}`,
   addTitle: (stage: string) => `Put this on the canvas, wired into ${stage}`,
-  preview: 'Preview',
+  addFxTo: (sound: string) => `+ Add to ${sound}`,
+  addFxTitle: (sound: string) => `Put this effect right after ${sound}, in every part it plays in`,
+  preview: '▶',
+  previewLabel: (name: string) => `Preview ${name}`,
   previewTitle: 'Hear one bar of this sound',
   previewKitTitle: 'Hear one bar of the first sound in this kit',
   previewFxTitle: 'Effects shape other sounds: drop one onto a cable to hear it',
@@ -255,6 +269,15 @@ export const EXPORT_LABELS = {
 export const BOOT_LABELS = {
   badLinkSaved: 'That share link could not be opened, so your last saved set is back.',
   badLinkStarter: 'That share link could not be opened, so the Berlin Warehouse starter set is loaded.',
+  savedUnreadable: 'Your saved set could not be read, so a starter set opened. A copy of the old one is kept in this browser.',
+  autosaveFailed: 'Could not save your set in this browser (storage may be full). Open EXPORT and use Save as file to keep it.',
+} as const;
+
+export const CRASH_LABELS = {
+  title: 'Something went wrong',
+  body: 'The studio hit a problem it could not fix on its own. Your set is saved in this browser as you work.',
+  reload: 'Reload from last save',
+  download: 'Download my set',
 } as const;
 
 /** Every label group, for the plain-language test. */
@@ -276,6 +299,8 @@ export const ALL_UI_LABELS = {
   GUIDE_LABELS,
   EXPORT_LABELS,
   BOOT_LABELS,
+  CRASH_LABELS,
+  NEW_SONG_LABELS,
   SELECTION_LABELS,
   PROJECT_LABELS,
   WIRING_LABELS,

@@ -2,6 +2,14 @@ import { test, expect, type Page } from '@playwright/test';
 
 const TOUR_DONE_KEY = 'strudel-node:tour-done';
 
+/** The SET menu holds New empty song, the starter sets and Show the guide. */
+async function openSetMenu(page: Page) {
+  await page.locator('.set-menu-btn').click();
+  const menu = page.getByRole('menu', { name: 'Set menu' });
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
 function captureErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -26,9 +34,12 @@ test('the quick tour opens on a first visit only', async ({ page }) => {
   await expect(page.locator('.tracks-grid')).toBeVisible();
   await expect(tour).not.toBeVisible();
 
-  const guide = page.getByRole('button', { name: '? GUIDE' });
+  const guide = page.locator('.set-menu-btn');
   await guide.focus();
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  const menu = page.getByRole('menu', { name: 'Set menu' });
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await menu.getByRole('menuitem', { name: 'Show the guide and tour' }).click();
   await expect(tour).toBeVisible();
   for (let i = 0; i < 5; i += 1) {
     await page.keyboard.press('Tab');
@@ -40,7 +51,7 @@ test('the quick tour opens on a first visit only', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('box select removes many cards at once, NEW clears the canvas, UNDO brings it back', async ({ page }) => {
+test('box select removes many cards at once, a new empty song clears the canvas, Undo brings it back', async ({ page }) => {
   const errors = captureErrors(page);
   await page.addInitScript((key) => localStorage.setItem(key, '1'), TOUR_DONE_KEY);
   await page.goto('/');
@@ -66,7 +77,7 @@ test('box select removes many cards at once, NEW clears the canvas, UNDO brings 
   await expect(sounds).toHaveCount(before - 2);
   await expect(bar).not.toBeVisible();
 
-  await page.getByRole('button', { name: 'UNDO', exact: true }).click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(sounds).toHaveCount(before);
 
   // Scrolling (a trackpad swipe) moves the canvas instead of selecting.
@@ -76,12 +87,13 @@ test('box select removes many cards at once, NEW clears the canvas, UNDO brings 
   await page.mouse.wheel(0, 200);
   await expect.poll(() => viewport.evaluate((el) => getComputedStyle(el).transform)).not.toBe(transformBefore);
 
-  await page.getByRole('button', { name: 'NEW', exact: true }).click();
+  const menu = await openSetMenu(page);
+  await menu.getByRole('menuitem', { name: 'New empty song' }).click();
   await expect(sounds).toHaveCount(0);
   await page.getByRole('tab', { name: 'TRACKS', exact: true }).click();
-  await expect(page.locator('.track-stage').first()).toBeVisible();
+  await expect(page.locator('.track-stage')).toHaveCount(1);
   await expect(page.locator('.track-row-head')).toHaveCount(0);
-  await page.getByRole('button', { name: 'UNDO', exact: true }).click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await page.getByRole('tab', { name: 'SOUND', exact: true }).click();
   await expect(sounds).toHaveCount(before);
   expect(errors).toEqual([]);

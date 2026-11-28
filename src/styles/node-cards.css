@@ -26,7 +26,12 @@
 }
 
 .node-card.dim {
-  opacity: 0.34;
+  /* Cards outside the part you hear step back but stay readable. */
+  opacity: 0.55;
+}
+
+.node-card.dim:hover {
+  opacity: 0.85;
 }
 
 .node-card.muted .knobs,
@@ -40,8 +45,14 @@
 
 .react-flow__node.selected .node-card,
 .react-flow__node.selected .master-card {
-  outline: 1px solid var(--ink-2);
-  outline-offset: 2px;
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent), 0 0 22px rgba(255, 210, 31, 0.12);
+}
+
+/* A picked card is always fully visible, even outside the part you hear. */
+.react-flow__node.selected .node-card.dim {
+  opacity: 1;
 }
 
 .node-head {

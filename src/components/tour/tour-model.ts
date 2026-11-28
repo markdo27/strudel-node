@@ -20,7 +20,7 @@ const STEP_ANCHORS: ReadonlyArray<[TourStep['id'], string, StudioView | undefine
   ['drawer', '.preset-drawer', 'sound'],
   ['sound', '.react-flow__node-sound', 'sound'],
   ['play', '.play-btn', undefined],
-  ['project', '.new-canvas-btn', undefined],
+  ['project', '.set-menu-btn', undefined],
 ];
 
 export const TOUR_STEPS: readonly TourStep[] = STEP_ANCHORS.map(([id, anchor, view]) => ({

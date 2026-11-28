@@ -43,6 +43,14 @@ async function openScreen(page: Page, name: 'TRACKS' | 'SOUND') {
   await expect(page.getByRole('tab', { name, exact: true })).toHaveAttribute('aria-selected', 'true');
 }
 
+/** The SET menu holds New empty song, the starter sets and Show the guide. */
+async function openSetMenu(page: Page) {
+  await page.locator('.set-menu-btn').click();
+  const menu = page.getByRole('menu', { name: 'Set menu' });
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
 async function openExport(page: Page) {
   await page.getByRole('button', { name: 'EXPORT', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Save, share and export' });
@@ -63,7 +71,10 @@ test('real live audio, deep controls, stage jumps and keyboard transport', async
     };
   });
   await page.goto('/');
-  await expect(page.getByRole('combobox', { name: 'Starter set' })).toHaveValue('berlin-warehouse');
+  const setMenu = await openSetMenu(page);
+  await expect(setMenu.getByRole('menuitemradio', { checked: true })).toHaveText('Berlin Warehouse');
+  await page.keyboard.press('Escape');
+  await expect(setMenu).toHaveCount(0);
   await expect(page.locator('textarea')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText('.orbit(');
 
@@ -88,7 +99,7 @@ test('real live audio, deep controls, stage jumps and keyboard transport', async
   await acid.getByRole('button', { name: 'Show every control' }).click();
   await expect(acid).toContainText('Deep Controls');
   await acid.getByRole('button', { name: 'Inspire: try a fresh variation' }).click();
-  await page.getByRole('button', { name: 'FLOW SONG', exact: true }).click();
+  await page.getByRole('button', { name: 'SONG', exact: true }).click();
   await openScreen(page, 'TRACKS');
   for (const stage of ['BUILD', 'MAIN', 'BREAK']) {
     const launch = page.getByRole('button', { name: `Launch ${stage}`, exact: true });
@@ -96,7 +107,9 @@ test('real live audio, deep controls, stage jumps and keyboard transport', async
     await launch.press('Enter');
     await expect.poll(() => page.locator('.clock').textContent()).toContain(stage);
   }
-  await page.getByRole('button', { name: 'LOOP STAGE', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'SONG', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'LOOP', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'LOOP', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'STOP', exact: true }).click();
   await openScreen(page, 'SOUND');
   await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } });
@@ -110,7 +123,8 @@ test('real live audio, deep controls, stage jumps and keyboard transport', async
 test('empty canvas coaching, preset add, history and autosave', async ({ page }) => {
   const errors = captureErrors(page);
   await page.goto('/');
-  await page.getByRole('combobox', { name: 'Starter set' }).selectOption('empty-guided');
+  const setMenu = await openSetMenu(page);
+  await setMenu.getByRole('menuitemradio', { name: 'Empty Guided Canvas' }).click();
   await openScreen(page, 'SOUND');
   await expect(page.locator('.sound-card')).toHaveCount(0);
   await expect(page.getByRole('status', { name: 'Smart guide' })).toContainText(/kick/i);
@@ -119,9 +133,9 @@ test('empty canvas coaching, preset add, history and autosave', async ({ page })
   await page.getByRole('tab', { name: 'Drums', exact: true }).click();
   await page.locator('[data-preset-id="hat-berlin-offbeat"] [data-action="add"]').click();
   await expect(page.locator('.sound-card')).toHaveCount(2);
-  await page.getByRole('button', { name: 'UNDO', exact: true }).click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(page.locator('.sound-card')).toHaveCount(1);
-  await page.getByRole('button', { name: 'REDO', exact: true }).click();
+  await page.getByRole('button', { name: 'Redo', exact: true }).click();
   await expect(page.locator('.sound-card')).toHaveCount(2);
   await expect.poll(() => page.evaluate((key) => {
     const raw = localStorage.getItem(key);
@@ -137,7 +151,9 @@ test('share links restore the patch and invalid files preserve current work', as
   const encoded = encodePatchToHash(doc);
   if (!encoded.ok) throw new Error(encoded.reason);
   await page.goto(`/${encoded.hash}`);
-  await expect(page.getByRole('combobox', { name: 'Starter set' })).toHaveValue('');
+  const setMenu = await openSetMenu(page);
+  await expect(setMenu.getByRole('menuitemradio', { checked: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await expect(page.locator('.track-stage')).toHaveCount(1);
   const dialog = await openExport(page);
   await dialog.getByLabel('Set file to open').setInputFiles({

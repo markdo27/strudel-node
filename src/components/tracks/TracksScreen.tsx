@@ -1,7 +1,8 @@
-import { useRef, type CSSProperties } from 'react';
+import { useMemo, useRef, type CSSProperties } from 'react';
 import { cellTapIds, listTrackRows, preferredTapId, stageSpans, type StageSpan, type TrackRow } from '../../model/arrangement';
 import { usePatchStore } from '../../store/usePatchStore';
 import { useViewStore } from '../../store/view';
+import { SmartGuidePill } from '../SmartGuidePill';
 import { AddStagePanel } from '../AddStagePanel';
 import { useStableTopology } from '../graph/canvas-hooks';
 import { resolveFocusStageId } from '../graph/highlight';
@@ -20,6 +21,14 @@ function gridColumns(spans: readonly StageSpan[]): string {
   return [NAME_COLUMN, ...spans.map((span) => `minmax(${MIN_STAGE_WIDTH_PX}px, ${span.bars}fr)`)].join(' ');
 }
 
+/**
+ * Grid column of the playhead for the part at `index`. An absolutely placed grid child with only a
+ * start line stretches to the grid's end, so the span must be explicit.
+ */
+export function playheadGridColumn(index: number): string {
+  return `${index + 2} / span 1`;
+}
+
 /** A thin line over the column that is playing, at how far into that part the song is. */
 function Playhead({ spans }: { spans: readonly StageSpan[] }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -31,7 +40,7 @@ function Playhead({ spans }: { spans: readonly StageSpan[] }) {
     const index = frame.playing ? spans.findIndex((span) => span.id === frame.currentStageId) : -1;
     host.hidden = index < 0;
     if (index < 0) return;
-    host.style.gridColumn = String(index + 2);
+    host.style.gridColumn = playheadGridColumn(index);
     mark.style.left = `${Math.round(Math.max(0, Math.min(1, frame.stageProgress01)) * 1000) / 10}%`;
   });
   return (
@@ -91,16 +100,27 @@ export function TracksScreen() {
   const doc = usePatchStore((s) => s.doc);
   const snapshot = useTransportSnapshot();
   const topology = useStableTopology(doc);
-  const { spans, totalBars } = stageSpans(doc);
-  const rows = listTrackRows(doc);
+  const { spans, totalBars } = useMemo(() => stageSpans(doc), [doc]);
+  const rows = useMemo(() => listTrackRows(doc), [doc]);
+  const cells = useMemo(
+    () =>
+      rows.map((row) => ({
+        row,
+        preferred: preferredTapId(doc, row),
+        tapIds: spans.map((span) => cellTapIds(doc, row, span.id)),
+      })),
+    [doc, rows, spans],
+  );
   const focusStageId = resolveFocusStageId(snapshot.playing, snapshot.currentStageId, doc.transport.activeStageId);
-  const style: CSSProperties = { gridTemplateColumns: gridColumns(spans) };
+  const style: CSSProperties = useMemo(() => ({ gridTemplateColumns: gridColumns(spans) }), [spans]);
 
   return (
     <section className="tracks-screen" aria-label={L.region}>
       <div className="tracks-toolbar">
         <span className="tracks-total">{L.totalBars(totalBars)}</span>
-        <span className="tracks-hint">{L.hint}</span>
+        <div className="toolbar-guide">
+          <SmartGuidePill fallback={<span className="tracks-hint">{L.hint}</span>} />
+        </div>
         <AddStagePanel />
       </div>
       <div className="tracks-scroll">
@@ -122,25 +142,22 @@ export function TracksScreen() {
               />
             ))}
           </div>
-          {rows.map((row) => {
-            const preferred = preferredTapId(doc, row);
-            return (
-              <div className="track-row" role="row" key={row.id}>
-                <RowHeader row={row} />
-                {spans.map((span) => (
-                  <TrackCell
-                    key={span.id}
-                    row={row}
-                    stageId={span.id}
-                    stageLabel={span.label}
-                    tapIds={cellTapIds(doc, row, span.id)}
-                    preferredTapId={preferred}
-                    focused={span.id === focusStageId}
-                  />
-                ))}
-              </div>
-            );
-          })}
+          {cells.map(({ row, preferred, tapIds }) => (
+            <div className="track-row" role="row" key={row.id}>
+              <RowHeader row={row} />
+              {spans.map((span, index) => (
+                <TrackCell
+                  key={span.id}
+                  row={row}
+                  stageId={span.id}
+                  stageLabel={span.label}
+                  tapIds={tapIds[index]}
+                  preferredTapId={preferred}
+                  focused={span.id === focusStageId}
+                />
+              ))}
+            </div>
+          ))}
           <Playhead spans={spans} />
         </div>
         {rows.length === 0 ? <p className="tracks-empty">{L.empty}</p> : null}

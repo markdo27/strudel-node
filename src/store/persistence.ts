@@ -2,6 +2,8 @@ import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate';
 import { validatePatchDocument, type PatchDocument } from '../model/schema';
 
 export const STORAGE_KEY = 'strudel-node-studio:patch:v1';
+/** Where an unreadable saved set is copied before a starter set replaces it. */
+export const BACKUP_STORAGE_KEY = 'strudel-node-studio:patch:v1:unreadable-backup';
 export const MAX_HASH_BYTES = 12 * 1024;
 export const MAX_PATCH_JSON_BYTES = 4 * 1024 * 1024;
 
@@ -39,13 +41,35 @@ function base64UrlToBytes(input: string): Uint8Array {
   return bytes;
 }
 
-export function savePatchToStorage(doc: PatchDocument, storage?: Storage): void {
+/**
+ * Writes the set to storage. Never throws: returns false when the write failed
+ * (storage full, blocked or missing) so the caller can tell the player once.
+ */
+export function savePatchToStorage(doc: PatchDocument, storage?: Storage): boolean {
   try {
     const target = resolveStorage(storage);
-    if (!target) return;
+    if (!target) return false;
     target.setItem(STORAGE_KEY, JSON.stringify(doc));
+    return true;
   } catch {
-    // Ignore QuotaExceededError or unavailable storage safely
+    return false;
+  }
+}
+
+/**
+ * When a saved set exists but cannot be read, copies the raw text to a backup key so the
+ * starter set that opens instead does not wipe it for good. Returns true when a copy was made.
+ */
+export function backupUnreadableSave(storage?: Storage): boolean {
+  try {
+    const target = resolveStorage(storage);
+    if (!target) return false;
+    const raw = target.getItem(STORAGE_KEY);
+    if (!raw || parsePatchJson(raw).ok) return false;
+    target.setItem(BACKUP_STORAGE_KEY, raw);
+    return true;
+  } catch {
+    return false;
   }
 }
 

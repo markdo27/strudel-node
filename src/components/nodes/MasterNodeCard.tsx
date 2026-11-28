@@ -2,6 +2,8 @@ import { memo, useRef } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { usePatchStore } from '../../store/usePatchStore';
 import { HANDLE_SPINE_IN, type MasterFlowNode } from '../graph/flow-types';
+import { releaseFocusAfterPointerClick } from '../keyboard';
+import { MASTER_LABELS as L } from '../ui-labels';
 import { useFrameListener } from '../visual-bus';
 import type { KnobDef } from './knob-defs';
 import { Knob, NO_DRAG } from './node-parts';
@@ -9,11 +11,13 @@ import { Knob, NO_DRAG } from './node-parts';
 const METER_BAR_COUNT = 12;
 const IDLE_BAR_HEIGHT = 6;
 const MAX_MASTER_VOLUME = 1.5;
+/** Peak level above which the meter warns that the mix is too loud. */
+const HOT_PEAK = 0.98;
 
 const VOLUME_KNOB: KnobDef = {
   kind: 'knob',
   key: 'gain',
-  label: 'Volume',
+  label: L.volume,
   min: 0,
   max: MAX_MASTER_VOLUME,
   step: 0.01,
@@ -52,8 +56,11 @@ function MasterNodeCardView({ data }: NodeProps<MasterFlowNode>) {
     const peak = peakRef.current;
     if (peak) {
       const level = frame.playing ? Math.max(frame.masterLevels.peakL, frame.masterLevels.peakR) : 0;
-      peak.textContent = level > 0.98 ? 'HOT' : frame.playing ? 'LIVE' : 'IDLE';
-      peak.dataset.state = level > 0.98 ? 'hot' : frame.playing ? 'live' : 'idle';
+      const state = level > HOT_PEAK ? 'hot' : frame.playing ? 'live' : 'idle';
+      if (peak.dataset.state !== state) {
+        peak.dataset.state = state;
+        peak.textContent = L[state];
+      }
     }
   });
 
@@ -61,9 +68,9 @@ function MasterNodeCardView({ data }: NodeProps<MasterFlowNode>) {
     <div className="master-card">
       <Handle type="target" position={Position.Top} id={HANDLE_SPINE_IN} className="spine-port" isConnectable={false} />
       <div className="stage-head">
-        <span className="stage-name">MASTER OUT</span>
+        <span className="stage-name">{L.title}</span>
         <span className="master-state" ref={peakRef} data-state="idle">
-          IDLE
+          {L.idle}
         </span>
       </div>
       <div className="meter-bars" ref={barsRef} aria-hidden="true">
@@ -85,15 +92,17 @@ function MasterNodeCardView({ data }: NodeProps<MasterFlowNode>) {
           type="button"
           className={`master-toggle ${autoSidechain ? 'on' : ''} ${NO_DRAG}`}
           aria-pressed={autoSidechain}
-          title="Let the kick push the other sounds down so it always cuts through"
+          title={L.sidechainTitle}
           onClick={(event) => {
             usePatchStore.getState().updateMeta({ autoSidechain: !autoSidechain });
-            event.currentTarget.blur();
+            releaseFocusAfterPointerClick(event);
           }}
         >
-          SIDECHAIN: {autoSidechain ? 'ON' : 'OFF'}
+          {L.sidechain(autoSidechain)}
         </button>
-        <span className="master-chain">GLUE + LIMIT</span>
+        <span className="master-chain" title={L.chainTitle}>
+          {L.chain}
+        </span>
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import type { FxNodeType, SoundNodeType } from '../../model/schema';
+import { logKnobScale, type KnobScale } from './knob-scale';
 
 /**
  * Every label here is shown to players. Musical words only: no Strudel code and no DSP jargon.
@@ -12,6 +13,8 @@ export interface KnobDef {
   max: number;
   step: number;
   format?: (value: number) => string;
+  /** Set when the slider shows 0-100 and maps it to a wider real range. */
+  scale?: KnobScale;
 }
 
 export interface ToggleDef {
@@ -33,8 +36,6 @@ export type ControlDef = KnobDef | ToggleDef | ChoiceDef;
 
 const percent = (value: number): string => String(Math.round(value * 100));
 
-const hertz = (value: number): string =>
-  value >= 1000 ? `${(value / 1000).toFixed(1)}k` : String(Math.round(value));
 
 function knob(key: string, label: string): KnobDef {
   return { kind: 'knob', key, label, min: 0, max: 1, step: 0.01, format: percent };
@@ -42,6 +43,12 @@ function knob(key: string, label: string): KnobDef {
 
 function wholeKnob(key: string, label: string, min: number, max: number): KnobDef {
   return { kind: 'knob', key, label, min, max, step: 1, format: (v) => String(Math.round(v)) };
+}
+
+/** A 0-100 knob over a wide real range (see knob-scale). The real numbers never show. */
+function positionKnob(key: string, label: string, min: number, max: number): KnobDef {
+  const scale = logKnobScale(min, max);
+  return { kind: 'knob', key, label, min, max, step: 1, scale, format: (v) => String(Math.round(scale.toPosition(v))) };
 }
 
 function toggle(key: string, label: string): ToggleDef {
@@ -215,8 +222,8 @@ export const FX_CONTROLS: Record<FxNodeType, FxCardDef> = {
       ],
     },
     knobs: [
-      { kind: 'knob', key: 'startHz', label: 'Start', min: 60, max: 2000, step: 10, format: hertz },
-      { kind: 'knob', key: 'endHz', label: 'Peak', min: 1000, max: 16000, step: 100, format: hertz },
+      positionKnob('startHz', 'Start', 60, 2000),
+      positionKnob('endHz', 'Open To', 1000, 16000),
       knob('noiseLift', 'Whoosh'),
     ],
   },
@@ -244,7 +251,7 @@ export const FX_CONTROLS: Record<FxNodeType, FxCardDef> = {
     knobs: [
       knob('size', 'Size'),
       knob('mix', 'Mix'),
-      { kind: 'knob', key: 'lowCutHz', label: 'Clean Lows', min: 40, max: 800, step: 10, format: hertz },
+      positionKnob('lowCutHz', 'Clean Lows', 40, 800),
     ],
   },
   driveChop: {

@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { usePatchStore } from '../store/usePatchStore';
+import { releaseFocusAfterPointerClick } from './keyboard';
 import { togglePlayback } from './playback';
 import { BpmControl, ClockReadout, KeyControl, RigPicker, SwingControl } from './transport-controls';
+import { TRANSPORT_LABELS as L } from './ui-labels';
 import { useTransportSnapshot } from './visual-bus';
 
 interface TransportBarProps {
@@ -11,16 +13,16 @@ interface TransportBarProps {
 
 function PlayButton() {
   const { playing, starting } = useTransportSnapshot();
-  const label = starting ? 'LOADING' : playing ? 'STOP' : 'PLAY';
+  const label = starting ? L.loading : playing ? L.stop : L.play;
   return (
     <button
       type="button"
       className={`btn play-btn ${playing ? 'active' : 'accent'}`}
       aria-pressed={playing}
-      title={playing ? 'Stop (Space)' : 'Play (Space)'}
+      title={playing ? L.stopTitle : L.playTitle}
       onClick={(event) => {
         void togglePlayback();
-        event.currentTarget.blur();
+        releaseFocusAfterPointerClick(event);
       }}
     >
       <span className="play-glyph" aria-hidden="true">
@@ -36,30 +38,30 @@ function PlayModeToggle() {
   // The engine picks the new mode up from the document sync in App.
   const choose = (mode: 'loop' | 'flow') => usePatchStore.getState().setPlayMode(mode);
   return (
-    <div className="segmented" role="group" aria-label="Play mode">
+    <div className="segmented" role="group" aria-label={L.playModeGroup}>
       <button
         type="button"
         className={`btn ${playMode === 'loop' ? 'active' : ''}`}
         aria-pressed={playMode === 'loop'}
-        title="Keep looping the stage you picked"
+        title={L.loopStageTitle}
         onClick={(event) => {
           choose('loop');
-          event.currentTarget.blur();
+          releaseFocusAfterPointerClick(event);
         }}
       >
-        LOOP STAGE
+        {L.loopStage}
       </button>
       <button
         type="button"
         className={`btn ${playMode === 'flow' ? 'active' : ''}`}
         aria-pressed={playMode === 'flow'}
-        title="Play the stages one after another like a full track"
+        title={L.flowSongTitle}
         onClick={(event) => {
           choose('flow');
-          event.currentTarget.blur();
+          releaseFocusAfterPointerClick(event);
         }}
       >
-        FLOW SONG
+        {L.flowSong}
       </button>
     </div>
   );
@@ -69,30 +71,30 @@ function UndoRedo() {
   const canUndo = usePatchStore((s) => s.past.length > 0);
   const canRedo = usePatchStore((s) => s.future.length > 0);
   return (
-    <div className="segmented" role="group" aria-label="History">
+    <div className="segmented" role="group" aria-label={L.historyGroup}>
       <button
         type="button"
         className="btn"
         disabled={!canUndo}
-        title="Undo (Ctrl+Z)"
+        title={L.undoTitle}
         onClick={(event) => {
           usePatchStore.getState().undo();
-          event.currentTarget.blur();
+          releaseFocusAfterPointerClick(event);
         }}
       >
-        UNDO
+        {L.undo}
       </button>
       <button
         type="button"
         className="btn"
         disabled={!canRedo}
-        title="Redo (Ctrl+Shift+Z)"
+        title={L.redoTitle}
         onClick={(event) => {
           usePatchStore.getState().redo();
-          event.currentTarget.blur();
+          releaseFocusAfterPointerClick(event);
         }}
       >
-        REDO
+        {L.redo}
       </button>
     </div>
   );
@@ -104,7 +106,7 @@ export function TransportBar({ actions }: TransportBarProps) {
     <header className="transport">
       <div className="brand">
         <span className="brand-dot" aria-hidden="true" />
-        STRUDEL NODE
+        {L.brand}
       </div>
       <div className="transport-group">
         <PlayButton />

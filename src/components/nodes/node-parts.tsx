@@ -1,6 +1,9 @@
 import { memo, useRef, type RefObject } from 'react';
+import { releaseFocusAfterPointerClick } from '../keyboard';
+import { DEEP_PANEL_LABELS, SOUND_CARD_LABELS } from '../ui-labels';
 import { useFrameListener } from '../visual-bus';
 import type { ChoiceDef, ControlDef, KnobDef, ToggleDef } from './knob-defs';
+import { knobInput, knobValueFromInput } from './knob-scale';
 import type { StepCell } from './step-logic';
 
 /** live: feeds the stage in focus. neutral: revealed by hover. dim: everything else. */
@@ -51,8 +54,9 @@ interface KnobProps {
 
 export const Knob = memo(function Knob({ def, value, onChange }: KnobProps) {
   const history = useGestureHistory();
-  const span = def.max - def.min;
-  const fill = span > 0 ? Math.max(0, Math.min(1, (value - def.min) / span)) : 0;
+  const input = knobInput(def, value);
+  const span = input.max - input.min;
+  const fill = span > 0 ? Math.max(0, Math.min(1, (input.position - input.min) / span)) : 0;
   const shown = def.format ? def.format(value) : String(value);
   return (
     <label className="knob">
@@ -67,11 +71,11 @@ export const Knob = memo(function Knob({ def, value, onChange }: KnobProps) {
         className={`knob-input ${NO_DRAG}`}
         type="range"
         aria-label={def.label}
-        min={def.min}
-        max={def.max}
-        step={def.step}
-        value={value}
-        onChange={(event) => onChange(Number(event.currentTarget.value), history.take())}
+        min={input.min}
+        max={input.max}
+        step={input.step}
+        value={input.position}
+        onChange={(event) => onChange(knobValueFromInput(def, Number(event.currentTarget.value)), history.take())}
         onPointerUp={(event) => {
           history.rearm();
           // Hand the keyboard back to the studio so Space plays again after a drag.
@@ -128,10 +132,13 @@ export const ToggleChip = memo(function ToggleChip({ def, value, onChange }: Tog
       type="button"
       className={`deep-chip toggle-chip ${value ? 'on' : ''} ${NO_DRAG}`}
       aria-pressed={value}
-      onClick={() => onChange(!value)}
+      onClick={(event) => {
+        onChange(!value);
+        releaseFocusAfterPointerClick(event);
+      }}
     >
       <span>{def.label}</span>
-      <strong>{value ? 'ON' : 'OFF'}</strong>
+      <strong>{value ? DEEP_PANEL_LABELS.on : DEEP_PANEL_LABELS.off}</strong>
     </button>
   );
 });
@@ -177,11 +184,11 @@ export const StepStrip = memo(function StepStrip({ cells, label, onToggle, strip
           key={index}
           type="button"
           className={`st ${cell.state}`}
-          aria-label={`${label} step ${index + 1}`}
+          aria-label={SOUND_CARD_LABELS.step(label, index + 1)}
           aria-pressed={cell.state !== 'off'}
           onClick={(event) => {
             onToggle(index);
-            event.currentTarget.blur();
+            releaseFocusAfterPointerClick(event);
           }}
         >
           {cell.text}

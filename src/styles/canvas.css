@@ -62,7 +62,7 @@
 }
 
 .cable-pulse {
-  stroke: #ffffff;
+  stroke: var(--ink);
   stroke-width: 2.4;
   stroke-dasharray: 4 24;
   stroke-linecap: round;

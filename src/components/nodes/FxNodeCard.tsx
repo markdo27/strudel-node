@@ -2,6 +2,8 @@ import { memo, useCallback, useRef } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { usePatchStore } from '../../store/usePatchStore';
 import { HANDLE_IN, HANDLE_OUT, type FxFlowNode } from '../graph/flow-types';
+import { releaseFocusAfterPointerClick } from '../keyboard';
+import { FX_CARD_LABELS as L } from '../ui-labels';
 import { FX_CONTROLS } from './knob-defs';
 import { ChoiceChip, Knob, NO_DRAG, cardClassName, readNumber, useVoicePulse } from './node-parts';
 
@@ -29,22 +31,22 @@ function FxNodeCardView({ id, data }: NodeProps<FxFlowNode>) {
         </div>
         <div className="node-tools">
           {shared ? (
-            <span className="role-badge shared" title="This FX feeds more than one stage">
-              SHARED
+            <span className="role-badge shared" title={L.sharedTitle}>
+              {L.shared}
             </span>
           ) : null}
           <span className="role-badge">{def.badge}</span>
           <button
             type="button"
-            className={`nbtn ${node.bypassed ? 'on' : ''} ${NO_DRAG}`}
-            title={node.bypassed ? 'Turn this FX back on' : 'Let the sound pass through untouched'}
+            className={`nbtn fx-off ${node.bypassed ? 'on' : ''} ${NO_DRAG}`}
+            title={node.bypassed ? L.offActiveTitle : L.offTitle}
             aria-pressed={node.bypassed}
             onClick={(event) => {
               usePatchStore.getState().toggleFxBypass(id);
-              event.currentTarget.blur();
+              releaseFocusAfterPointerClick(event);
             }}
           >
-            Bypass
+            {L.off}
           </button>
         </div>
       </div>

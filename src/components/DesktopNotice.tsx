@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from 'react';
+import { NOTICE_LABELS as L } from './ui-labels';
 
 /** Below this width the canvas gets too cramped to patch comfortably. */
 export const DESKTOP_MIN_WIDTH = 1024;
@@ -24,13 +25,10 @@ export function DesktopNotice() {
     <div className="desktop-notice" role="dialog" aria-modal="true" aria-labelledby="desktop-notice-title">
       <div className="desktop-notice-card">
         <span className="brand-dot" aria-hidden="true" />
-        <h2 id="desktop-notice-title">Desktop recommended</h2>
-        <p>
-          Strudel Node Studio is a patching canvas built for a laptop or desktop screen at least{' '}
-          {DESKTOP_MIN_WIDTH}px wide. Open it on a bigger screen, or widen this window, for the full studio.
-        </p>
-        <button type="button" className="btn" onClick={() => setDismissed(true)}>
-          Continue anyway
+        <h2 id="desktop-notice-title">{L.title}</h2>
+        <p>{L.body(DESKTOP_MIN_WIDTH)}</p>
+        <button type="button" className="btn" autoFocus onClick={() => setDismissed(true)}>
+          {L.continue}
         </button>
       </div>
     </div>

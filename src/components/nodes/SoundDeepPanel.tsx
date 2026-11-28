@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import type { SoundNode } from '../../model/schema';
+import { DEEP_PANEL_LABELS } from '../ui-labels';
 import { DEEP_CONTROLS } from './knob-defs';
 import { ControlView, NO_DRAG, StepStrip, type ParamChange } from './node-parts';
 import { cycleNoteDegree, noteRowCells, toggleNoteStepFlag, type NoteRowKind } from './step-logic';
@@ -11,9 +12,9 @@ interface SoundDeepPanelProps {
 }
 
 const NOTE_ROW_LABELS: Record<NoteRowKind, string> = {
-  note: 'Note',
-  accent: 'Accent',
-  slide: 'Slide',
+  note: DEEP_PANEL_LABELS.note,
+  accent: DEEP_PANEL_LABELS.accent,
+  slide: DEEP_PANEL_LABELS.slide,
 };
 
 function NoteRows({ node, onPatch }: { node: SoundNode; onPatch: (patch: Record<string, unknown>) => void }) {
@@ -52,7 +53,7 @@ function NoteRows({ node, onPatch }: { node: SoundNode; onPatch: (patch: Record<
 function SoundDeepPanelView({ node, onParam, onPatch }: SoundDeepPanelProps) {
   return (
     <div className={`deep-panel nowheel ${NO_DRAG}`}>
-      <div className="deep-head">Deep Controls</div>
+      <div className="deep-head">{DEEP_PANEL_LABELS.head}</div>
       <div className="deep-grid">
         {DEEP_CONTROLS[node.soundType].map((def) => (
           <ControlView key={def.key} def={def} params={node.params} onParam={onParam} onPatch={onPatch} />

@@ -6,11 +6,11 @@ import './styles/node-cards.css';
 import './styles/stage-cards.css';
 import './styles/overlays.css';
 import { useEffect, type ReactNode } from 'react';
-import { liveEngine } from './audio/live-engine';
+import { liveEngine, preloadAudioModules } from './audio/live-engine';
 import { CanvasStage } from './components/CanvasStage';
 import { DesktopNotice } from './components/DesktopNotice';
 import { isLayoutOnlyChange } from './components/graph/highlight';
-import { isEditableTarget, isSpaceKey, resolveShortcut } from './components/keyboard';
+import { isEditableTarget, isSpaceKey, resolveShortcut, shouldToggleOnSpace } from './components/keyboard';
 import { togglePlayback } from './components/playback';
 import { ToastBanner } from './components/ToastBanner';
 import { TransportBar } from './components/TransportBar';
@@ -20,6 +20,26 @@ import { usePatchStore } from './store/usePatchStore';
 const ENGINE_ERROR_TOAST = 'The audio engine hit a problem and kept going. Details are in the browser console.';
 /** At most one engine-problem toast in this window, so a repeating error does not flood the screen. */
 const ENGINE_ERROR_TOAST_INTERVAL_MS = 8000;
+
+/** Give the browser this long to find idle time before the sound modules load anyway. */
+const PRELOAD_IDLE_TIMEOUT_MS = 2000;
+/** Browsers without requestIdleCallback (Safari) wait this long after mount instead. */
+const PRELOAD_FALLBACK_DELAY_MS = 600;
+
+/** Fetch the sound modules while the page is idle so the first Play is quick. Never opens audio. */
+function usePreloadAudioModules(): void {
+  useEffect(() => {
+    const run = () => {
+      void preloadAudioModules();
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(run, { timeout: PRELOAD_IDLE_TIMEOUT_MS });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(run, PRELOAD_FALLBACK_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+}
 
 /** Audio frames -> visual bus, engine errors -> console + toast, sound-relevant edits -> engine. */
 function useEngineBridge(): void {
@@ -45,18 +65,26 @@ function useEngineBridge(): void {
   }, []);
 }
 
-/** Space plays/stops, Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z redoes. Never while typing in a control. */
+function isPlainSpace(event: KeyboardEvent): boolean {
+  return isSpaceKey(event) && !event.ctrlKey && !event.metaKey && !event.altKey;
+}
+
+/**
+ * Space plays/stops from the canvas, Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z redoes.
+ * A focused button, link, step cell or dialog keeps its own Space; typing is never hijacked.
+ */
 function useGlobalShortcuts(): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isEditableTarget(event.target)) return;
-      const action = resolveShortcut(event);
-      if (isSpaceKey(event) && !event.ctrlKey && !event.metaKey && !event.altKey) {
-        // Also stops a focused button from treating Space as a click.
+      if (isPlainSpace(event)) {
+        if (!shouldToggleOnSpace(event.target)) return;
+        // Space on the canvas would otherwise scroll the page.
         event.preventDefault();
-        if (action === 'togglePlay') void togglePlayback();
+        if (resolveShortcut(event) === 'togglePlay') void togglePlayback();
         return;
       }
+      if (isEditableTarget(event.target)) return;
+      const action = resolveShortcut(event);
       if (action === 'undo') {
         event.preventDefault();
         usePatchStore.getState().undo();
@@ -66,7 +94,7 @@ function useGlobalShortcuts(): void {
       }
     };
     const onKeyUp = (event: KeyboardEvent) => {
-      if (!isEditableTarget(event.target) && isSpaceKey(event)) event.preventDefault();
+      if (isPlainSpace(event) && shouldToggleOnSpace(event.target)) event.preventDefault();
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -85,6 +113,7 @@ interface AppProps {
 export function App({ transportActions }: AppProps = {}) {
   useEngineBridge();
   useGlobalShortcuts();
+  usePreloadAudioModules();
   return (
     <div className="app">
       <TransportBar actions={transportActions} />

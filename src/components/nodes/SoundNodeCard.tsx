@@ -4,6 +4,8 @@ import type { SoundNode } from '../../model/schema';
 import { getPresetsBySoundType } from '../../presets/sound-presets';
 import { usePatchStore } from '../../store/usePatchStore';
 import { HANDLE_OUT, type SoundFlowNode } from '../graph/flow-types';
+import { releaseFocusAfterPointerClick } from '../keyboard';
+import { SOUND_CARD_LABELS as L } from '../ui-labels';
 import { COMPACT_KNOBS, COMPACT_KNOB_LABELS, DEEP_CONTROLS, ROLE_BADGES } from './knob-defs';
 import { Knob, NO_DRAG, StepStrip, cardClassName, readNumber, useVoicePulse, type ParamChange } from './node-parts';
 import { SoundDeepPanel } from './SoundDeepPanel';
@@ -21,7 +23,7 @@ function optionLabel(node: SoundNode, key: string): string | null {
 /** Pads have no step grid; the compact card shows what they are doing instead. */
 function PadSummary({ node }: { node: SoundNode }) {
   const parts = [optionLabel(node, 'mode'), optionLabel(node, 'progressionId')].filter(Boolean);
-  return <div className="pad-line">{parts.join(' - ') || 'Sustained'}</div>;
+  return <div className="pad-line">{parts.join(' - ') || L.sustained}</div>;
 }
 
 function PresetPicker({ node }: { node: SoundNode }) {
@@ -30,7 +32,7 @@ function PresetPicker({ node }: { node: SoundNode }) {
   return (
     <select
       className={`preset-select ${NO_DRAG}`}
-      aria-label={`${node.label} preset`}
+      aria-label={L.preset(node.label)}
       value={known ? node.presetId : ''}
       onChange={(event) => {
         const presetId = event.currentTarget.value;
@@ -38,7 +40,7 @@ function PresetPicker({ node }: { node: SoundNode }) {
         event.currentTarget.blur();
       }}
     >
-      {known ? null : <option value="">Custom sound</option>}
+      {known ? null : <option value="">{L.customSound}</option>}
       {presets.map((preset) => (
         <option key={preset.id} value={preset.id}>
           {preset.name}
@@ -70,7 +72,7 @@ function ToolButton({
       className={`nbtn ${className ?? ''} ${active ? 'on' : ''} ${NO_DRAG}`}
       onClick={(event) => {
         onClick();
-        event.currentTarget.blur();
+        releaseFocusAfterPointerClick(event);
       }}
     >
       {label}
@@ -123,16 +125,16 @@ function SoundNodeCardView({ id, data }: NodeProps<SoundFlowNode>) {
           <span className="role-badge">{ROLE_BADGES[node.role] ?? node.role.toUpperCase()}</span>
         </div>
         <div className="node-tools">
-          <ToolButton label="M" title="Mute" active={node.muted} onClick={() => store().toggleNodeMute(id)} />
-          <ToolButton label="S" title="Solo" active={node.solo} onClick={() => store().toggleNodeSolo(id)} />
+          <ToolButton label={L.mute} title={L.muteTitle} active={node.muted} onClick={() => store().toggleNodeMute(id)} />
+          <ToolButton label={L.solo} title={L.soloTitle} active={node.solo} onClick={() => store().toggleNodeSolo(id)} />
         </div>
       </div>
 
       <div className="preset-row">
         <PresetPicker node={node} />
         <div className="node-tools">
-          <ToolButton label="Inspire" title="Inspire: try a fresh variation" className="inspire" onClick={() => store().inspireNode(id)} />
-          <ToolButton label="Deep" title="Show every control" active={node.expanded} onClick={() => store().toggleNodeExpanded(id)} />
+          <ToolButton label={L.inspire} title={L.inspireTitle} className="inspire" onClick={() => store().inspireNode(id)} />
+          <ToolButton label={L.deep} title={L.deepTitle} active={node.expanded} onClick={() => store().toggleNodeExpanded(id)} />
         </div>
       </div>
 
@@ -148,7 +150,7 @@ function SoundNodeCardView({ id, data }: NodeProps<SoundFlowNode>) {
       </div>
 
       {cells ? (
-        <StepStrip cells={cells} label={`${node.label} pattern`} onToggle={onStep} stripRef={stripRef} />
+        <StepStrip cells={cells} label={L.pattern(node.label)} onToggle={onStep} stripRef={stripRef} />
       ) : (
         <PadSummary node={node} />
       )}

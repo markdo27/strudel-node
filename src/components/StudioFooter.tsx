@@ -1,3 +1,5 @@
+import { FOOTER_LABELS as L } from './ui-labels';
+
 const STRUDEL_URL = 'https://strudel.cc';
 const SOURCE_URL = 'https://github.com/markdo27/strudel-node';
 
@@ -5,13 +7,13 @@ const SOURCE_URL = 'https://github.com/markdo27/strudel-node';
 export function StudioFooter() {
   return (
     <footer className="studio-footer">
-      Powered by{' '}
+      {L.poweredBy}{' '}
       <a href={STRUDEL_URL} target="_blank" rel="noreferrer noopener">
-        Strudel
+        {L.engine}
       </a>{' '}
-      (AGPL-3.0) -{' '}
+      {L.license}{' '}
       <a href={SOURCE_URL} target="_blank" rel="noreferrer noopener">
-        Source code
+        {L.source}
       </a>
     </footer>
   );

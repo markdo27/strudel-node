@@ -2,8 +2,9 @@ import { useState, type FormEvent } from 'react';
 import type { StageBars } from '../model/schema';
 import { usePatchStore } from '../store/usePatchStore';
 import { STAGE_BAR_OPTIONS } from './nodes/StageNodeCard';
+import { ADD_STAGE_LABELS as L, STAGE_LABELS } from './ui-labels';
 
-const DEFAULT_STAGE_NAME = 'DROP 2';
+const DEFAULT_STAGE_NAME: string = L.defaultName;
 const DEFAULT_STAGE_BARS: StageBars = 16;
 const MAX_STAGE_NAME_LENGTH = 24;
 
@@ -17,7 +18,7 @@ export function AddStagePanel() {
     event.preventDefault();
     const trimmed = name.trim().slice(0, MAX_STAGE_NAME_LENGTH);
     if (!trimmed) {
-      usePatchStore.getState().showToast('warn', 'Give the new stage a name first.');
+      usePatchStore.getState().showToast('warn', L.needsName);
       return;
     }
     usePatchStore.getState().addStage(trimmed.toUpperCase(), 'custom', bars);
@@ -27,8 +28,8 @@ export function AddStagePanel() {
 
   if (!open) {
     return (
-      <button type="button" className="btn" onClick={() => setOpen(true)} title="Add a new part to your set">
-        + STAGE
+      <button type="button" className="btn" onClick={() => setOpen(true)} title={L.openTitle}>
+        {L.open}
       </button>
     );
   }
@@ -37,7 +38,7 @@ export function AddStagePanel() {
     <form className="add-stage" onSubmit={submit}>
       <input
         className="field"
-        aria-label="New stage name"
+        aria-label={L.name}
         value={name}
         maxLength={MAX_STAGE_NAME_LENGTH}
         autoFocus
@@ -48,21 +49,21 @@ export function AddStagePanel() {
       />
       <select
         className="field"
-        aria-label="New stage length in bars"
+        aria-label={L.bars}
         value={bars}
         onChange={(event) => setBars(Number(event.currentTarget.value) as StageBars)}
       >
         {STAGE_BAR_OPTIONS.map((option) => (
           <option key={option} value={option}>
-            {option} BARS
+            {STAGE_LABELS.bars(option)}
           </option>
         ))}
       </select>
       <button type="submit" className="btn accent">
-        ADD
+        {L.add}
       </button>
       <button type="button" className="btn" onClick={() => setOpen(false)}>
-        CANCEL
+        {L.cancel}
       </button>
     </form>
   );

@@ -5,6 +5,8 @@ import { getTransportSnapshot, setStarting } from './visual-bus';
 const START_FAILED_MESSAGE = 'Sound could not start. Click Play again, or check that this tab is allowed to play audio.';
 
 let startToken = 0;
+/** What the user asked for last. A start that finishes after Stop must not keep playing. */
+let wantPlaying = false;
 
 /**
  * Play/Stop. Must only be called from a user gesture (Play click or Space keydown)
@@ -14,19 +16,24 @@ export async function togglePlayback(): Promise<void> {
   const snapshot = getTransportSnapshot();
   if (snapshot.playing || snapshot.starting || liveEngine.isPlaying()) {
     startToken += 1;
+    wantPlaying = false;
     liveEngine.stop();
     setStarting(false);
     return;
   }
 
   const token = ++startToken;
+  wantPlaying = true;
   setStarting(true);
   try {
     await liveEngine.start(usePatchStore.getState().doc);
-    // Edits made while the sample banks were loading must reach the engine too.
-    if (token === startToken && liveEngine.isPlaying()) {
-      liveEngine.syncDocument(usePatchStore.getState().doc);
+    if (token !== startToken) {
+      // Stop was pressed while the sound was loading: make sure nothing is left playing.
+      if (!wantPlaying && liveEngine.isPlaying()) liveEngine.stop();
+      return;
     }
+    // Edits made while the sample banks were loading must reach the engine too.
+    if (liveEngine.isPlaying()) liveEngine.syncDocument(usePatchStore.getState().doc);
   } catch (error) {
     console.error('[strudel-node] audio start failed', error);
     if (token === startToken) {

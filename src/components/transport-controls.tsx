@@ -1,22 +1,17 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { ScaleName } from '../model/schema';
 import { ROOT_NOTES } from '../model/scales';
+import { clampBpm, stepBpm } from '../model/tempo';
 import { STARTER_RIGS } from '../presets/starter-rigs';
 import { usePatchStore } from '../store/usePatchStore';
+import { releaseFocusAfterPointerClick } from './keyboard';
+import { SCALE_LABELS, TEMPO_LABELS, TRANSPORT_LABELS } from './ui-labels';
 import { getTransportSnapshot, useFrameListener } from './visual-bus';
 
-/** Tempo range from the design spec (section 5.1). The store accepts a wider range for imported sets. */
-export const BPM_MIN = 110;
-export const BPM_MAX = 155;
+export { BPM_MAX, BPM_MIN } from '../model/tempo';
 export const SWING_MAX = 0.35;
 const SWING_STEP = 0.01;
 
-const SCALE_LABELS: Record<ScaleName, string> = {
-  minor: 'Minor',
-  phrygian: 'Phrygian',
-  dorian: 'Dorian',
-  harmonicMinor: 'Harmonic Minor',
-};
 const SCALE_NAMES = Object.keys(SCALE_LABELS) as ScaleName[];
 
 /** Text box value -> tempo, or null when it is not a usable number. */
@@ -26,7 +21,7 @@ export function parseBpm(text: string): number | null {
   if (compact === '') return null;
   const value = Number(compact);
   if (!Number.isFinite(value)) return null;
-  return Math.round(Math.max(BPM_MIN, Math.min(BPM_MAX, value)));
+  return Math.round(clampBpm(value));
 }
 
 function blurOnEnter(event: KeyboardEvent<HTMLInputElement>): void {
@@ -47,23 +42,39 @@ export function BpmControl() {
   };
 
   return (
-    <div className="readout bpm" title="Tempo in beats per minute">
-      <button type="button" className="step-btn" aria-label="Slower" onClick={() => commit(parseBpm(String(bpm - 1)))}>
-        -
+    <div className="readout bpm" title={TEMPO_LABELS.title}>
+      <button
+        type="button"
+        className="step-btn"
+        aria-label={TEMPO_LABELS.slower}
+        onClick={(event) => {
+          commit(stepBpm(bpm, -1));
+          releaseFocusAfterPointerClick(event);
+        }}
+      >
+        {TEMPO_LABELS.slowerGlyph}
       </button>
       <input
         className="bpm-input"
-        aria-label="Tempo (BPM)"
+        aria-label={TEMPO_LABELS.input}
         inputMode="numeric"
         value={draft}
         onChange={(event) => setDraft(event.currentTarget.value)}
         onBlur={() => commit(parseBpm(draft))}
         onKeyDown={blurOnEnter}
       />
-      <button type="button" className="step-btn" aria-label="Faster" onClick={() => commit(parseBpm(String(bpm + 1)))}>
-        +
+      <button
+        type="button"
+        className="step-btn"
+        aria-label={TEMPO_LABELS.faster}
+        onClick={(event) => {
+          commit(stepBpm(bpm, 1));
+          releaseFocusAfterPointerClick(event);
+        }}
+      >
+        {TEMPO_LABELS.fasterGlyph}
       </button>
-      <span className="unit">BPM</span>
+      <span className="unit">{TEMPO_LABELS.unit}</span>
     </div>
   );
 }
@@ -72,10 +83,10 @@ export function KeyControl() {
   const rootNote = usePatchStore((s) => s.doc.meta.rootNote);
   const scale = usePatchStore((s) => s.doc.meta.scale);
   return (
-    <div className="readout key" title="Key of the set">
-      <span className="unit">KEY</span>
+    <div className="readout key" title={TEMPO_LABELS.keyTitle}>
+      <span className="unit">{TEMPO_LABELS.keyUnit}</span>
       <select
-        aria-label="Root note"
+        aria-label={TEMPO_LABELS.rootNote}
         value={rootNote}
         onChange={(event) => {
           usePatchStore.getState().updateMeta({ rootNote: event.currentTarget.value });
@@ -89,7 +100,7 @@ export function KeyControl() {
         ))}
       </select>
       <select
-        aria-label="Scale"
+        aria-label={TEMPO_LABELS.scale}
         value={scale}
         onChange={(event) => {
           usePatchStore.getState().updateMeta({ scale: event.currentTarget.value as ScaleName });
@@ -113,11 +124,11 @@ export function SwingControl() {
     armed.current = true;
   };
   return (
-    <label className="readout swing" title="Push every second hi-hat late for more groove">
-      <span className="unit">SWING</span>
+    <label className="readout swing" title={TEMPO_LABELS.swingTitle}>
+      <span className="unit">{TEMPO_LABELS.swingUnit}</span>
       <input
         type="range"
-        aria-label="Swing"
+        aria-label={TEMPO_LABELS.swing}
         min={0}
         max={SWING_MAX}
         step={SWING_STEP}
@@ -154,7 +165,7 @@ export function ClockReadout() {
     const stage = nodes.find((n) => n.id === stageId && n.kind === 'stage');
     return stage ? stage.label.toUpperCase() : stageId.toUpperCase();
   };
-  const idleText = `${labelOf(activeStageId)} - READY`;
+  const idleText = TRANSPORT_LABELS.clockIdle(labelOf(activeStageId));
 
   const write = (text: string) => {
     if (!ref.current || text === lastText.current) return;
@@ -167,7 +178,7 @@ export function ClockReadout() {
       write(idleText);
       return;
     }
-    write(`${labelOf(frame.currentStageId)} - BAR ${pad2(frame.barInStage + 1)} / ${pad2(frame.stageBars)}`);
+    write(TRANSPORT_LABELS.clockPlaying(labelOf(frame.currentStageId), pad2(frame.barInStage + 1), pad2(frame.stageBars)));
   });
 
   useEffect(() => {
@@ -189,8 +200,8 @@ export function RigPicker() {
   return (
     <select
       className="rig-select"
-      aria-label="Starter set"
-      title="Load a starter set"
+      aria-label={TRANSPORT_LABELS.rigPicker}
+      title={TRANSPORT_LABELS.rigPickerTitle}
       value={current ? current.id : ''}
       onChange={(event) => {
         const rigId = event.currentTarget.value;
@@ -198,7 +209,7 @@ export function RigPicker() {
         event.currentTarget.blur();
       }}
     >
-      {current ? null : <option value="">{rigName || 'My set'}</option>}
+      {current ? null : <option value="">{rigName || TRANSPORT_LABELS.mySet}</option>}
       {STARTER_RIGS.map((rig) => (
         <option key={rig.id} value={rig.id}>
           {rig.name}

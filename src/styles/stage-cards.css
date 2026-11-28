@@ -170,7 +170,11 @@
 }
 
 .master-state[data-state='hot'] {
-  color: var(--danger);
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 3px;
 }
 
 .meter-bars {

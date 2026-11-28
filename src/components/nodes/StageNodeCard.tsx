@@ -3,6 +3,7 @@ import { Handle, Position, type NodeProps } from '@xyflow/react';
 import type { StageBars } from '../../model/schema';
 import { usePatchStore } from '../../store/usePatchStore';
 import { HANDLE_IN, HANDLE_SPINE_IN, HANDLE_SPINE_OUT, type StageFlowNode } from '../graph/flow-types';
+import { STAGE_LABELS as L } from '../ui-labels';
 import { useFrameListener } from '../visual-bus';
 import { NO_DRAG } from './node-parts';
 import { ENERGY_SEGMENTS, stageNumberLabel } from './stage-logic';
@@ -31,7 +32,7 @@ function StageNodeCardView({ id, data }: NodeProps<StageFlowNode>) {
     .join(' ');
 
   return (
-    <div className={className} title="Click to play this part of the set">
+    <div className={className} title={L.cardTitle}>
       <Handle type="target" position={Position.Left} id={HANDLE_IN} className="port in" />
       <Handle type="target" position={Position.Top} id={HANDLE_SPINE_IN} className="spine-port" isConnectable={false} />
 
@@ -40,10 +41,10 @@ function StageNodeCardView({ id, data }: NodeProps<StageFlowNode>) {
           {stageNumberLabel(order)} {node.label}
         </span>
         <span className="stage-meta">
-          {queued ? <span className="queued-tag">NEXT</span> : null}
+          {queued ? <span className="queued-tag">{L.next}</span> : null}
           <select
             className={`stage-bars-select ${NO_DRAG}`}
-            aria-label={`${node.label} length in bars`}
+            aria-label={L.barsSelect(node.label)}
             value={node.bars}
             onChange={(event) => {
               usePatchStore.getState().updateStageBars(id, Number(event.currentTarget.value) as StageBars);
@@ -52,14 +53,14 @@ function StageNodeCardView({ id, data }: NodeProps<StageFlowNode>) {
           >
             {STAGE_BAR_OPTIONS.map((bars) => (
               <option key={bars} value={bars}>
-                {bars} BARS
+                {L.bars(bars)}
               </option>
             ))}
           </select>
         </span>
       </div>
 
-      <div className="energy" aria-label={`Energy ${energy} of ${ENERGY_SEGMENTS}`}>
+      <div className="energy" aria-label={L.energy(energy, ENERGY_SEGMENTS)}>
         {SEGMENTS.map((i) => (
           <div key={i} className={`eseg ${i < energy ? 'on' : ''}`} />
         ))}
@@ -73,10 +74,10 @@ function StageNodeCardView({ id, data }: NodeProps<StageFlowNode>) {
         ))}
         {missingRoles.map((role) => (
           <span key={`tip-${role}`} className="rpill tip">
-            + {role}?
+            {L.missingRole(role)}
           </span>
         ))}
-        {presentRoles.length === 0 && missingRoles.length === 0 ? <span className="rpill">empty</span> : null}
+        {presentRoles.length === 0 && missingRoles.length === 0 ? <span className="rpill">{L.empty}</span> : null}
       </div>
 
       <div className="stage-progress">

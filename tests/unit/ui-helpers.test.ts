@@ -1,9 +1,18 @@
-import { describe, it, expect } from 'vitest';
-import { isEditableTarget, isSpaceKey, resolveShortcut, type ShortcutKeyEvent } from '../../src/components/keyboard';
+import { afterEach, describe, it, expect } from 'vitest';
+import {
+  canDeleteSelection,
+  isEditableTarget,
+  isSpaceKey,
+  releaseFocusAfterPointerClick,
+  resolveShortcut,
+  shouldToggleOnSpace,
+  type ShortcutKeyEvent,
+} from '../../src/components/keyboard';
 import { getCableVisualState, CABLE_ACCENT } from '../../src/components/edges/SignalCableEdge';
 import { COMPACT_KNOB_LABELS } from '../../src/components/nodes/knob-defs';
 import { waveformBarHeights } from '../../src/components/nodes/MasterNodeCard';
 import { BPM_MAX, BPM_MIN, parseBpm } from '../../src/components/transport-controls';
+import { BPM_SUGGESTED_MAX, BPM_SUGGESTED_MIN, stepBpm } from '../../src/model/tempo';
 
 function key(overrides: Partial<ShortcutKeyEvent>): ShortcutKeyEvent {
   return {
@@ -65,6 +74,138 @@ describe('keyboard shortcuts', () => {
   });
 });
 
+/** Builds a throwaway DOM tree for one test and removes it afterwards. */
+function mount(html: string): HTMLElement {
+  const host = document.createElement('div');
+  host.innerHTML = html;
+  document.body.appendChild(host);
+  return host;
+}
+
+function pick(host: HTMLElement, selector: string): HTMLElement {
+  const element = host.querySelector<HTMLElement>(selector);
+  if (!element) throw new Error(`test fixture is missing ${selector}`);
+  return element;
+}
+
+const CANVAS_FIXTURE = `
+  <div class="react-flow__pane" id="pane"></div>
+  <div class="react-flow__node" tabindex="0" role="group" id="node">
+    <div class="node-head" id="head">
+      <button type="button" id="mute"><span id="mute-label">M</span></button>
+    </div>
+    <a href="https://strudel.cc" id="link">Strudel</a>
+    <div role="button" tabindex="0" id="fake-button">Fake</div>
+    <div class="steps-16"><button type="button" class="st" id="step">1</button></div>
+    <input id="input" />
+    <input type="range" id="knob" />
+    <label id="label">Swing</label>
+  </div>
+`;
+
+describe('Space only plays from the canvas, never from a focused control', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('toggles play from the page body, the empty canvas, a card, or plain text', () => {
+    const host = mount(CANVAS_FIXTURE);
+    expect(shouldToggleOnSpace(document.body)).toBe(true);
+    expect(shouldToggleOnSpace(pick(host, '#pane'))).toBe(true);
+    expect(shouldToggleOnSpace(pick(host, '#node'))).toBe(true);
+    expect(shouldToggleOnSpace(pick(host, '#head'))).toBe(true);
+    expect(shouldToggleOnSpace(window)).toBe(true);
+    expect(shouldToggleOnSpace(null)).toBe(true);
+  });
+
+  it('leaves Space to a focused button, link, role=button, or step cell', () => {
+    const host = mount(CANVAS_FIXTURE);
+    for (const id of ['#mute', '#mute-label', '#link', '#fake-button', '#step']) {
+      expect(shouldToggleOnSpace(pick(host, id)), id).toBe(false);
+    }
+  });
+
+  it('leaves Space to text boxes, sliders and labels', () => {
+    const host = mount(CANVAS_FIXTURE);
+    for (const id of ['#input', '#knob', '#label']) {
+      expect(shouldToggleOnSpace(pick(host, id)), id).toBe(false);
+    }
+  });
+
+  it('never plays from inside a dialog, or while a modal dialog is open', () => {
+    const host = mount(`
+      <div role="dialog" aria-modal="true" id="notice">
+        <p id="notice-text">Desktop recommended</p>
+        <button type="button" id="continue">Continue anyway</button>
+      </div>
+    `);
+    expect(shouldToggleOnSpace(pick(host, '#notice'))).toBe(false);
+    expect(shouldToggleOnSpace(pick(host, '#notice-text'))).toBe(false);
+    expect(shouldToggleOnSpace(pick(host, '#continue'))).toBe(false);
+    expect(shouldToggleOnSpace(document.body)).toBe(false);
+  });
+
+  it('a non-modal dialog only blocks Space inside it', () => {
+    const host = mount(`<div role="dialog" id="panel"><span id="inside">x</span></div>`);
+    expect(shouldToggleOnSpace(pick(host, '#inside'))).toBe(false);
+    expect(shouldToggleOnSpace(document.body)).toBe(true);
+  });
+});
+
+describe('Delete only removes the selection from the canvas', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('deletes when focus is on the body, the canvas, or a card itself', () => {
+    const host = mount(CANVAS_FIXTURE);
+    expect(canDeleteSelection(document.body, null)).toBe(true);
+    expect(canDeleteSelection(document.body, pick(host, '#pane'))).toBe(true);
+    expect(canDeleteSelection(document.body, pick(host, '#head'))).toBe(true);
+    expect(canDeleteSelection(pick(host, '#pane'), null)).toBe(true);
+    expect(canDeleteSelection(pick(host, '#node'), pick(host, '#mute'))).toBe(true);
+  });
+
+  it('does not delete while a control inside a card or a text box has focus', () => {
+    const host = mount(CANVAS_FIXTURE);
+    for (const id of ['#mute', '#mute-label', '#step', '#input', '#knob', '#link', '#fake-button']) {
+      expect(canDeleteSelection(pick(host, id), null), id).toBe(false);
+    }
+  });
+
+  it('does not delete right after clicking a card control that gave focus back', () => {
+    const host = mount(CANVAS_FIXTURE);
+    expect(canDeleteSelection(document.body, pick(host, '#mute'))).toBe(false);
+    expect(canDeleteSelection(document.body, pick(host, '#knob'))).toBe(false);
+    expect(canDeleteSelection(null, pick(host, '#step'))).toBe(false);
+  });
+
+  it('does not delete while a modal dialog is open', () => {
+    mount(`<div role="dialog" aria-modal="true"><button type="button">OK</button></div>`);
+    expect(canDeleteSelection(document.body, null)).toBe(false);
+  });
+});
+
+describe('focus after a click', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('a mouse click hands focus back to the page so Space plays', () => {
+    const button = pick(mount('<button type="button" id="b">M</button>'), '#b');
+    button.focus();
+    releaseFocusAfterPointerClick({ detail: 1, currentTarget: button });
+    expect(document.activeElement).not.toBe(button);
+  });
+
+  it('a keyboard press (Space or Enter) keeps focus on the control', () => {
+    const button = pick(mount('<button type="button" id="b">M</button>'), '#b');
+    button.focus();
+    releaseFocusAfterPointerClick({ detail: 0, currentTarget: button });
+    expect(document.activeElement).toBe(button);
+  });
+});
+
 describe('cable look', () => {
   it('active cables are yellow and pulse; dimmed ones never pulse', () => {
     const active = getCableVisualState({ belongsToActiveStage: true, hovered: false });
@@ -120,9 +261,37 @@ describe('tempo box', () => {
     expect(parseBpm('')).toBeNull();
   });
 
-  it('uses the design range of 110-155 BPM', () => {
-    expect(BPM_MIN).toBe(110);
-    expect(BPM_MAX).toBe(155);
+  it('accepts the full 40-240 BPM range the store allows', () => {
+    expect(BPM_MIN).toBe(40);
+    expect(BPM_MAX).toBe(240);
+    expect(parseBpm('300')).toBe(240);
+    expect(parseBpm('20')).toBe(40);
+    expect(parseBpm('100')).toBe(100);
+    expect(parseBpm('170')).toBe(170);
+  });
+
+  it('keeps 110-155 only as the suggested range', () => {
+    expect(BPM_SUGGESTED_MIN).toBe(110);
+    expect(BPM_SUGGESTED_MAX).toBe(155);
+  });
+});
+
+describe('tempo +/- buttons', () => {
+  it('moves exactly one BPM from the current tempo, even outside the suggested range', () => {
+    expect(stepBpm(100, 1)).toBe(101);
+    expect(stepBpm(100, -1)).toBe(99);
+    expect(stepBpm(170, 1)).toBe(171);
+    expect(stepBpm(128, -1)).toBe(127);
+  });
+
+  it('stops at the edges of the 40-240 range', () => {
+    expect(stepBpm(240, 1)).toBe(240);
+    expect(stepBpm(40, -1)).toBe(40);
+  });
+
+  it('lands on a whole BPM when the set was saved with a fraction', () => {
+    expect(stepBpm(127.6, 1)).toBe(129);
+    expect(stepBpm(127.4, -1)).toBe(126);
   });
 
   it('ignores stray spaces instead of reading only the first digits', () => {

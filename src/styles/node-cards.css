@@ -32,7 +32,9 @@
 .node-card.muted .knobs,
 .node-card.muted .steps-16,
 .node-card.bypassed .knobs,
-.node-card.bypassed .choice-chip {
+.node-card.bypassed .choice-chip,
+.node-card.bypassed .node-title,
+.node-card.bypassed .led {
   opacity: 0.45;
 }
 
@@ -137,7 +139,7 @@
 .nbtn.on {
   background: var(--accent);
   border-color: var(--accent);
-  color: #0a0a0b;
+  color: var(--bg);
   font-weight: 600;
 }
 
@@ -262,7 +264,7 @@
 }
 
 .st.strong {
-  background: #ffffff;
+  background: var(--ink);
 }
 
 .node-card.live .st.on {

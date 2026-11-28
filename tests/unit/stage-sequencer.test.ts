@@ -18,6 +18,7 @@ import {
   createLiveStudioEngine,
   createQuantizedTransitionPattern,
 } from '../../src/audio/live-engine';
+import { loadStrudelBundle, preloadAudioModules, type StrudelBundle } from '../../src/audio/audio-boot';
 
 function getBerlinDoc(): PatchDocument {
   const rig = STARTER_RIGS.find((r) => r.id === 'berlin-warehouse');
@@ -729,6 +730,112 @@ describe('LiveStudioEngine', () => {
     unsubErr();
     expect(() => engine.stop()).not.toThrow();
     expect(() => engine.dispose()).not.toThrow();
+  });
+
+  /** A module loader that stays pending until the test opens the gate. */
+  function gatedLoader(): { load: () => Promise<StrudelBundle>; open: () => void; resolved: () => boolean } {
+    let open: () => void = () => undefined;
+    let done = false;
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    const load = () =>
+      gate.then(async () => {
+        const bundle = await loadStrudelBundle();
+        done = true;
+        return bundle;
+      });
+    return { load, open: () => open(), resolved: () => done };
+  }
+
+  it('creates and resumes the AudioContext inside the Play gesture, before any module import resolves', async () => {
+    vi.useFakeTimers();
+    const env = installWebAudioGlobals();
+    cleanupGlobals = env.cleanup;
+    const loader = gatedLoader();
+    const engine = createLiveStudioEngine({ loadModules: loader.load });
+
+    expect(env.contexts).toHaveLength(0);
+    const started = engine.start(getBerlinDoc());
+
+    // Synchronous part of start(): still inside the click or keypress.
+    expect(env.contexts).toHaveLength(1);
+    expect(env.contexts[0].resumeCalls).toBe(1);
+    expect(loader.resolved()).toBe(false);
+    expect(engine.isPlaying()).toBe(false);
+
+    loader.open();
+    await started;
+    expect(loader.resolved()).toBe(true);
+    expect(env.contexts).toHaveLength(1);
+    expect(engine.isPlaying()).toBe(true);
+    engine.dispose();
+  });
+
+  it('stop() while start() is still loading leaves the engine silent once loading finishes', async () => {
+    vi.useFakeTimers();
+    const env = installWebAudioGlobals();
+    cleanupGlobals = env.cleanup;
+    const loader = gatedLoader();
+    const engine = createLiveStudioEngine({ loadModules: loader.load });
+
+    const started = engine.start(getBerlinDoc());
+    engine.stop();
+    loader.open();
+    await started;
+
+    expect(engine.isPlaying()).toBe(false);
+    expect(env.contexts).toHaveLength(1);
+    engine.dispose();
+  });
+
+  it('previewPreset() also opens the AudioContext before awaiting modules', async () => {
+    vi.useFakeTimers();
+    const env = installWebAudioGlobals();
+    cleanupGlobals = env.cleanup;
+    const loader = gatedLoader();
+    const engine = createLiveStudioEngine({ loadModules: loader.load });
+
+    const preview = engine.previewPreset('kick-warehouse-909', 132, 'F', 'minor');
+    expect(env.contexts).toHaveLength(1);
+    expect(env.contexts[0].resumeCalls).toBe(1);
+    expect(loader.resolved()).toBe(false);
+
+    loader.open();
+    await expect(preview).resolves.toBeUndefined();
+    engine.dispose();
+  });
+
+  it('preloading the sound modules never creates an AudioContext', async () => {
+    const env = installWebAudioGlobals();
+    cleanupGlobals = env.cleanup;
+
+    await preloadAudioModules();
+
+    expect(env.contexts).toHaveLength(0);
+    expect(globalThis.AudioContext).not.toHaveBeenCalled();
+  });
+
+  it('a failed module load is not cached, so the next Play tries again', async () => {
+    vi.useFakeTimers();
+    const env = installWebAudioGlobals();
+    cleanupGlobals = env.cleanup;
+    let attempts = 0;
+    const engine = createLiveStudioEngine({
+      loadModules: async () => {
+        attempts += 1;
+        if (attempts === 1) throw new Error('network hiccup');
+        return loadStrudelBundle();
+      },
+    });
+
+    await expect(engine.start(getBerlinDoc())).rejects.toThrow('network hiccup');
+    expect(engine.isPlaying()).toBe(false);
+    await engine.start(getBerlinDoc());
+    expect(attempts).toBe(2);
+    expect(engine.isPlaying()).toBe(true);
+    expect(env.contexts).toHaveLength(1);
+    engine.dispose();
   });
 
   it('runs live playback, sets StageGate explicitly, fires visual pulses & sidechain, schedules live Chop, survives eval errors, and previews presets cleanly', async () => {

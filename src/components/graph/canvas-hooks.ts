@@ -4,7 +4,7 @@ import type { PatchDocument } from '../../model/schema';
 import { analyzeTopology, type TopologyAnalysis } from '../../model/topology';
 import { getPresetById } from '../../presets/sound-presets';
 import { usePatchStore } from '../../store/usePatchStore';
-import { isEditableTarget, resolveShortcut } from '../keyboard';
+import { canDeleteSelection, resolveShortcut } from '../keyboard';
 import type { NodeSize } from './flow-graph';
 import type { StudioFlowNode } from './flow-types';
 import { isLayoutOnlyChange } from './highlight';
@@ -12,7 +12,6 @@ import {
   PRESET_DRAG_MIME,
   findNearestCable,
   isUnwiredFx,
-  planExistingFxSplice,
   type CableGeometry,
   type Point,
 } from './splice';
@@ -63,7 +62,7 @@ export function useMeasuredSizes(): [ReadonlyMap<string, NodeSize>, (changes: No
   return [measured, applyDimensions];
 }
 
-function sizeOf(doc: PatchDocument, measured: ReadonlyMap<string, NodeSize>, nodeId: string): NodeSize {
+export function sizeOf(doc: PatchDocument, measured: ReadonlyMap<string, NodeSize>, nodeId: string): NodeSize {
   const known = measured.get(nodeId);
   if (known) return known;
   const kind = doc.nodes.find((n) => n.id === nodeId)?.kind;
@@ -123,10 +122,7 @@ export function useFxSpliceDrag(measured: ReadonlyMap<string, NodeSize>): {
       const edgeId = targetRef.current;
       setTarget(null);
       if (!edgeId) return;
-      const store = usePatchStore.getState();
-      const plan = planExistingFxSplice(store.doc, edgeId, node.id);
-      if (plan.ok) store.loadDocument(plan.doc, true);
-      else store.showToast('warn', plan.reason);
+      usePatchStore.getState().spliceExistingFx(edgeId, node.id);
     },
     [setTarget],
   );
@@ -173,14 +169,22 @@ export function usePresetDrop(
   return { onDragOver, onDrop };
 }
 
-/** Delete / Backspace removes the selected cable, else the selected card. */
+/**
+ * Delete / Backspace removes the selected cable, else the selected card, but only while
+ * the canvas has the keyboard: never from a card control or a text box.
+ */
 export function useDeleteShortcut(selectedEdgeId: string | null, clearEdge: () => void): void {
   const edgeRef = useRef(selectedEdgeId);
   edgeRef.current = selectedEdgeId;
 
   useEffect(() => {
+    let lastPointerTarget: EventTarget | null = null;
+    const onPointerDown = (event: PointerEvent) => {
+      lastPointerTarget = event.target;
+    };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isEditableTarget(event.target) || resolveShortcut(event) !== 'delete') return;
+      if (resolveShortcut(event) !== 'delete') return;
+      if (!canDeleteSelection(document.activeElement, lastPointerTarget)) return;
       const store = usePatchStore.getState();
       if (edgeRef.current) {
         event.preventDefault();
@@ -193,7 +197,11 @@ export function useDeleteShortcut(selectedEdgeId: string | null, clearEdge: () =
         store.removeNode(store.selectedNodeId);
       }
     };
+    window.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [clearEdge]);
 }

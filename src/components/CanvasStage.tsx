@@ -27,12 +27,15 @@ import {
 } from './graph/canvas-hooks';
 import type { StudioFlowEdge, StudioFlowNode } from './graph/flow-types';
 import { resolveFocusStageId } from './graph/highlight';
+import { useDeepPanelPush } from './graph/useDeepPanelPush';
 import { useFlowGraph } from './graph/useFlowGraph';
+import { isControlTarget, releaseFocusAfterPointerClick } from './keyboard';
 import { FxNodeCard } from './nodes/FxNodeCard';
 import { MasterNodeCard } from './nodes/MasterNodeCard';
 import { SoundNodeCard } from './nodes/SoundNodeCard';
 import { StageNodeCard } from './nodes/StageNodeCard';
 import { StudioFooter } from './StudioFooter';
+import { CANVAS_LABELS } from './ui-labels';
 import { useTransportSnapshot } from './visual-bus';
 
 const NODE_TYPES: NodeTypes = {
@@ -53,9 +56,6 @@ const MAX_ZOOM = 1.6;
 const BACKGROUND_GAP = 20;
 const BACKGROUND_DOT = '#24242b';
 const FIT_VIEW_DURATION_MS = 220;
-
-/** Clicks on a card's own controls should not also jump to that stage. */
-const CONTROL_SELECTOR = 'button, select, input, textarea, a, label';
 
 function eventPoint(event: MouseEvent | TouchEvent): { x: number; y: number } | null {
   if ('changedTouches' in event) {
@@ -90,7 +90,8 @@ function onConnect(connection: Connection): void {
 function useStageJump(): (event: ReactMouseEvent, node: StudioFlowNode) => void {
   return useCallback((event, node) => {
     if (node.type !== 'stage') return;
-    if ((event.target as Element | null)?.closest(CONTROL_SELECTOR)) return;
+    // Clicks on a card's own controls should not also jump to that stage.
+    if (isControlTarget(event.target)) return;
     usePatchStore.getState().setActiveStage(node.id);
     if (liveEngine.isPlaying()) liveEngine.queueStage(node.id);
   }, []);
@@ -113,13 +114,13 @@ function FitViewButton() {
     <button
       type="button"
       className="btn"
-      title="Show the whole set"
+      title={CANVAS_LABELS.fitViewTitle}
       onClick={(event) => {
         void fitView({ ...FIT_VIEW_OPTIONS, duration: FIT_VIEW_DURATION_MS });
-        event.currentTarget.blur();
+        releaseFocusAfterPointerClick(event);
       }}
     >
-      FIT VIEW
+      {CANVAS_LABELS.fitView}
     </button>
   );
 }
@@ -138,6 +139,7 @@ function CanvasStageInner() {
   const clearEdge = useCallback(() => setSelectedEdgeId(null), []);
   useDeleteShortcut(selectedEdgeId, clearEdge);
   useRefitOnRigChange(doc.meta.name);
+  useDeepPanelPush(doc, measured);
   const onNodeClick = useStageJump();
 
   const { nodes, edges } = useFlowGraph({

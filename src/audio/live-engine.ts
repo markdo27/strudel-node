@@ -13,6 +13,7 @@ import type {
 import { analyzeTopology } from '../model/topology';
 import { TECHNO_SAMPLE_BASE_URL, TECHNO_SAMPLE_MAP } from '../presets/sample-manifest';
 import { getPresetById } from '../presets/sound-presets';
+import { createAudioContextNow, loadStrudelBundle, type StrudelBundle } from './audio-boot';
 import { createFxAudioGraph, type FxAudioGraph } from './fx-graph';
 import { createMasterBus, type MasterBus, type MasterLevels } from './master-bus';
 import { createStageSequencer, type StageSequencer } from './stage-sequencer';
@@ -51,12 +52,11 @@ export interface LiveStudioEngine {
   dispose(): void;
 }
 
-interface StrudelBundle {
-  core: typeof import('@strudel/core');
-  mini: typeof import('@strudel/mini');
-  tonal: typeof import('@strudel/tonal');
-  transpiler: typeof import('@strudel/transpiler');
-  webaudio: typeof import('@strudel/webaudio');
+export { preloadAudioModules } from './audio-boot';
+
+export interface LiveStudioEngineOptions {
+  /** Where the Strudel modules come from. Tests pass a gated loader. */
+  loadModules?: () => Promise<StrudelBundle>;
 }
 
 interface PendingPatternTransition {
@@ -236,7 +236,8 @@ function emptyMasterLevels(): MasterLevels {
   };
 }
 
-export function createLiveStudioEngine(): LiveStudioEngine {
+export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): LiveStudioEngine {
+  const loadModules = options.loadModules ?? loadStrudelBundle;
   let ctx: AudioContext | null = null;
   let masterBus: MasterBus | null = null;
   let fxGraph: FxAudioGraph | null = null;
@@ -309,120 +310,128 @@ export function createLiveStudioEngine(): LiveStudioEngine {
     }
   };
 
-  const loadStrudelModules = async (): Promise<StrudelBundle> => {
-    if (!strudelPromise) {
-      strudelPromise = Promise.all([
-        import('@strudel/core'),
-        import('@strudel/mini'),
-        import('@strudel/tonal'),
-        import('@strudel/transpiler'),
-        import('@strudel/webaudio'),
-      ]).then(([core, mini, tonal, transpiler, webaudio]) => ({
-        core,
-        mini,
-        tonal,
-        transpiler,
-        webaudio,
-      }));
-    }
-    return strudelPromise;
+  /** Cached module load. A failure is dropped so the next Play retries instead of failing forever. */
+  const loadStrudelModules = (): Promise<StrudelBundle> => {
+    if (strudelPromise) return strudelPromise;
+    const pending = loadModules();
+    strudelPromise = pending;
+    pending.catch(() => {
+      if (strudelPromise === pending) strudelPromise = null;
+    });
+    return pending;
   };
 
-  const ensureAudioReady = async (): Promise<StrudelBundle> => {
-    if (audioReadyPromise) {
-      const bundle = await audioReadyPromise;
-      if (ctx && ctx.state === 'suspended') {
-        await ctx.resume();
-      }
-      return bundle;
-    }
+  /** Drops every node tied to the current AudioContext (on dispose, or before a fresh context). */
+  const releaseAudioGraph = (): void => {
+    fxGraph?.dispose();
+    fxGraph = null;
 
-    audioReadyPromise = (async () => {
-      const bundle = await loadStrudelModules();
-      if (disposed) return bundle;
-
-      if (!ctx || ctx.state === 'closed') {
-        const AudioCtxCtor =
-          globalThis.AudioContext ??
-          (globalThis as unknown as { webkitAudioContext?: typeof AudioContext })
-            .webkitAudioContext;
-        if (!AudioCtxCtor) {
-          throw new Error('WebAudio AudioContext is not available in this environment');
-        }
-        ctx = new AudioCtxCtor();
-      }
-
-      if (ctx.state === 'suspended') {
-        await ctx.resume();
-      }
-
-      if (!masterBus) {
-        masterBus = createMasterBus(ctx, ctx.destination);
-      }
-      if (!fxGraph) {
-        fxGraph = createFxAudioGraph(ctx, masterBus.input);
-      }
-      if (!previewGate) {
-        previewGate = ctx.createGain();
-        previewGate.gain.value = 1;
-        previewGate.connect(masterBus.input);
-      }
-      if (!controller) {
-        controller = new StudioAudioController(ctx, {
-          onOrbitCreated: (orbitNum, orbitOutput) => {
-            if (orbitNum === PREVIEW_ORBIT_ID) {
-              if (previewGate) {
-                orbitOutput.connect(previewGate);
-              } else if (masterBus) {
-                orbitOutput.connect(masterBus.input);
-              }
-            } else if (fxGraph) {
-              orbitOutput.connect(fxGraph.getOrbitInput(orbitNum));
-            }
-          },
-          fallbackDestination: masterBus.input,
-        });
-      }
-
-      bundle.webaudio.setAudioContext(ctx);
-      bundle.webaudio.setSuperdoughAudioController(controller);
-
-      if (typeof bundle.webaudio.initAudio === 'function') {
-        try {
-          await bundle.webaudio.initAudio();
-        } catch {
-          // Worklet loading may fail in test environments; built-in Biquad/WebAudio still works
-        }
-      }
-
-      if (!strudelScopeReady) {
-        bundle.mini.miniAllStrings();
-        await bundle.core.evalScope(
-          bundle.core,
-          bundle.mini,
-          bundle.tonal,
-          bundle.webaudio,
-          {
-            setcps: () => bundle.core.silence,
-            setCps: () => bundle.core.silence,
-          },
-        );
-        await Promise.resolve(bundle.webaudio.registerSynthSounds());
-        await Promise.resolve(
-          bundle.webaudio.samples(TECHNO_SAMPLE_MAP, TECHNO_SAMPLE_BASE_URL),
-        );
-        strudelScopeReady = true;
-      }
-
-      return bundle;
-    })();
+    controller?.reset();
+    controller = null;
 
     try {
-      return await audioReadyPromise;
-    } catch (err) {
-      audioReadyPromise = null;
-      throw err;
+      previewGate?.disconnect();
+    } catch {
+      // Ignore already disconnected
     }
+    previewGate = null;
+
+    masterBus?.disconnect();
+    masterBus = null;
+  };
+
+  /**
+   * Runs synchronously at the very start of start()/previewPreset(), still inside the
+   * user's click or keypress, so Safari and Chrome treat the context as user-started.
+   * Returns the pending resume(); callers await it later together with the modules.
+   */
+  const openContextInGesture = (): Promise<void> => {
+    if (!ctx || ctx.state === 'closed') {
+      releaseAudioGraph();
+      audioReadyPromise = null;
+      ctx = createAudioContextNow();
+    }
+    return ctx.state === 'running' ? Promise.resolve() : ctx.resume();
+  };
+
+  /** Builds the master bus, FX graph and Strudel scope on the gesture-created context. */
+  const prepareAudioGraph = async (): Promise<StrudelBundle> => {
+    const bundle = await loadStrudelModules();
+    const audio = ctx;
+    if (disposed || !audio) return bundle;
+
+    if (!masterBus) {
+      masterBus = createMasterBus(audio, audio.destination);
+    }
+    if (!fxGraph) {
+      fxGraph = createFxAudioGraph(audio, masterBus.input);
+    }
+    if (!previewGate) {
+      previewGate = audio.createGain();
+      previewGate.gain.value = 1;
+      previewGate.connect(masterBus.input);
+    }
+    if (!controller) {
+      controller = new StudioAudioController(audio, {
+        onOrbitCreated: (orbitNum, orbitOutput) => {
+          if (orbitNum === PREVIEW_ORBIT_ID) {
+            if (previewGate) {
+              orbitOutput.connect(previewGate);
+            } else if (masterBus) {
+              orbitOutput.connect(masterBus.input);
+            }
+          } else if (fxGraph) {
+            orbitOutput.connect(fxGraph.getOrbitInput(orbitNum));
+          }
+        },
+        fallbackDestination: masterBus.input,
+      });
+    }
+
+    bundle.webaudio.setAudioContext(audio);
+    bundle.webaudio.setSuperdoughAudioController(controller);
+
+    if (typeof bundle.webaudio.initAudio === 'function') {
+      try {
+        await bundle.webaudio.initAudio();
+      } catch {
+        // Worklet loading may fail in test environments; built-in Biquad/WebAudio still works
+      }
+    }
+
+    if (!strudelScopeReady) {
+      bundle.mini.miniAllStrings();
+      await bundle.core.evalScope(
+        bundle.core,
+        bundle.mini,
+        bundle.tonal,
+        bundle.webaudio,
+        {
+          setcps: () => bundle.core.silence,
+          setCps: () => bundle.core.silence,
+        },
+      );
+      await Promise.resolve(bundle.webaudio.registerSynthSounds());
+      await Promise.resolve(
+        bundle.webaudio.samples(TECHNO_SAMPLE_MAP, TECHNO_SAMPLE_BASE_URL),
+      );
+      strudelScopeReady = true;
+    }
+
+    return bundle;
+  };
+
+  /** Waits for the gesture's resume() and the (cached) graph set-up. A failed set-up retries next time. */
+  const ensureAudioReady = async (resumed: Promise<void>): Promise<StrudelBundle> => {
+    if (!audioReadyPromise) {
+      const pending = prepareAudioGraph();
+      audioReadyPromise = pending;
+      pending.catch(() => {
+        if (audioReadyPromise === pending) audioReadyPromise = null;
+      });
+    }
+    const [bundle] = await Promise.all([audioReadyPromise, resumed]);
+    return bundle;
   };
 
   const clearScheduledVisualLoop = (): void => {
@@ -1051,6 +1060,8 @@ export function createLiveStudioEngine(): LiveStudioEngine {
   return {
     async start(doc: PatchDocument): Promise<void> {
       if (disposed) return;
+      // No await before this line: the context must be created inside the user's gesture.
+      const resumed = openContextInGesture();
       if (playing) {
         stopInternal(false);
       }
@@ -1058,7 +1069,7 @@ export function createLiveStudioEngine(): LiveStudioEngine {
       const runToken = ++activeRunToken;
       currentDoc = doc;
 
-      const bundle = await ensureAudioReady();
+      const bundle = await ensureAudioReady(resumed);
       if (disposed || runToken !== activeRunToken || !ctx || !fxGraph || !masterBus) {
         return;
       }
@@ -1301,7 +1312,9 @@ export function createLiveStudioEngine(): LiveStudioEngine {
         return;
       }
 
-      const bundle = await ensureAudioReady();
+      // No await before this line: the context must be created inside the user's gesture.
+      const resumed = openContextInGesture();
+      const bundle = await ensureAudioReady(resumed);
       if (disposed || !ctx || !masterBus) return;
 
       if (controller) {
@@ -1429,21 +1442,7 @@ export function createLiveStudioEngine(): LiveStudioEngine {
       visualListeners.clear();
       errorListeners.clear();
 
-      fxGraph?.dispose();
-      fxGraph = null;
-
-      controller?.reset();
-      controller = null;
-
-      try {
-        previewGate?.disconnect();
-      } catch {
-        // Ignore already disconnected
-      }
-      previewGate = null;
-
-      masterBus?.disconnect();
-      masterBus = null;
+      releaseAudioGraph();
 
       if (ctx && typeof ctx.close === 'function' && ctx.state !== 'closed') {
         void ctx.close().catch(() => undefined);

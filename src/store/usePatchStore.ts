@@ -13,19 +13,22 @@ import {
   type StudioNode,
   type TransportConfig,
 } from '../model/schema';
+import { planExistingFxSplice } from '../model/splice-plan';
+import { clampBpm } from '../model/tempo';
 import { canConnect } from '../model/topology';
 import { mutateSoundNode } from '../presets/inspire';
 import { getPresetById, type FxPresetDef, type SoundPresetDef } from '../presets/sound-presets';
 import { STARTER_RIGS } from '../presets/starter-rigs';
 import { TRANSITION_KITS } from '../presets/transition-kits';
+import { markDocumentLoad, pushHistory, redoState, undoState } from './history';
+
+export { MAX_UNDO_HISTORY } from './history';
 
 export interface StudioToast {
   id: number;
   kind: 'info' | 'warn' | 'error';
   text: string;
 }
-
-export const MAX_UNDO_HISTORY = 50;
 
 export interface PatchStoreState {
   doc: PatchDocument;
@@ -54,6 +57,8 @@ export interface PatchStoreState {
   ) => string | null;
   addTransitionKit: (kitId: string, targetStageId: string) => string[];
   spliceFxOntoEdge: (edgeId: string, fxPresetId: string) => string | null;
+  /** Drops a free FX card already on the canvas into a cable. One undo step; cards untouched. */
+  spliceExistingFx: (edgeId: string, fxId: string) => boolean;
 
   updateNodeParams: (
     nodeId: string,
@@ -195,11 +200,6 @@ function buildFxNodeFromPreset(
   } as FxNode;
 }
 
-function pushHistory(past: readonly PatchDocument[], current: PatchDocument): PatchDocument[] {
-  const next = [...past, current];
-  return next.length > MAX_UNDO_HISTORY ? next.slice(next.length - MAX_UNDO_HISTORY) : next;
-}
-
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
@@ -236,10 +236,13 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
         set({ toast: makeToast('warn', `Could not find starter rig "${rigId}".`) });
         return;
       }
-      commitDoc(rig.build(), true, {
+      const replaced = get().doc;
+      const loaded = rig.build();
+      commitDoc(loaded, true, {
         selectedNodeId: null,
         hoveredNodeId: null,
       });
+      markDocumentLoad(replaced, loaded);
     },
 
     loadDocument: (doc, recordHistory = true) => {
@@ -250,10 +253,12 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
       }
       const cloned = structuredClone(validation.doc);
       if (recordHistory) {
+        const replaced = get().doc;
         commitDoc(cloned, true, {
           selectedNodeId: null,
           hoveredNodeId: null,
         });
+        markDocumentLoad(replaced, cloned);
       } else {
         set({
           doc: cloned,
@@ -270,7 +275,7 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
       const nextMeta: PatchMeta = {
         ...doc.meta,
         ...partial,
-        bpm: partial.bpm !== undefined ? clamp(partial.bpm, 40, 240) : doc.meta.bpm,
+        bpm: partial.bpm !== undefined ? clampBpm(partial.bpm) : doc.meta.bpm,
         swing: partial.swing !== undefined ? clamp(partial.swing, 0, 1) : doc.meta.swing,
       };
       commitDoc({ ...doc, meta: nextMeta }, recordHistory);
@@ -426,6 +431,17 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
 
       commitDoc(workingDoc, true, { selectedNodeId: createdIds[0] });
       return createdIds;
+    },
+
+    spliceExistingFx: (edgeId, fxId) => {
+      const { doc } = get();
+      const plan = planExistingFxSplice(doc, edgeId, fxId);
+      if (!plan.ok) {
+        set({ toast: makeToast('warn', plan.reason) });
+        return false;
+      }
+      commitDoc({ ...doc, edges: plan.doc.edges }, true);
+      return true;
     },
 
     spliceFxOntoEdge: (edgeId, fxPresetId) => {
@@ -810,42 +826,7 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
     showToast: (kind, text) => set({ toast: makeToast(kind, text) }),
     clearToast: () => set({ toast: null }),
 
-    undo: () => {
-      set((state) => {
-        if (state.past.length === 0) return state;
-        const previous = state.past[state.past.length - 1];
-        const nextPast = state.past.slice(0, -1);
-        const nextFuture = [state.doc, ...state.future];
-        const stillSelected =
-          state.selectedNodeId && previous.nodes.some((n) => n.id === state.selectedNodeId)
-            ? state.selectedNodeId
-            : null;
-        return {
-          doc: previous,
-          past: nextPast,
-          future: nextFuture,
-          selectedNodeId: stillSelected,
-        };
-      });
-    },
-
-    redo: () => {
-      set((state) => {
-        if (state.future.length === 0) return state;
-        const next = state.future[0];
-        const nextFuture = state.future.slice(1);
-        const nextPast = pushHistory(state.past, state.doc);
-        const stillSelected =
-          state.selectedNodeId && next.nodes.some((n) => n.id === state.selectedNodeId)
-            ? state.selectedNodeId
-            : null;
-        return {
-          doc: next,
-          past: nextPast,
-          future: nextFuture,
-          selectedNodeId: stillSelected,
-        };
-      });
-    },
+    undo: () => set((state) => undoState(state) ?? state),
+    redo: () => set((state) => redoState(state) ?? state),
   };
 });

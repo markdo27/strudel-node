@@ -1319,4 +1319,68 @@ describe('LiveStudioEngine', () => {
     unsub();
     engine.dispose();
   });
+
+  it('keeps advancing Stages in a background tab where requestAnimationFrame never fires', async () => {
+    vi.useFakeTimers();
+    const env = installWebAudioGlobals();
+    cleanupGlobals = env.cleanup;
+    // A hidden tab: animation frames are requested but never delivered.
+    const raf = vi.fn(() => 1);
+    vi.stubGlobal('requestAnimationFrame', raf);
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+
+    const doc = getBerlinDoc();
+    const flowDoc: PatchDocument = {
+      ...doc,
+      meta: { ...doc.meta, bpm: 120 },
+      transport: { ...doc.transport, playMode: 'flow', activeStageId: 'intro' },
+      nodes: doc.nodes.map((n) =>
+        n.kind === 'stage' && n.id === 'intro' ? ({ ...n, bars: 4 } satisfies StageNode) : n,
+      ),
+    };
+
+    const engine = createLiveStudioEngine();
+    const frames: Array<{ stage: string; bar: number }> = [];
+    const unsub = engine.subscribeVisualFrame((f) => frames.push({ stage: f.currentStageId, bar: f.barInStage }));
+    await engine.start(flowDoc);
+    const mockCtx = env.contexts[0];
+    const framesAfterStart = frames.length;
+    expect(raf).toHaveBeenCalled();
+    const setPatternSpy = vi.spyOn(strudelCore.Cyclist.prototype, 'setPattern');
+    const evalSpy = vi.spyOn(strudelCore, 'evaluate');
+
+    // 120 BPM, intro 4 bars => FLOW moves to BUILD at t = 8.0s. Only the 25 ms interval runs.
+    for (let step = 1; step <= 79; step++) {
+      mockCtx.currentTime = Number((step * 0.1).toFixed(4));
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(frames.length).toBe(framesAfterStart);
+    // The BUILD pattern was pre-armed and its Stage gate ramp queued for the downbeat.
+    const buildCode = compileStageForLive(flowDoc, 'build', 4).code;
+    expect(evalSpy.mock.calls.some(([code]) => code === buildCode)).toBe(true);
+    expect(
+      mockCtx.gains.some((g) =>
+        g.gain.events.some((e) => e.method === 'linearRampToValueAtTime' && e.value === 1 && e.time >= 8.0),
+      ),
+    ).toBe(true);
+
+    // Cross the downbeat: the transition pattern hands over to BUILD, still without a frame.
+    setPatternSpy.mockClear();
+    for (let step = 80; step <= 84; step++) {
+      mockCtx.currentTime = Number((step * 0.1).toFixed(4));
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(frames.length).toBe(framesAfterStart);
+    expect(setPatternSpy).toHaveBeenCalled();
+
+    // Back in the foreground the first frame already shows BUILD, bar 0.
+    vi.unstubAllGlobals();
+    engine.queueStage('build');
+    expect(frames.at(-1)).toEqual({ stage: 'build', bar: 0 });
+    // Meters come from the scheduled hits: something played and reads above zero.
+    expect(Object.values(engine.getVoiceLevels()).some((v) => v > 0 && v <= 1)).toBe(true);
+
+    unsub();
+    engine.dispose();
+  });
 });

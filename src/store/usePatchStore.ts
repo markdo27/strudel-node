@@ -15,6 +15,7 @@ import {
 } from '../model/schema';
 import { planExistingFxSplice } from '../model/splice-plan';
 import { clampBpm } from '../model/tempo';
+import { clampSoundLevel } from '../model/sound-level';
 import { setCellTaps } from '../model/arrangement';
 import { routeStagesThroughFx } from '../model/fx-insert';
 import { canConnect } from '../model/topology';
@@ -83,6 +84,8 @@ export interface PatchStoreState {
   applySoundPresetToNode: (nodeId: string, presetId: string) => void;
   moveNode: (nodeId: string, position: NodePosition) => void;
   toggleNodeExpanded: (nodeId: string) => void;
+  /** Per-sound fader in dB (-24..+6, clamped, 0.1 dB steps). Pass recordHistory=false while dragging. */
+  setSoundLevel: (nodeId: string, db: number, recordHistory?: boolean) => void;
   toggleNodeMute: (nodeId: string) => void;
   toggleNodeSolo: (nodeId: string) => void;
   toggleFxBypass: (nodeId: string) => void;
@@ -645,6 +648,18 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
           ),
         },
       }));
+    },
+
+    setSoundLevel: (nodeId, db, recordHistory = true) => {
+      const { doc } = get();
+      const target = doc.nodes.find((n) => n.id === nodeId && n.kind === 'sound');
+      if (!target || target.kind !== 'sound') return;
+      const level = clampSoundLevel(db);
+      if ((target.level ?? 0) === level) return;
+      const nextNodes = doc.nodes.map((node) =>
+        node.id === nodeId && node.kind === 'sound' ? { ...node, level } : node,
+      );
+      commitDoc({ ...doc, nodes: nextNodes }, recordHistory);
     },
 
     toggleNodeMute: (nodeId) => {

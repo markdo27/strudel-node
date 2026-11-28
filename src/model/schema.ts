@@ -1,4 +1,5 @@
 import { parameterError } from './param-validation';
+import { isValidSoundLevel } from './sound-level';
 
 export type ScaleName = 'minor' | 'phrygian' | 'dorian' | 'harmonicMinor';
 export type MusicalRole = 'pulse' | 'top' | 'perc' | 'bass' | 'space';
@@ -113,7 +114,7 @@ export interface DarkPadParams {
   darkness: number;
   space: number;
   motion: number;
-  progressionId: 'fm9_drone' | 'dub_minor' | 'berlin_tension' | 'hypnotic_fifth';
+  progressionId: 'fm9_drone' | 'dub_minor' | 'berlin_tension' | 'hypnotic_fifth' | 'dub_m9';
   attack: number;
   release: number;
   stabHits: number;
@@ -174,6 +175,8 @@ export interface SoundNodeBase<T extends SoundNodeType, P> {
   expanded: boolean;
   muted: boolean;
   solo: boolean;
+  /** Track volume in dB, -24..+6. Optional: absent means 0 dB, so older saves load unchanged. */
+  level?: number;
   params: P;
 }
 
@@ -442,6 +445,9 @@ export function validatePatchDocument(
           typeof node.solo !== 'boolean'
         ) {
           return { ok: false, error: `Invalid boolean flags on sound node ${node.id}` };
+        }
+        if (node.level !== undefined && !isValidSoundLevel(node.level)) {
+          return { ok: false, error: `Invalid level on sound node ${node.id} (expected -24..6 dB)` };
         }
         if (!isPlainObject(node.params)) {
           return { ok: false, error: `params must be an object on sound node ${node.id}` };

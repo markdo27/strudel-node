@@ -167,7 +167,7 @@ test('share links restore the patch and invalid files preserve current work', as
     name: 'bad-controls.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(malformed)),
   });
   await expect(dialog.getByRole('alert')).toContainText('not a Strudel Node set');
-  await expect(page.locator('.track-row-head')).toHaveCount(6);
+  await expect(page.locator('.track-row-head')).toHaveCount(doc.nodes.filter((n) => n.kind === 'sound').length);
   const downloadPromise = page.waitForEvent('download');
   await dialog.getByRole('button', { name: 'Save as file', exact: true }).click();
   const download = await downloadPromise;

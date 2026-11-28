@@ -126,8 +126,14 @@
   letter-spacing: 0.06em;
   color: var(--bg);
   background: var(--ink-2);
+  border: 0;
   border-radius: 4px;
   pointer-events: auto;
+  cursor: pointer;
+}
+
+.not-playing-badge:hover {
+  background: var(--accent);
 }
 
 .node-card:has(.not-playing-badge) .react-flow__handle.port.out {
@@ -146,8 +152,6 @@
 
 /* ---------- While a cable is being dragged ---------- */
 
-.studio-canvas.wiring-from-sound .stage-card,
-.studio-canvas.wiring-from-fx .stage-card,
 .studio-canvas.wiring-from-sound .react-flow__node-fx .node-card,
 .studio-canvas.wiring-from-fx .react-flow__node-fx:not(:has(.connectingfrom)) .node-card,
 .studio-canvas.wiring-from-target .react-flow__node-sound .node-card,

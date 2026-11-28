@@ -288,13 +288,30 @@ describe('canvas drop', () => {
     });
   });
 
-  it('a sound dropped onto a stage card is wired to that stage and parked left of it', () => {
-    const doc = rigDoc('berlin-warehouse');
-    const plan = planPresetDrop(doc, noSizes, 'clap-industrial-909', { x: 900, y: 500 }, 'main');
-    expect(plan?.kind).toBe('sound');
-    if (plan?.kind !== 'sound') return;
-    expect(plan.stageId).toBe('break');
-    expect(plan.position.x).toBeLessThan(820 - 200);
+  it('an FX dropped onto a sound card goes right after it and takes over its parts', () => {
+    resetStoreToRig('berlin-warehouse');
+    const doc = store().doc;
+    const isStage = (id: string) => doc.nodes.some((n) => n.id === id && n.kind === 'stage');
+    const sound = doc.nodes.find((n) => n.kind === 'sound' && doc.edges.some((e) => e.source === n.id && isStage(e.target)));
+    if (!sound || sound.kind !== 'sound') throw new Error('no sound card wired to a stage');
+    const stagesBefore = doc.edges
+      .filter((e) => e.source === sound.id && doc.nodes.some((n) => n.id === e.target && n.kind === 'stage'))
+      .map((e) => e.target)
+      .sort();
+    const point = { x: sound.position.x + 10, y: sound.position.y + 10 };
+    const plan = planPresetDrop(doc, noSizes, 'fx-tape-delay', point, 'main');
+    expect(plan).toEqual({ kind: 'attach', presetId: 'fx-tape-delay', afterId: sound.id });
+    if (!plan) return;
+    const [fxId] = applyDropPlan(plan);
+    const after = store().doc;
+    expect(after.edges.some((e) => e.source === sound.id && e.target === fxId)).toBe(true);
+    const fxStages = after.edges
+      .filter((e) => e.source === fxId && after.nodes.some((n) => n.id === e.target && n.kind === 'stage'))
+      .map((e) => e.target)
+      .sort();
+    expect(stagesBefore.length).toBeGreaterThan(0);
+    expect(fxStages).toEqual(stagesBefore);
+    expect(store().past).toHaveLength(1);
   });
 
   it('an FX dropped on a cable splices into it', () => {

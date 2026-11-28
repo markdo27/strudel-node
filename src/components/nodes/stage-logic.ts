@@ -1,4 +1,6 @@
-import { STAGE_RECOMMENDED_ROLES, type StageKind } from '../../model/schema';
+import { STAGE_RECOMMENDED_ROLES, type StageBars, type StageKind } from '../../model/schema';
+
+export const STAGE_BAR_OPTIONS: readonly StageBars[] = [4, 8, 16, 32];
 
 /** Keeps a stage card at a fixed height: at most this many "+ role?" hints. */
 export const MAX_MISSING_ROLE_HINTS = 2;

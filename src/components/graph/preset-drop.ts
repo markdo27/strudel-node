@@ -1,27 +1,20 @@
 import { useCallback, type DragEvent } from 'react';
 import { useReactFlow } from '@xyflow/react';
-import type { NodePosition, PatchDocument, StageNode } from '../../model/schema';
-import { TRANSITION_KITS } from '../../presets/transition-kits';
-import { KIT_CARD_STEP_X, usePatchStore } from '../../store/usePatchStore';
+import type { FxNode, NodePosition, PatchDocument, SoundNode } from '../../model/schema';
+import { usePatchStore } from '../../store/usePatchStore';
 import { findDrawerItem } from '../drawer/preset-catalog';
-import { cableGeometries, sizeForKind, sizeOf } from './canvas-hooks';
+import { cableGeometries, sizeOf } from './canvas-hooks';
 import type { NodeSize } from './flow-graph';
 import { PRESET_DRAG_MIME, findNearestCable, type Point } from './splice';
 
-/** A drop this close to a stage card (flow units) still counts as aimed at that stage. */
-export const STAGE_DROP_REACH = 80;
-/** Space left between a card parked beside a stage and the stage itself. */
-const STAGE_PARK_GAP = 60;
+/** An FX dropped this close to a sound or FX card (flow units) goes right after that card. */
+export const CARD_DROP_REACH = 24;
 
 export type DropPlan =
   | { kind: 'sound' | 'fx'; presetId: string; stageId: string | undefined; position: NodePosition }
   | { kind: 'splice'; presetId: string; edgeId: string }
+  | { kind: 'attach'; presetId: string; afterId: string }
   | { kind: 'kit'; kitId: string; stageId: string; position: NodePosition };
-
-interface StageHit {
-  stage: StageNode;
-  distance: number;
-}
 
 function distanceToRect(point: Point, origin: Point, size: NodeSize): number {
   const dx = Math.max(origin.x - point.x, 0, point.x - (origin.x + size.width));
@@ -29,23 +22,22 @@ function distanceToRect(point: Point, origin: Point, size: NodeSize): number {
   return Math.hypot(dx, dy);
 }
 
-function nearestStage(doc: PatchDocument, measured: ReadonlyMap<string, NodeSize>, point: Point): StageHit | null {
-  return doc.nodes
-    .filter((node): node is StageNode => node.kind === 'stage')
-    .map((stage) => ({ stage, distance: distanceToRect(point, stage.position, sizeOf(doc, measured, stage.id)) }))
-    .reduce<StageHit | null>((best, hit) => (!best || hit.distance < best.distance ? hit : best), null);
-}
-
-/** Left of the stage, centred on the drop height, so the new card never covers the stage. */
-function parkBeside(stage: StageNode, point: Point, size: NodeSize, columns = 1): NodePosition {
-  const width = columns > 1 ? columns * KIT_CARD_STEP_X : size.width + STAGE_PARK_GAP;
-  return { x: stage.position.x - width, y: point.y - size.height / 2 };
+/** The sound or FX card under (or right next to) the drop point, if any. */
+function cardUnder(doc: PatchDocument, measured: ReadonlyMap<string, NodeSize>, point: Point): string | null {
+  let best: { id: string; distance: number } | null = null;
+  for (const node of doc.nodes) {
+    if (node.kind !== 'sound' && node.kind !== 'fx') continue;
+    const card = node as SoundNode | FxNode;
+    const distance = distanceToRect(point, card.position, sizeOf(doc, measured, card.id));
+    if (distance <= CARD_DROP_REACH && (!best || distance < best.distance)) best = { id: card.id, distance };
+  }
+  return best?.id ?? null;
 }
 
 /**
- * Where a preset dragged from the drawer goes. Inside or near a stage card it wires to that
- * stage; an FX near a cable splices into it; otherwise it lands at the drop point and a sound
- * or kit wires to the stage in focus.
+ * Where a preset dragged from the drawer goes on the SOUND screen (stages live on TRACKS).
+ * A sound or kit lands at the drop point and plays in the stage in focus. An FX dropped on a
+ * card goes right after it, near a cable it splices in, otherwise it waits on its own.
  */
 export function planPresetDrop(
   doc: PatchDocument,
@@ -57,23 +49,13 @@ export function planPresetDrop(
   const item = findDrawerItem(presetId);
   if (!item) return null;
   const position = { x: point.x, y: point.y };
-  const hit = nearestStage(doc, measured, point);
-  const aimed = hit && hit.distance <= STAGE_DROP_REACH ? hit.stage : null;
-  const onCard = hit && hit.distance === 0 ? hit.stage : null;
-
-  if (item.kind === 'kit') {
-    const columns = TRANSITION_KITS.find((kit) => kit.id === item.id)?.presetIds.length ?? 1;
-    const at = onCard ? parkBeside(onCard, point, sizeForKind('sound'), columns) : position;
-    return { kind: 'kit', kitId: item.id, stageId: aimed?.id ?? focusStageId, position: at };
-  }
-  const size = sizeForKind(item.kind);
-  if (onCard) return { kind: item.kind, presetId: item.id, stageId: onCard.id, position: parkBeside(onCard, point, size) };
-  if (item.kind === 'fx') {
-    const edgeId = findNearestCable(point, cableGeometries(doc, measured));
-    if (edgeId) return { kind: 'splice', presetId: item.id, edgeId };
-  }
-  if (aimed) return { kind: item.kind, presetId: item.id, stageId: aimed.id, position: parkBeside(aimed, point, size) };
-  return { kind: item.kind, presetId: item.id, stageId: item.kind === 'sound' ? focusStageId : undefined, position };
+  if (item.kind === 'kit') return { kind: 'kit', kitId: item.id, stageId: focusStageId, position };
+  if (item.kind === 'sound') return { kind: 'sound', presetId: item.id, stageId: focusStageId, position };
+  const afterId = cardUnder(doc, measured, point);
+  if (afterId) return { kind: 'attach', presetId: item.id, afterId };
+  const edgeId = findNearestCable(point, cableGeometries(doc, measured));
+  if (edgeId) return { kind: 'splice', presetId: item.id, edgeId };
+  return { kind: 'fx', presetId: item.id, stageId: undefined, position };
 }
 
 /** Runs a drop plan through the store; each plan is one undo step. Returns the new card ids. */
@@ -85,6 +67,8 @@ export function applyDropPlan(plan: DropPlan): string[] {
       return store.addTransitionKit(plan.kitId, plan.stageId, plan.position);
     case 'splice':
       return single(store.spliceFxOntoEdge(plan.edgeId, plan.presetId));
+    case 'attach':
+      return single(store.attachFxFromPreset(plan.afterId, plan.presetId));
     case 'fx':
       return single(store.addFxFromPreset(plan.presetId, plan.stageId, plan.position));
     case 'sound':

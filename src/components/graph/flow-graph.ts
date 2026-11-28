@@ -1,18 +1,8 @@
 import type { PatchDocument, StudioNode } from '../../model/schema';
 import type { TopologyAnalysis } from '../../model/topology';
 import type { NodeTone } from '../nodes/node-parts';
-import { energySegments, stageRolePills } from '../nodes/stage-logic';
-import {
-  HANDLE_IN,
-  HANDLE_OUT,
-  HANDLE_SPINE_IN,
-  HANDLE_SPINE_OUT,
-  type CableFlowEdge,
-  type SpineFlowEdge,
-  type StudioFlowEdge,
-  type StudioFlowNode,
-} from './flow-types';
-import { buildSpineLinks, collectBranch, type GraphBranch } from './highlight';
+import { HANDLE_IN, HANDLE_OUT, type CableFlowEdge, type StudioFlowEdge, type StudioFlowNode } from './flow-types';
+import { collectBranch, type GraphBranch } from './highlight';
 
 export interface NodeSize {
   width: number;
@@ -31,8 +21,6 @@ export interface FlowGraphInput {
   selectedEdgeId: string | null;
   /** Cable an FX card is hovering over while being dragged. */
   spliceEdgeId: string | null;
-  /** Stage the engine will jump to at the next boundary. */
-  queuedStageId: string | null;
   /** Sizes React Flow measured; carried back so handles keep their bounds. */
   measured: ReadonlyMap<string, NodeSize>;
 }
@@ -77,7 +65,9 @@ interface NodeContext {
   routed: ReadonlySet<string>;
 }
 
-function describeNode(node: StudioNode, ctx: NodeContext): StudioFlowNode {
+type CanvasNode = Exclude<StudioNode, { kind: 'stage' }>;
+
+function describeNode(node: CanvasNode, ctx: NodeContext): StudioFlowNode {
   const { input } = ctx;
   const base = {
     id: node.id,
@@ -103,24 +93,6 @@ function describeNode(node: StudioNode, ctx: NodeContext): StudioFlowNode {
         tone: nodeTone(node.id, ctx.focus, ctx.revealed, ctx.wired),
         shared: input.topology.sharedFxIds.has(node.id),
         unrouted: !ctx.routed.has(node.id),
-      },
-    };
-  }
-  if (node.kind === 'stage') {
-    const pills = stageRolePills(node.stageKind, input.topology.stageRoles[node.id]);
-    return {
-      ...base,
-      type: 'stage',
-      zIndex: 0,
-      data: {
-        node,
-        order: input.doc.stageOrder.indexOf(node.id) + 1,
-        focused: node.id === input.focusStageId,
-        hovered: node.id === input.hoveredNodeId || ctx.branch.nodeIds.has(node.id),
-        queued: node.id === input.queuedStageId && node.id !== input.focusStageId,
-        energy: energySegments(input.topology.stageEnergy[node.id]),
-        presentRoles: pills.present,
-        missingRoles: pills.missing,
       },
     };
   }
@@ -165,13 +137,17 @@ export function buildFlowNodes(input: FlowGraphInput): StudioFlowNode[] {
     selected: selectedSet(input),
     routed: routedNodeIds(input.topology),
   };
-  return input.doc.nodes.map((node) => describeNode(node, ctx));
+  return input.doc.nodes
+    .filter((node): node is CanvasNode => node.kind !== 'stage')
+    .map((node) => describeNode(node, ctx));
 }
 
+/** Stages live on the TRACKS screen, so the SOUND canvas shows no stage cards or cables into them. */
 export function buildFlowEdges(input: FlowGraphInput): StudioFlowEdge[] {
   const active = input.topology.activeEdgeIdsForStage(input.focusStageId);
   const branch = hoverBranch(input);
-  const cables = input.doc.edges.map(
+  const stageIds = new Set(input.doc.nodes.filter((node) => node.kind === 'stage').map((node) => node.id));
+  return input.doc.edges.filter((edge) => !stageIds.has(edge.target)).map(
     (edge): CableFlowEdge => ({
       id: edge.id,
       source: edge.source,
@@ -188,22 +164,8 @@ export function buildFlowEdges(input: FlowGraphInput): StudioFlowEdge[] {
       },
     }),
   );
-  const spine = buildSpineLinks(input.doc).map(
-    (link): SpineFlowEdge => ({
-      id: link.id,
-      source: link.source,
-      target: link.target,
-      sourceHandle: HANDLE_SPINE_OUT,
-      targetHandle: HANDLE_SPINE_IN,
-      type: 'spine',
-      selectable: false,
-      focusable: false,
-      deletable: false,
-      data: {},
-    }),
-  );
-  return [...spine, ...cables];
 }
+
 
 function sameValue(a: unknown, b: unknown): boolean {
   if (a === b) return true;

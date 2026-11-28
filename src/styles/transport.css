@@ -184,7 +184,7 @@
 }
 
 /* Narrow desktops: tighten the bar before it has to scroll. */
-@media (max-width: 1400px) {
+@media (max-width: 1700px) {
   .transport {
     gap: 8px;
   }
@@ -197,8 +197,8 @@
   }
 }
 
-/* Smallest supported desktops (1024-1280px): slimmer controls, same features. */
-@media (max-width: 1280px) {
+/* Laptop widths: slimmer controls, same features. */
+@media (max-width: 1500px) {
   .transport {
     padding: 0 10px;
     gap: 6px;
@@ -220,5 +220,30 @@
   }
   .btn {
     padding: 6px 8px;
+  }
+}
+
+/* Smallest supported desktops: the clock steps aside, since TRACKS has its playhead and SOUND its part strip. */
+@media (max-width: 1300px) {
+  .clock {
+    display: none;
+  }
+  .rig-select {
+    max-width: 88px;
+  }
+}
+
+@media (max-width: 1150px) {
+  .btn {
+    padding: 6px 6px;
+  }
+  .rig-select {
+    max-width: 76px;
+  }
+  .brand {
+    display: none;
+  }
+  .swing input[type='range'] {
+    width: 36px;
   }
 }

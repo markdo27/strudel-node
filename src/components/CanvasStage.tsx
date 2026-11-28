@@ -14,11 +14,8 @@ import {
   type NodeTypes,
   type OnConnectEnd,
 } from '@xyflow/react';
-import { liveEngine } from '../audio/live-engine';
 import { usePatchStore } from '../store/usePatchStore';
-import { AddStagePanel } from './AddStagePanel';
 import { SignalCableEdge } from './edges/SignalCableEdge';
-import { SpineLinkEdge } from './edges/SpineLinkEdge';
 import { useDeleteShortcut, useFxSpliceDrag, useMeasuredSizes, useStableTopology } from './graph/canvas-hooks';
 import type { StudioFlowEdge, StudioFlowNode } from './graph/flow-types';
 import { resolveFocusStageId } from './graph/highlight';
@@ -26,12 +23,13 @@ import { usePresetDrop } from './graph/preset-drop';
 import { useDeepPanelPush } from './graph/useDeepPanelPush';
 import { useFlowGraph } from './graph/useFlowGraph';
 import { CanvasNotices, LaneLegend, useWiringFrom } from './graph/CanvasOverlays';
+import { PartStrip } from './graph/PartStrip';
+import { useViewStore } from '../store/view';
 import { sameSelection, selectedIdsOf } from '../store/selection';
-import { isControlTarget, releaseFocusAfterPointerClick } from './keyboard';
+import { releaseFocusAfterPointerClick } from './keyboard';
 import { FxNodeCard } from './nodes/FxNodeCard';
 import { MasterNodeCard } from './nodes/MasterNodeCard';
 import { SoundNodeCard } from './nodes/SoundNodeCard';
-import { StageNodeCard } from './nodes/StageNodeCard';
 import { StudioFooter } from './StudioFooter';
 import { CANVAS_LABELS } from './ui-labels';
 import { useTransportSnapshot } from './visual-bus';
@@ -39,13 +37,11 @@ import { useTransportSnapshot } from './visual-bus';
 const NODE_TYPES: NodeTypes = {
   sound: SoundNodeCard,
   fx: FxNodeCard,
-  stage: StageNodeCard,
   master: MasterNodeCard,
 };
 
 const EDGE_TYPES: EdgeTypes = {
   cable: SignalCableEdge,
-  spine: SpineLinkEdge,
 };
 
 /** Keeps the top strip free for the lane legend so it never sits on a card. */
@@ -85,22 +81,27 @@ const onConnectEnd: OnConnectEnd = (event, state) => {
   if (!toId || toId === fromId) return;
   const fromSource = state.fromHandle?.type !== 'target';
   const store = usePatchStore.getState();
-  if (fromSource) store.connectEdge(fromId, toId);
-  else store.connectEdge(toId, fromId);
+  if (fromSource) store.connectEdge(fromId, toId, { keepStages: true });
+  else store.connectEdge(toId, fromId, { keepStages: true });
 };
 
 function onConnect(connection: Connection): void {
-  usePatchStore.getState().connectEdge(connection.source, connection.target);
+  usePatchStore.getState().connectEdge(connection.source, connection.target, { keepStages: true });
 }
 
-function useStageJump(): (event: ReactMouseEvent, node: StudioFlowNode) => void {
-  return useCallback((event, node) => {
-    if (node.type !== 'stage') return;
-    // Clicks on a card's own controls should not also jump to that stage.
-    if (isControlTarget(event.target)) return;
-    usePatchStore.getState().setActiveStage(node.id);
-    if (liveEngine.isPlaying()) liveEngine.queueStage(node.id);
-  }, []);
+/** A row name clicked in TRACKS opens this screen centred on that card, selected. */
+function useFocusRequestedNode(): void {
+  const { fitView } = useReactFlow();
+  const focusNodeId = useViewStore((s) => s.focusNodeId);
+  useEffect(() => {
+    if (!focusNodeId) return;
+    const store = usePatchStore.getState();
+    if (store.doc.nodes.some((node) => node.id === focusNodeId)) {
+      store.setSelectedNodes([focusNodeId]);
+      void fitView({ nodes: [{ id: focusNodeId }], maxZoom: 1, duration: FIT_VIEW_DURATION_MS });
+    }
+    useViewStore.getState().clearFocusNode();
+  }, [fitView, focusNodeId]);
 }
 
 /** Re-frame the canvas whenever a different rig is loaded. */
@@ -148,7 +149,7 @@ function CanvasStageInner() {
   useDeleteShortcut(selectedEdgeId, clearEdge);
   useRefitOnRigChange(doc.meta.name);
   useDeepPanelPush(doc, measured);
-  const onNodeClick = useStageJump();
+  useFocusRequestedNode();
 
   const { nodes, edges } = useFlowGraph({
     doc,
@@ -159,7 +160,6 @@ function CanvasStageInner() {
     selectedNodeIds,
     selectedEdgeId,
     spliceEdgeId,
-    queuedStageId: snapshot.pendingStageId,
     measured,
   });
 
@@ -221,7 +221,6 @@ function CanvasStageInner() {
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
         onConnectEnd={onConnectEnd}
-        onNodeClick={onNodeClick}
         onNodeDrag={onNodeDrag}
         onNodeDragStop={onNodeDragStop}
         onNodeMouseEnter={onNodeMouseEnter}
@@ -244,7 +243,7 @@ function CanvasStageInner() {
       >
         <Background variant={BackgroundVariant.Dots} gap={BACKGROUND_GAP} color={BACKGROUND_DOT} />
         <Panel position="top-right" className="canvas-tools">
-          <AddStagePanel />
+          <PartStrip />
           <FitViewButton />
         </Panel>
         <LaneLegend />
@@ -257,7 +256,7 @@ function CanvasStageInner() {
   );
 }
 
-/** The Stage Collector Graph: sounds -> FX -> stages -> master, with only the live set lit. */
+/** The SOUND screen: sounds -> FX -> master, with the cards of the part you hear lit. */
 export function CanvasStage() {
   return (
     <ReactFlowProvider>

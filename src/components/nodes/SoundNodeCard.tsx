@@ -11,6 +11,7 @@ import { COMPACT_KNOBS, COMPACT_KNOB_LABELS, DEEP_CONTROLS, ROLE_BADGES } from '
 import { Knob, NO_DRAG, StepStrip, cardClassName, readNumber, useVoicePulse, type ParamChange } from './node-parts';
 import { SoundDeepPanel } from './SoundDeepPanel';
 import { mainStepCells, toggleMainStep } from './step-logic';
+import { useViewStore } from '../../store/view';
 
 export { COMPACT_KNOB_LABELS };
 
@@ -80,12 +81,20 @@ function ToolButton({
   );
 }
 
-/** Shown while a card reaches no stage, pointing at the port that fixes it. */
+/** Shown while a card plays in no part; a click opens TRACKS, where parts are switched on. */
 export function NotPlayingBadge() {
   return (
-    <span className="not-playing-badge" title={W.notPlayingTitle}>
+    <button
+      type="button"
+      className="not-playing-badge nodrag"
+      title={W.notPlayingTitle}
+      onClick={(event) => {
+        event.stopPropagation();
+        useViewStore.getState().setView('tracks');
+      }}
+    >
       {W.notPlaying}
-    </span>
+    </button>
   );
 }
 

@@ -1,7 +1,7 @@
 import { memo, useRef } from 'react';
-import { Handle, Position, type NodeProps } from '@xyflow/react';
+import type { NodeProps } from '@xyflow/react';
 import { usePatchStore } from '../../store/usePatchStore';
-import { HANDLE_SPINE_IN, type MasterFlowNode } from '../graph/flow-types';
+import type { MasterFlowNode } from '../graph/flow-types';
 import { releaseFocusAfterPointerClick } from '../keyboard';
 import { MASTER_LABELS as L } from '../ui-labels';
 import { useFrameListener } from '../visual-bus';
@@ -66,7 +66,6 @@ function MasterNodeCardView({ data }: NodeProps<MasterFlowNode>) {
 
   return (
     <div className="master-card">
-      <Handle type="target" position={Position.Top} id={HANDLE_SPINE_IN} className="spine-port" isConnectable={false} />
       <div className="stage-head">
         <span className="stage-name">{L.title}</span>
         <span className="master-state" ref={peakRef} data-state="idle">

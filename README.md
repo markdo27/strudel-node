@@ -1,6 +1,6 @@
 # Strudel Node Studio
 
-A browser instrument for making and arranging techno with connected sound, effect and song-stage cards. Strudel handles the patterns; a WebAudio graph handles live effects. The playing surface has no code editor.
+A browser instrument for making and arranging techno. It has two screens: **TRACKS** shows the song as a grid of sounds and parts, and **SOUND** is a canvas of connected sound and effect cards where you shape how each one sounds. Strudel handles the patterns; a WebAudio graph handles live effects. The playing surface has no code editor.
 
 ## Run locally
 
@@ -16,8 +16,8 @@ Open the address Vite prints in a desktop browser. Audio starts only after press
 ## Build a set
 
 1. Pick a starter set, or start with Empty Guided Canvas and add a kick from the guide.
-2. Use the preset drawer to audition sounds, add cards and insert effects onto cables.
-3. Connect sound and effect cards to INTRO, BUILD, MAIN, BREAK and OUTRO. Click a stage or its launch button to play it on the next bar.
+2. On **SOUND**, use the preset drawer to audition sounds, add cards and insert effects onto cables. Wiring a sound into an effect keeps it in the same parts of the song.
+3. On **TRACKS**, click a cell to put a sound in a part (INTRO, BUILD, MAIN, BREAK, OUTRO). The ▾ menu picks the version: clean, or through one of its effects. Part headers launch on the next bar, change length and reorder. Click a sound's name to open it on SOUND.
 4. Change the compact musical controls, edit the visual steps, or open **Deep** for more control. **Inspire** makes a constrained variation.
 5. Use **LOOP STAGE** to jam one section or **FLOW SONG** to move through the arrangement.
 

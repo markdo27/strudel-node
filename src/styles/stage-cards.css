@@ -1,32 +1,5 @@
-/* Song stages on the right spine and the master output card. */
+/* The master output card, plus the energy meter and queued tag the TRACKS part headers reuse. */
 
-/* ---------- Stage cards ---------- */
-
-.stage-card {
-  width: 230px;
-  background: var(--card);
-  border: 1px solid var(--line-strong);
-  border-radius: 10px;
-  padding: 10px 12px;
-  cursor: pointer;
-  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
-}
-
-.stage-card:hover,
-.stage-card.hovered {
-  border-color: var(--ink-2);
-}
-
-.stage-card.active {
-  border-color: var(--accent);
-  background: rgba(255, 210, 31, 0.07);
-  box-shadow: 0 0 0 1px rgba(255, 210, 31, 0.25);
-}
-
-.stage-card.queued {
-  border-style: dashed;
-  border-color: var(--accent-border);
-}
 
 .stage-head {
   display: flex;
@@ -46,32 +19,6 @@
   text-overflow: ellipsis;
 }
 
-.stage-card.active .stage-name {
-  color: var(--accent);
-}
-
-.stage-launch {
-  background: none;
-  color: inherit;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-  text-align: left;
-}
-
-.stage-launch:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-  border-radius: 2px;
-}
-
-.stage-meta {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex: none;
-}
-
 .queued-tag {
   font-family: var(--mono);
   font-size: 9px;
@@ -80,26 +27,6 @@
   border-radius: 3px;
   padding: 1px 4px;
   font-weight: 600;
-}
-
-.stage-bars-select {
-  font-family: var(--mono);
-  font-size: 10px;
-  color: var(--ink-3);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  padding: 0 2px;
-  cursor: pointer;
-}
-
-.stage-bars-select:hover {
-  border-color: var(--line);
-  color: var(--ink-2);
-}
-
-.stage-bars-select option {
-  background: var(--surface);
 }
 
 .energy {
@@ -116,52 +43,6 @@
 
 .eseg.on {
   background: var(--ink-2);
-}
-
-.stage-card.active .eseg.on {
-  background: var(--accent);
-}
-
-.roles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.rpill {
-  font-family: var(--mono);
-  font-size: 9px;
-  padding: 2px 6px;
-  border-radius: 3px;
-  border: 1px solid var(--line);
-  color: var(--ink-3);
-  text-transform: uppercase;
-}
-
-.rpill.ok {
-  border-color: rgba(58, 210, 122, 0.45);
-  color: var(--ok);
-  background: rgba(58, 210, 122, 0.08);
-}
-
-.rpill.tip {
-  border-style: dashed;
-  border-color: var(--accent-border);
-  color: var(--accent);
-}
-
-.stage-progress {
-  height: 2px;
-  background: #222228;
-  margin-top: 8px;
-  overflow: hidden;
-}
-
-.stage-progress-fill {
-  height: 100%;
-  width: 0;
-  background: var(--accent);
-  transition: width 0.25s linear;
 }
 
 /* ---------- Master card ---------- */

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { useViewStore, type StudioView } from '../../store/view';
 import { TOUR_LABELS, type TourStepText } from '../onboarding-labels';
 
 export const TOUR_DONE_KEY = 'strudel-node:tour-done';
@@ -7,23 +8,33 @@ export interface TourStep {
   id: keyof typeof TOUR_LABELS.steps;
   /** CSS selector of the thing to point at. A missing anchor shows the card centred. */
   anchor: string;
+  /** The screen the step needs; the tour switches to it. None keeps the current screen. */
+  view?: StudioView;
   text: TourStepText;
 }
 
-const STEP_ANCHORS: ReadonlyArray<[TourStep['id'], string]> = [
-  ['drawer', '.preset-drawer'],
-  ['sound', '.react-flow__node-sound'],
-  ['port', '.react-flow__node-sound .port.out'],
-  ['stage', '.react-flow__node-stage'],
-  ['play', '.play-btn'],
-  ['project', '.new-canvas-btn'],
+const STEP_ANCHORS: ReadonlyArray<[TourStep['id'], string, StudioView | undefined]> = [
+  ['tabs', '.view-tabs', 'tracks'],
+  ['tracks', '.track-cell', 'tracks'],
+  ['parts', '.track-stage', 'tracks'],
+  ['drawer', '.preset-drawer', 'sound'],
+  ['sound', '.react-flow__node-sound', 'sound'],
+  ['play', '.play-btn', undefined],
+  ['project', '.new-canvas-btn', undefined],
 ];
 
-export const TOUR_STEPS: readonly TourStep[] = STEP_ANCHORS.map(([id, anchor]) => ({
+export const TOUR_STEPS: readonly TourStep[] = STEP_ANCHORS.map(([id, anchor, view]) => ({
   id,
   anchor,
+  view,
   text: TOUR_LABELS.steps[id],
 }));
+
+/** Opens the screen a step points into, so its anchor is on screen. */
+function showStepView(index: number): void {
+  const view = TOUR_STEPS[index]?.view;
+  if (view) useViewStore.getState().setView(view);
+}
 
 function storage(): Storage | null {
   try {
@@ -62,13 +73,24 @@ interface TourState {
 export const useTourStore = create<TourState>((set, get) => ({
   open: false,
   index: 0,
-  start: () => set({ open: true, index: 0 }),
+  start: () => {
+    showStepView(0);
+    set({ open: true, index: 0 });
+  },
   next: () => {
     const { index } = get();
-    if (index >= TOUR_STEPS.length - 1) get().finish();
-    else set({ index: index + 1 });
+    if (index >= TOUR_STEPS.length - 1) {
+      get().finish();
+      return;
+    }
+    showStepView(index + 1);
+    set({ index: index + 1 });
   },
-  back: () => set({ index: Math.max(0, get().index - 1) }),
+  back: () => {
+    const index = Math.max(0, get().index - 1);
+    showStepView(index);
+    set({ index });
+  },
   finish: () => {
     markTourDone();
     set({ open: false, index: 0 });

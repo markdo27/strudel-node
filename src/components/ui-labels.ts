@@ -1,4 +1,5 @@
 import { PROJECT_LABELS, SELECTION_LABELS, TOUR_LABELS, WIRING_LABELS } from './onboarding-labels';
+import { PART_STRIP_LABELS, TRACKS_LABELS, VIEW_LABELS } from './tracks/tracks-labels';
 
 import type { ScaleName } from '../model/schema';
 import { BPM_SUGGESTED_MAX, BPM_SUGGESTED_MIN } from '../model/tempo';
@@ -279,4 +280,7 @@ export const ALL_UI_LABELS = {
   PROJECT_LABELS,
   WIRING_LABELS,
   TOUR_LABELS,
+  VIEW_LABELS,
+  TRACKS_LABELS,
+  PART_STRIP_LABELS,
 } as const;

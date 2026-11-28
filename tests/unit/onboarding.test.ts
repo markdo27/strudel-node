@@ -13,6 +13,7 @@ import {
   TOUR_STEPS,
   useTourStore,
 } from '../../src/components/tour/tour-model';
+import { useViewStore } from '../../src/store/view';
 
 function berlin(): PatchDocument {
   const rig = STARTER_RIGS.find((r) => r.id === 'berlin-warehouse');
@@ -43,7 +44,6 @@ function flowInput(doc: PatchDocument, overrides: Partial<FlowGraphInput> = {}):
     selectedNodeId: null,
     selectedEdgeId: null,
     spliceEdgeId: null,
-    queuedStageId: null,
     measured: new Map(),
     ...overrides,
   };
@@ -118,6 +118,18 @@ describe('tour', () => {
     useTourStore.getState().next();
     expect(useTourStore.getState().open).toBe(false);
     expect(isTourDone()).toBe(true);
+  });
+
+  it('opens the screen each step points into', () => {
+    useViewStore.getState().setView('sound');
+    useTourStore.getState().start();
+    expect(useViewStore.getState().view).toBe('tracks');
+    const drawer = TOUR_STEPS.findIndex((step) => step.id === 'drawer');
+    for (let i = 0; i < drawer; i += 1) useTourStore.getState().next();
+    expect(useViewStore.getState().view).toBe('sound');
+    useTourStore.getState().back();
+    expect(useViewStore.getState().view).toBe('tracks');
+    useTourStore.getState().finish();
   });
 
   it('back never goes before the first step', () => {

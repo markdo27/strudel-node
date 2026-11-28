@@ -14,7 +14,6 @@ import { findNearestCable, isUnwiredFx, type CableGeometry, type Point } from '.
 const FALLBACK_SIZE: Record<string, NodeSize> = {
   sound: { width: 290, height: 150 },
   fx: { width: 260, height: 110 },
-  stage: { width: 230, height: 110 },
   master: { width: 230, height: 110 },
 };
 const DEFAULT_SIZE: NodeSize = { width: 220, height: 110 };
@@ -65,13 +64,16 @@ export function sizeOf(doc: PatchDocument, measured: ReadonlyMap<string, NodeSiz
   return measured.get(nodeId) ?? sizeForKind(doc.nodes.find((n) => n.id === nodeId)?.kind);
 }
 
-/** Where each signal cable runs on the canvas: right edge of the source to left edge of the target. */
+/**
+ * Where each visible cable runs on the canvas: right edge of the source to left edge of the
+ * target. Cables into a stage are drawn on TRACKS, not here, so they are left out.
+ */
 export function cableGeometries(doc: PatchDocument, measured: ReadonlyMap<string, NodeSize>): CableGeometry[] {
   const byId = new Map(doc.nodes.map((n) => [n.id, n]));
   return doc.edges.flatMap((edge) => {
     const source = byId.get(edge.source);
     const target = byId.get(edge.target);
-    if (!source || !target) return [];
+    if (!source || !target || target.kind === 'stage') return [];
     const sourceSize = sizeOf(doc, measured, source.id);
     const targetSize = sizeOf(doc, measured, target.id);
     return [

@@ -1,12 +1,11 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ReactFlowProvider } from '@xyflow/react';
 import { DesktopNotice } from '../../src/components/DesktopNotice';
-import { StageNodeCard } from '../../src/components/nodes/StageNodeCard';
+import { StageHeader } from '../../src/components/tracks/StageHeader';
+import { stageSpans } from '../../src/model/arrangement';
 import { KeyControl, RigPicker } from '../../src/components/transport-controls';
 import { liveEngine } from '../../src/audio/live-engine';
-import type { StageNode } from '../../src/model/schema';
 import { usePatchStore } from '../../src/store/usePatchStore';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -44,16 +43,17 @@ describe('keyboard accessibility regressions', () => {
     }
   });
 
-  it('a native Stage launch button queues the stage once while playing', () => {
+  it('a native Stage launch button in TRACKS queues the stage once while playing', () => {
     usePatchStore.getState().loadRig('berlin-warehouse');
-    const node = usePatchStore.getState().doc.nodes.find((entry) => entry.id === 'build') as StageNode;
+    const doc = usePatchStore.getState().doc;
+    const { spans } = stageSpans(doc);
+    const index = spans.findIndex((span) => span.id === 'build');
     vi.spyOn(liveEngine, 'isPlaying').mockReturnValue(true);
     const queue = vi.spyOn(liveEngine, 'queueStage').mockImplementation(() => undefined);
-    const host = mount(<ReactFlowProvider><StageNodeCard
-      id={node.id} type="stage" data={{ node, order: 1, focused: false, hovered: false, queued: false, energy: 0, presentRoles: [], missingRoles: [] }}
-      dragging={false} selected={false} isConnectable={true} zIndex={0} selectable={true} deletable={true}
-      draggable={true} positionAbsoluteX={0} positionAbsoluteY={0}
-    /></ReactFlowProvider>);
+    const host = mount(<StageHeader
+      span={spans[index]} index={index} count={spans.length} energy={2}
+      focused={false} queued={false} stageOrder={doc.stageOrder}
+    />);
     const button = host.querySelector<HTMLButtonElement>('button[aria-label="Launch BUILD"]')!;
     expect(button.tagName).toBe('BUTTON');
     act(() => button.click());
@@ -64,6 +64,7 @@ describe('keyboard accessibility regressions', () => {
     act(() => { select.value = '4'; select.dispatchEvent(new Event('change', { bubbles: true })); });
     expect(document.activeElement).toBe(select);
     expect(queue).toHaveBeenCalledTimes(1);
+    expect(usePatchStore.getState().doc.nodes.find((n) => n.id === 'build')).toMatchObject({ bars: 4 });
   });
 
   it('the small-screen notice traps Tab and programmatic focus, then restores focus', () => {

@@ -6,12 +6,6 @@ export interface GraphBranch {
   edgeIds: ReadonlySet<string>;
 }
 
-export interface SpineLink {
-  id: string;
-  source: string;
-  target: string;
-}
-
 const EMPTY_BRANCH: GraphBranch = { nodeIds: new Set<string>(), edgeIds: new Set<string>() };
 
 /** While playing, the stage the engine is actually on wins; otherwise the stage the user picked. */
@@ -89,18 +83,6 @@ export function collectBranch(
   walk(nodeId, outgoing, (edge) => edge.target, nodeById, nodeIds, edgeIds);
   walk(nodeId, incoming, (edge) => edge.source, nodeById, nodeIds, edgeIds);
   return { nodeIds, edgeIds };
-}
-
-/** Decorative spine: stage to stage in song order, then the last stage to the Master card. */
-export function buildSpineLinks(doc: PatchDocument): SpineLink[] {
-  const stageIds = new Set(doc.nodes.filter((n) => n.kind === 'stage').map((n) => n.id));
-  const ordered = doc.stageOrder.filter((id) => stageIds.has(id));
-  const master = doc.nodes.find((n) => n.kind === 'master');
-  const chain = master ? [...ordered, master.id] : ordered;
-  return chain.slice(1).map((target, index) => {
-    const source = chain[index];
-    return { id: `spine:${source}->${target}`, source, target };
-  });
 }
 
 /** Card fields that only change how the canvas looks, never how the set sounds. */

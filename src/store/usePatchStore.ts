@@ -15,12 +15,15 @@ import {
 } from '../model/schema';
 import { planExistingFxSplice } from '../model/splice-plan';
 import { clampBpm } from '../model/tempo';
+import { setCellTaps } from '../model/arrangement';
+import { routeStagesThroughFx } from '../model/fx-insert';
 import { canConnect } from '../model/topology';
 import { mutateSoundNode } from '../presets/inspire';
 import { getPresetById, type FxPresetDef, type SoundPresetDef } from '../presets/sound-presets';
 import { STARTER_RIGS } from '../presets/starter-rigs';
 import { TRANSITION_KITS } from '../presets/transition-kits';
 import { removeNodesFromDoc } from './bulk-remove';
+import { keepStagesAfterRemoval } from '../model/stage-reach';
 import { markDocumentLoad, pushHistory, redoState, undoState } from './history';
 import { dropFromSelection, selectMany, selectOnly } from './selection';
 
@@ -84,7 +87,10 @@ export interface PatchStoreState {
   toggleFxBypass: (nodeId: string) => void;
   inspireNode: (nodeId: string, rng?: () => number) => void;
 
-  connectEdge: (source: string, target: string) => boolean;
+  /** With `keepStages`, an FX that plays nowhere takes over the stages the source played in. */
+  connectEdge: (source: string, target: string, options?: { keepStages?: boolean }) => boolean;
+  /** New FX card right after a sound or FX card; it plays wherever that card played. One undo step. */
+  attachFxFromPreset: (afterId: string, fxPresetId: string) => string | null;
   removeEdge: (edgeId: string) => void;
   removeNode: (nodeId: string) => void;
   /** Removes many cards as one undo step. Master and the last stage always stay. */
@@ -96,6 +102,8 @@ export interface PatchStoreState {
   addStage: (name: string, kind: StageKind, bars: StageBars) => string;
   reorderStages: (stageOrder: string[]) => void;
   updateStageBars: (stageId: string, bars: StageBars) => void;
+  /** TRACKS grid: exactly these versions of a row play in the stage. One undo step. */
+  setTrackCell: (rowId: string, stageId: string, tapIds: readonly string[]) => void;
 
   setSelectedNode: (nodeId: string | null) => void;
   setSelectedNodes: (nodeIds: readonly string[]) => void;
@@ -677,7 +685,7 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
       commitDoc({ ...doc, nodes: nextNodes }, true);
     },
 
-    connectEdge: (source, target) => {
+    connectEdge: (source, target, options) => {
       const { doc } = get();
       const check = canConnect(doc, source, target);
       if (!check.valid) {
@@ -690,20 +698,43 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
         source,
         target,
       };
-      commitDoc({ ...doc, edges: [...doc.edges, newEdge] }, true);
+      const wired: PatchDocument = { ...doc, edges: [...doc.edges, newEdge] };
+      commitDoc(options?.keepStages ? routeStagesThroughFx(wired, source, target, nextUniqueEdgeId) : wired, true);
       return true;
+    },
+
+    attachFxFromPreset: (afterId, fxPresetId) => {
+      const preset = getPresetById(fxPresetId);
+      if (!preset || preset.kind !== 'fx') {
+        set({ toast: makeToast('warn', `Effect preset "${fxPresetId}" was not found.`) });
+        return null;
+      }
+      const { doc } = get();
+      const after = doc.nodes.find((node) => node.id === afterId);
+      if (!after || (after.kind !== 'sound' && after.kind !== 'fx')) return null;
+      const fxNode = buildFxNodeFromPreset(preset, doc.nodes, { x: after.position.x + KIT_CARD_STEP_X, y: after.position.y });
+      const withNode: PatchDocument = { ...doc, nodes: [...doc.nodes, fxNode] };
+      const check = canConnect(withNode, afterId, fxNode.id);
+      if (!check.valid) {
+        set({ toast: makeToast('warn', check.reason ?? 'Cannot add the effect there.') });
+        return null;
+      }
+      const wired: PatchDocument = {
+        ...withNode,
+        edges: [...withNode.edges, { id: nextUniqueEdgeId(withNode.edges), source: afterId, target: fxNode.id }],
+      };
+      commitDoc(routeStagesThroughFx(wired, afterId, fxNode.id, nextUniqueEdgeId), true, selectOnly(fxNode.id));
+      return fxNode.id;
     },
 
     removeEdge: (edgeId) => {
       const { doc } = get();
-      if (!doc.edges.some((e) => e.id === edgeId)) return;
-      commitDoc(
-        {
-          ...doc,
-          edges: doc.edges.filter((e) => e.id !== edgeId),
-        },
-        true,
-      );
+      const edge = doc.edges.find((e) => e.id === edgeId);
+      if (!edge) return;
+      const unplugged: PatchDocument = { ...doc, edges: doc.edges.filter((e) => e.id !== edgeId) };
+      // Unplugging a cable between cards keeps the sound in its parts; a stage cable is a real unwire.
+      const intoStage = doc.nodes.some((n) => n.id === edge.target && n.kind === 'stage');
+      commitDoc(intoStage ? unplugged : keepStagesAfterRemoval(doc, unplugged, nextUniqueEdgeId), true);
     },
 
     removeNode: (nodeId) => {
@@ -754,11 +785,7 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
       const nextNodes = doc.nodes.filter((n) => n.id !== nodeId);
       const nextEdges = doc.edges.filter((e) => e.source !== nodeId && e.target !== nodeId);
       commitDoc(
-        {
-          ...doc,
-          nodes: nextNodes,
-          edges: nextEdges,
-        },
+        keepStagesAfterRemoval(doc, { ...doc, nodes: nextNodes, edges: nextEdges }, nextUniqueEdgeId),
         true,
         dropFromSelection(get(), [nodeId]),
       );
@@ -768,7 +795,8 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
       const result = removeNodesFromDoc(get().doc, nodeIds);
       const warning = bulkRemoveWarning(result.keptMaster, result.keptStageId !== null);
       if (result.removedIds.length > 0) {
-        commitDoc(result.doc, true, dropFromSelection(get(), result.removedIds));
+        const kept = keepStagesAfterRemoval(get().doc, result.doc, nextUniqueEdgeId);
+        commitDoc(kept, true, dropFromSelection(get(), result.removedIds));
       }
       if (warning) set({ toast: makeToast('warn', warning) });
     },
@@ -863,6 +891,12 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
         node.id === stageId && node.kind === 'stage' ? { ...node, bars } : node,
       );
       commitDoc({ ...doc, nodes: nextNodes }, true);
+    },
+
+    setTrackCell: (rowId, stageId, tapIds) => {
+      const { doc } = get();
+      const next = setCellTaps(doc, rowId, stageId, tapIds, nextUniqueEdgeId);
+      if (next !== doc) commitDoc(next, true);
     },
 
     setSelectedNode: (nodeId) => set(selectOnly(nodeId)),

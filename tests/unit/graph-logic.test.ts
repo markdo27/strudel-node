@@ -12,7 +12,6 @@ import {
   type FlowGraphInput,
 } from '../../src/components/graph/flow-graph';
 import {
-  buildSpineLinks,
   collectBranch,
   isLayoutOnlyChange,
   resolveFocusStageId,
@@ -53,7 +52,6 @@ function flowInput(doc: PatchDocument, overrides: Partial<FlowGraphInput> = {}):
     selectedNodeId: null,
     selectedEdgeId: null,
     spliceEdgeId: null,
-    queuedStageId: null,
     measured: new Map(),
     ...overrides,
   };
@@ -92,26 +90,6 @@ describe('collectBranch', () => {
   it('returns only itself for the master and nothing for an unknown id', () => {
     expect([...collectBranch(doc, topology, 'master').nodeIds]).toEqual(['master']);
     expect(collectBranch(doc, topology, 'nope').nodeIds.size).toBe(0);
-  });
-});
-
-describe('buildSpineLinks', () => {
-  it('links stages in song order and ends at the master', () => {
-    const links = buildSpineLinks(berlin());
-    expect(links.map((l) => `${l.source}>${l.target}`)).toEqual([
-      'intro>build',
-      'build>main',
-      'main>break',
-      'break>outro',
-      'outro>master',
-    ]);
-    expect(links[0].id).toBe('spine:intro->build');
-  });
-
-  it('skips stage ids that no longer exist', () => {
-    const doc = berlin();
-    const links = buildSpineLinks({ ...doc, stageOrder: ['intro', 'ghost', 'main'] });
-    expect(links.map((l) => `${l.source}>${l.target}`)).toEqual(['intro>main', 'main>master']);
   });
 });
 
@@ -226,45 +204,46 @@ describe('flow graph', () => {
     expect(nodeTone('d', focus, new Set(), wired)).toBe('neutral');
   });
 
-  it('describes every card with the right tone and stage data', () => {
-    const nodes = buildFlowNodes(flowInput(berlin()));
+  it('describes every card with the right tone and leaves the stages to TRACKS', () => {
+    const doc = berlin();
+    const nodes = buildFlowNodes(flowInput(doc));
     const byId = new Map(nodes.map((n) => [n.id, n]));
     const kick = byId.get('kick-main');
     const pad = byId.get('pad-main');
-    const main = byId.get('main');
     const master = byId.get('master');
     expect(kick?.type === 'sound' && kick.data.tone).toBe('live');
     expect(pad?.type === 'sound' && pad.data.tone).toBe('dim');
-    expect(main?.type === 'stage' && main.data.focused).toBe(true);
-    expect(main?.type === 'stage' && main.data.order).toBe(3);
     expect(master?.type === 'master' && master.data.autoSidechain).toBe(true);
+    expect(byId.has('main')).toBe(false);
+    expect(nodes).toHaveLength(doc.nodes.filter((n) => n.kind !== 'stage').length);
   });
 
   it('hovering a card reveals its branch', () => {
     const nodes = buildFlowNodes(flowInput(berlin(), { hoveredNodeId: 'pad-main' }));
     const pad = nodes.find((n) => n.id === 'pad-main');
     const hall = nodes.find((n) => n.id === 'fx-hall');
-    const intro = nodes.find((n) => n.id === 'intro');
     expect(pad?.type === 'sound' && pad.data.tone).toBe('neutral');
     expect(hall?.type === 'fx' && hall.data.tone).toBe('neutral');
-    expect(intro?.type === 'stage' && intro.data.hovered).toBe(true);
   });
 
-  it('builds the spine first, then cables flagged active, hovered, selected and splice target', () => {
+  it('draws only cables, none into a stage, flagged active, hovered, selected and splice target', () => {
+    const doc = berlin();
+    const stageIds = new Set(doc.nodes.filter((n) => n.kind === 'stage').map((n) => n.id));
     const edges = buildFlowEdges(
-      flowInput(berlin(), { hoveredNodeId: 'pad-main', selectedEdgeId: 'edge-3', spliceEdgeId: 'edge-6' }),
+      flowInput(doc, { hoveredNodeId: 'pad-main', selectedEdgeId: 'edge-11', spliceEdgeId: 'edge-9' }),
     );
-    expect(edges.slice(0, 5).every((e) => e.type === 'spine')).toBe(true);
+    expect(edges.every((e) => e.type === 'cable' && !stageIds.has(e.target))).toBe(true);
     const cable = (id: string) => {
       const edge = edges.find((e) => e.id === id);
       if (!edge || edge.type !== 'cable' || !edge.data) throw new Error(`cable ${id} missing`);
       return edge;
     };
-    expect(cable('edge-2').data?.active).toBe(true);
-    expect(cable('edge-15').data?.active).toBe(false);
-    expect(cable('edge-15').data?.hovered).toBe(true);
-    expect(cable('edge-3').selected).toBe(true);
-    expect(cable('edge-6').data?.spliceTarget).toBe(true);
+    expect(edges.map((e) => e.id).sort()).toEqual(['edge-1', 'edge-11', 'edge-13', 'edge-9']);
+    expect(cable('edge-1').data?.active).toBe(true);
+    expect(cable('edge-13').data?.active).toBe(false);
+    expect(cable('edge-13').data?.hovered).toBe(true);
+    expect(cable('edge-11').selected).toBe(true);
+    expect(cable('edge-9').data?.spliceTarget).toBe(true);
   });
 
   it('hands back the same objects when nothing changed, and new ones only for what moved', () => {

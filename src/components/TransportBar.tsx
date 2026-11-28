@@ -5,6 +5,7 @@ import { togglePlayback } from './playback';
 import { BpmControl, ClockReadout, KeyControl, RigPicker, SwingControl } from './transport-controls';
 import { PROJECT_LABELS as P } from './onboarding-labels';
 import { useTourStore } from './tour/tour-model';
+import { ViewTabs } from './tracks/ViewTabs';
 import { TRANSPORT_LABELS as L } from './ui-labels';
 import { useTransportSnapshot } from './visual-bus';
 
@@ -140,6 +141,7 @@ export function TransportBar({ actions }: TransportBarProps) {
         <span className="brand-dot" aria-hidden="true" />
         {L.brand}
       </div>
+      <ViewTabs />
       <div className="transport-group">
         <PlayButton />
         <PlayModeToggle />

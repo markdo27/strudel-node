@@ -39,7 +39,6 @@
 }
 
 .react-flow__node.selected .node-card,
-.react-flow__node.selected .stage-card,
 .react-flow__node.selected .master-card {
   outline: 1px solid var(--ink-2);
   outline-offset: 2px;

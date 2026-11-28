@@ -1,0 +1,522 @@
+/* The two screens: TRACKS (song grid) and the tabs that switch to SOUND (card canvas). */
+
+/* ---------- Screen tabs in the top bar ---------- */
+
+.view-tabs {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--well);
+}
+
+.view-tab {
+  font: 600 11px var(--mono);
+  letter-spacing: 0.08em;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.view-tab:hover {
+  color: var(--ink);
+}
+
+.view-tab.on {
+  background: var(--accent);
+  color: #0a0a0b;
+}
+
+/* ---------- TRACKS screen ---------- */
+
+.tracks-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--canvas);
+}
+
+.tracks-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tracks-total {
+  font: 600 10px var(--mono);
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.tracks-hint {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tracks-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  /* Room under the last row for the guide pill. */
+  padding: 0 16px 110px;
+}
+
+.tracks-grid {
+  position: relative;
+  display: grid;
+  align-items: stretch;
+  /* Fit the screen; only scroll sideways once every part is at its narrowest. */
+  min-width: min-content;
+  width: 100%;
+}
+
+.track-row {
+  display: contents;
+}
+
+.track-corner,
+.track-stage {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--canvas);
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.track-corner {
+  left: 0;
+  z-index: 3;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 10px 10px 0;
+  font: 600 10px var(--mono);
+  letter-spacing: 0.1em;
+  color: var(--ink-3);
+}
+
+.track-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 8px 8px;
+  border-left: 1px solid var(--line);
+  cursor: grab;
+}
+
+.track-stage.focus {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.track-stage-top,
+.track-stage-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.track-stage-launch {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 600 12px var(--mono);
+  letter-spacing: 0.05em;
+  text-align: left;
+  cursor: pointer;
+}
+
+.track-stage-num {
+  font-size: 9px;
+  color: var(--ink-3);
+}
+
+.track-stage-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track-stage.focus .track-stage-launch {
+  color: var(--accent);
+}
+
+.track-stage-launch:hover .track-stage-name {
+  text-decoration: underline;
+}
+
+.track-bars {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 4px;
+  font: 10px var(--mono);
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+}
+
+.track-stage .energy {
+  margin-bottom: 0;
+}
+
+.track-stage.focus .eseg.on {
+  background: var(--accent);
+}
+
+.track-icon {
+  flex: none;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  font: 600 10px var(--mono);
+  color: var(--ink-2);
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.track-icon:hover:not(:disabled) {
+  color: var(--ink);
+  border-color: var(--ink-2);
+}
+
+.track-icon:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.track-icon.on {
+  color: #0a0a0b;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* ---------- Rows ---------- */
+
+.track-row-head {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 0 10px 0 0;
+  background: var(--canvas);
+  border-bottom: 1px solid var(--line);
+}
+
+.track-row-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 12px var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.track-row-name:hover .track-row-label {
+  color: var(--accent);
+}
+
+.track-row-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track-row-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink-2);
+}
+
+.track-row-head.role-fx .track-row-dot {
+  border-radius: 2px;
+  background: var(--ink-3);
+}
+
+.track-row-tools {
+  display: flex;
+  gap: 3px;
+}
+
+.track-tag {
+  font: 9px var(--mono);
+  letter-spacing: 0.06em;
+  color: var(--ink-3);
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  padding: 1px 4px;
+}
+
+/* ---------- Cells ---------- */
+
+.track-cell {
+  position: relative;
+  display: flex;
+  min-height: 46px;
+  padding: 5px 4px;
+  border-left: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.track-cell.focus {
+  background: rgba(255, 210, 31, 0.03);
+}
+
+.track-cell-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  border: 1px dashed transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: #0a0a0b;
+  cursor: pointer;
+}
+
+.track-cell:not(.on) .track-cell-toggle:hover {
+  border-color: var(--line-strong);
+}
+
+.track-cell.on .track-cell-toggle {
+  background: var(--ink-2);
+  border: 1px solid transparent;
+}
+
+.track-cell.on.focus .track-cell-toggle {
+  background: var(--accent);
+}
+
+.track-cell.on.muted .track-cell-toggle {
+  opacity: 0.4;
+}
+
+.track-cell.on:has(.track-cell-more) .track-cell-toggle {
+  border-radius: 5px 0 0 5px;
+}
+
+.track-cell-version {
+  font: 600 10px var(--mono);
+  letter-spacing: 0.04em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track-cell-more {
+  flex: none;
+  width: 22px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 0 5px 5px 0;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 11px;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.track-cell:not(.on) .track-cell-more {
+  border-radius: 5px;
+}
+
+.track-cell:hover .track-cell-more,
+.track-cell.on .track-cell-more,
+.track-cell.open .track-cell-more,
+.track-cell-more:focus-visible {
+  opacity: 1;
+}
+
+.track-menu {
+  position: absolute;
+  top: calc(100% - 4px);
+  left: 4px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 200px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  box-shadow: 0 10px 30px #000a;
+}
+
+.track-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink);
+  font: 11px var(--mono);
+  text-align: left;
+  cursor: pointer;
+}
+
+.track-menu-item:hover {
+  background: var(--surface-3);
+}
+
+.track-menu-check {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+}
+
+.track-menu-item[aria-checked='true'] .track-menu-check {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.track-menu-name {
+  flex: 1;
+}
+
+.track-menu-shared {
+  font-size: 9px;
+  color: var(--accent);
+}
+
+.track-menu-done {
+  align-self: flex-end;
+  margin-top: 4px;
+  font-size: 10px;
+  padding: 4px 9px;
+}
+
+/* ---------- Playhead ---------- */
+
+/* Absolutely placed in its column, so it never takes a grid cell and shifts the cells after it. */
+.track-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  grid-row: auto;
+  pointer-events: none;
+  /* Under the sticky part headers and sound names, over the cells. */
+  z-index: 1;
+}
+
+.track-playhead-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(255, 210, 31, 0.6);
+}
+
+.tracks-empty {
+  margin: 24px 0;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+/* ---------- SOUND screen: the part you hear ---------- */
+
+.part-strip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+}
+
+.part-strip-label {
+  padding: 0 4px;
+  font: 9px var(--mono);
+  letter-spacing: 0.08em;
+  color: var(--ink-3);
+}
+
+.part-chip {
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-2);
+  font: 600 10px var(--mono);
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.part-chip:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.part-chip.on {
+  color: #0a0a0b;
+  background: var(--accent);
+}
+
+.part-chip.queued {
+  border-color: var(--accent-border);
+}
+
+.part-strip-arrange {
+  margin-left: 4px;
+  font-size: 10px;
+  padding: 4px 8px;
+}
+
+@media (max-width: 1200px) {
+  .tracks-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 1300px) {
+  .view-tab {
+    padding: 5px 9px;
+  }
+}
+
+@media (max-width: 1150px) {
+  .view-tab {
+    padding: 5px 7px;
+  }
+}

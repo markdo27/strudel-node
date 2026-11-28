@@ -38,6 +38,11 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('strudel-node:tour-done', '1'));
 });
 
+async function openScreen(page: Page, name: 'TRACKS' | 'SOUND') {
+  await page.getByRole('tab', { name, exact: true }).click();
+  await expect(page.getByRole('tab', { name, exact: true })).toHaveAttribute('aria-selected', 'true');
+}
+
 async function openExport(page: Page) {
   await page.getByRole('button', { name: 'EXPORT', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Save, share and export' });
@@ -78,11 +83,13 @@ test('real live audio, deep controls, stage jumps and keyboard transport', async
     return samples.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
   }), { message: 'real master output should contain audio', timeout: 20_000 }).toBeGreaterThan(0.001);
 
+  await openScreen(page, 'SOUND');
   const acid = page.locator('.react-flow__node[data-id="acid-main"]');
   await acid.getByRole('button', { name: 'Show every control' }).click();
   await expect(acid).toContainText('Deep Controls');
   await acid.getByRole('button', { name: 'Inspire: try a fresh variation' }).click();
   await page.getByRole('button', { name: 'FLOW SONG', exact: true }).click();
+  await openScreen(page, 'TRACKS');
   for (const stage of ['BUILD', 'MAIN', 'BREAK']) {
     const launch = page.getByRole('button', { name: `Launch ${stage}`, exact: true });
     await launch.focus();
@@ -91,6 +98,7 @@ test('real live audio, deep controls, stage jumps and keyboard transport', async
   }
   await page.getByRole('button', { name: 'LOOP STAGE', exact: true }).click();
   await page.getByRole('button', { name: 'STOP', exact: true }).click();
+  await openScreen(page, 'SOUND');
   await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('Space');
   await expect(page.getByRole('button', { name: 'STOP', exact: true })).toBeVisible();
@@ -103,6 +111,7 @@ test('empty canvas coaching, preset add, history and autosave', async ({ page })
   const errors = captureErrors(page);
   await page.goto('/');
   await page.getByRole('combobox', { name: 'Starter set' }).selectOption('empty-guided');
+  await openScreen(page, 'SOUND');
   await expect(page.locator('.sound-card')).toHaveCount(0);
   await expect(page.getByRole('status', { name: 'Smart guide' })).toContainText(/kick/i);
   await page.locator('[data-action="guide-add"]').click();
@@ -129,20 +138,20 @@ test('share links restore the patch and invalid files preserve current work', as
   if (!encoded.ok) throw new Error(encoded.reason);
   await page.goto(`/${encoded.hash}`);
   await expect(page.getByRole('combobox', { name: 'Starter set' })).toHaveValue('');
-  await expect(page.locator('.stage-card')).toHaveCount(1);
+  await expect(page.locator('.track-stage')).toHaveCount(1);
   const dialog = await openExport(page);
   await dialog.getByLabel('Set file to open').setInputFiles({
     name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from('{"schemaVersion":99}'),
   });
   await expect(dialog).toContainText(/not a Strudel Node set|could not be read/);
-  await expect(page.locator('.stage-card')).toHaveCount(1);
+  await expect(page.locator('.track-stage')).toHaveCount(1);
   const malformed = structuredClone(doc);
   (malformed.nodes[0] as unknown as { params: unknown }).params = {};
   await dialog.getByLabel('Set file to open').setInputFiles({
     name: 'bad-controls.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(malformed)),
   });
   await expect(dialog.getByRole('alert')).toContainText('not a Strudel Node set');
-  await expect(page.locator('.sound-card')).toHaveCount(4);
+  await expect(page.locator('.track-row-head')).toHaveCount(4);
   const downloadPromise = page.waitForEvent('download');
   await dialog.getByRole('button', { name: 'Save as file', exact: true }).click();
   const download = await downloadPromise;

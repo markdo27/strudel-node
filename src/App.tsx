@@ -8,6 +8,7 @@ import './styles/overlays.css';
 import './styles/presets.css';
 import './styles/export.css';
 import './styles/onboarding.css';
+import './styles/tracks.css';
 import { useEffect, useState, type ReactNode } from 'react';
 import { liveEngine, preloadAudioModules } from './audio/live-engine';
 import { CanvasStage } from './components/CanvasStage';
@@ -22,10 +23,12 @@ import { togglePlayback } from './components/playback';
 import { ToastBanner } from './components/ToastBanner';
 import { GuideTour } from './components/tour/GuideTour';
 import { TransportBar } from './components/TransportBar';
+import { TracksScreen } from './components/tracks/TracksScreen';
 import { publishFrame } from './components/visual-bus';
 import { EXPORT_LABELS } from './components/ui-labels';
 import { exportAbletonProjectZip } from './export/ableton-export';
 import { usePatchStore } from './store/usePatchStore';
+import { useViewStore } from './store/view';
 
 const ENGINE_ERROR_TOAST = 'The audio engine hit a problem and kept going. Details are in the browser console.';
 /** At most one engine-problem toast in this window, so a repeating error does not flood the screen. */
@@ -120,6 +123,22 @@ interface AppProps {
   transportActions?: ReactNode;
 }
 
+/** TRACKS (the song grid) or SOUND (the card canvas). The drawer and the guide stay on both. */
+function StudioView() {
+  const view = useViewStore((s) => s.view);
+  return (
+    <div
+      className={`canvas-workspace view-${view}`}
+      id="studio-view"
+      role="tabpanel"
+      aria-labelledby={`view-tab-${view}`}
+    >
+      {view === 'tracks' ? <TracksScreen /> : <CanvasStage />}
+      <SmartGuidePill />
+    </div>
+  );
+}
+
 export function App({ transportActions }: AppProps = {}) {
   const [exportOpen, setExportOpen] = useState(false);
   const { recording } = useRecordingSnapshot();
@@ -131,7 +150,7 @@ export function App({ transportActions }: AppProps = {}) {
       <TransportBar actions={<>{transportActions}<button type="button" className={`btn export-btn ${recording ? 'active' : 'accent'}`} title={EXPORT_LABELS.openTitle} onClick={() => setExportOpen(true)}>{recording ? EXPORT_LABELS.openRecording : EXPORT_LABELS.open}</button></>} />
       <div className="workspace">
         <PresetDrawer />
-        <div className="canvas-workspace"><CanvasStage /><SmartGuidePill /></div>
+        <StudioView />
       </div>
       {exportOpen ? <ExportModal onClose={() => setExportOpen(false)} exporter={exportAbletonProjectZip} /> : null}
       <ToastBanner />

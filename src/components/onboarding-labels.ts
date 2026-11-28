@@ -17,20 +17,19 @@ export const PROJECT_LABELS = {
 } as const;
 
 export const WIRING_LABELS = {
-  legendRegion: 'How sound flows through the canvas',
-  lanes: ['SOUNDS', 'FX (optional)', 'STAGES', 'MASTER'],
+  legendRegion: 'How sound flows on this screen',
+  lanes: ['SOUNDS', 'FX (optional)', 'MASTER'],
   arrow: '→',
-  legendHint: 'Drag the ● on the right edge of a card onto a Stage.',
+  legendHint: 'Shape how each sound comes out here. Which part of the song it plays in is set on TRACKS.',
   selectHint: 'Drag on empty canvas to select many cards. Scroll or right-drag to move around, Ctrl + scroll to zoom.',
-  dragFromSound: 'Drop on a STAGE to play this sound in that part of the song, or on an FX card to shape it first.',
-  dragFromFx: 'Drop on a STAGE to hear this FX chain there, or on another FX card to chain them.',
+  dragFromSound: 'Drop on an FX card to shape this sound. The FX then plays wherever the sound played.',
+  dragFromFx: 'Drop on another FX card to chain them.',
   dragToInput: 'Drop on a sound or FX card to plug it in here.',
-  notPlaying: 'NOT PLAYING',
-  notPlayingTitle: 'This card reaches no stage yet. Drag its ● onto a Stage to hear it.',
-  soundOutTitle: 'Drag from here onto a Stage (or an FX card) to wire this sound in',
+  notPlaying: 'NOT IN THE SONG YET',
+  notPlayingTitle: 'This card plays in no part yet. Click to open TRACKS and switch it on in a part.',
+  soundOutTitle: 'Drag from here onto an FX card to shape this sound',
   fxInTitle: 'Plug a sound or another FX card in here',
-  fxOutTitle: 'Drag from here onto a Stage, or into another FX card',
-  stageInTitle: 'Plug sounds and FX in here to play them in this part of the song',
+  fxOutTitle: 'Drag from here into another FX card to chain them',
 } as const;
 
 export interface TourStepText {
@@ -47,29 +46,33 @@ export const TOUR_LABELS = {
   skip: 'SKIP',
   skipTitle: 'Close the tour. ? GUIDE in the top bar opens it again.',
   steps: {
+    tabs: {
+      title: 'Two screens, one song',
+      body: 'TRACKS shows how the song is built: which sound plays in which part. SOUND is where you shape how each sound comes out. Switch here any time.',
+    },
+    tracks: {
+      title: 'Switch sounds on per part',
+      body: 'Each row is a sound, each column a part of the song. Click a cell to play that sound in that part. When a sound runs through FX, ▾ picks the clean or the FX version.',
+    },
+    parts: {
+      title: 'Parts are your song',
+      body: 'They play left to right, wider columns last longer. Click a part name to jump to it, set its length below, drag a column to move it, + STAGE adds a new one.',
+    },
     drawer: {
       title: 'Pick your sounds',
-      body: 'The drawer holds kicks, hats, bass lines, pads and FX. Drag one onto the canvas, or press + Add to drop it straight into the stage you are on.',
+      body: 'The drawer holds kicks, hats, bass lines, pads and FX. Drag one onto the SOUND screen, or press + Add to drop it straight into the part you are on.',
     },
     sound: {
       title: 'One card, one instrument',
-      body: 'Turn the knobs, click the steps to change the rhythm, or press DEEP for more controls.',
-    },
-    port: {
-      title: 'Wire it into a stage',
-      body: 'A sound only plays in the stages it is wired to. Drag the ● on its right edge onto a Stage card. Want it shaped? Drop it on an FX card first, then wire the FX to the Stage.',
-    },
-    stage: {
-      title: 'Stages are your song',
-      body: 'INTRO, BUILD, MAIN, BREAK and OUTRO play in that order. Click a stage to jump to it. Cards that feed the picked stage light up.',
+      body: 'Turn the knobs, click the steps to change the rhythm, press DEEP for more. To shape it, drag the ● on its right edge onto an FX card, or drop an FX from the drawer onto the card.',
     },
     play: {
       title: 'Press play',
-      body: 'PLAY or the Space bar starts the music. LOOP STAGE repeats the stage you picked, FLOW SONG walks through every stage like a full track.',
+      body: 'PLAY or the Space bar starts the music. LOOP STAGE repeats the part you picked, FLOW SONG walks through every part like a full track.',
     },
     project: {
       title: 'Start fresh, tidy up, take it out',
-      body: 'NEW opens a blank canvas. Drag a box on empty canvas to select many cards, then press Delete. EXPORT saves your set or sends it to Ableton Live 12.',
+      body: 'NEW opens a blank song. On SOUND, drag a box on empty canvas to select many cards, then press Delete. EXPORT saves your set or sends it to Ableton Live 12.',
     },
   },
 } as const;

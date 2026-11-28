@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { StageBars } from '../model/schema';
 import { usePatchStore } from '../store/usePatchStore';
-import { STAGE_BAR_OPTIONS } from './nodes/StageNodeCard';
+import { STAGE_BAR_OPTIONS } from './nodes/stage-logic';
 import { ADD_STAGE_LABELS as L, STAGE_LABELS } from './ui-labels';
 
 const DEFAULT_STAGE_NAME: string = L.defaultName;

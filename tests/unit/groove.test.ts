@@ -61,8 +61,9 @@ function fingerprint(haps: readonly Hap[]): string[] {
     .sort();
 }
 
-const MAIN_START_CYCLE = 16; // intro 8 + build 8 bars
+const MAIN_START_CYCLE = 24; // intro 16 + build 8 bars
 const MAIN_BARS = 16;
+const MAIN_2_START_CYCLE = 64; // + main 16, break 16, build 2 8 bars
 
 beforeAll(async () => {
   await strudelCore.evalScope(strudelCore, strudelMini, strudelTonal, {
@@ -95,16 +96,22 @@ describe('groove: deterministic humanize, ghosts and fills', () => {
     }
   });
 
-  it('plays identical drum, acid and stab hits live and in the export over all of MAIN', async () => {
+  it('plays identical drum, acid and stab hits live and in the export over all of MAIN and MAIN 2', async () => {
     const doc = getRig('berlin-warehouse');
-    const live = await evalCode(compileStageForLive(doc, 'main', MAIN_START_CYCLE).code);
-    const end = MAIN_START_CYCLE + MAIN_BARS;
-    for (const id of ['hat-main', 'kick-main', 'acid-main', 'bass-main', 'stab-main']) {
-      const exported = await evalCode(compileTrackForExport(doc, id).code);
-      const liveHits = fingerprint(onsets(live, MAIN_START_CYCLE, end, id));
-      const exportHits = fingerprint(onsets(exported, MAIN_START_CYCLE, end, id));
-      expect(liveHits.length).toBeGreaterThan(0);
-      expect(exportHits).toEqual(liveHits);
+    const parts = [
+      { stageId: 'main', start: MAIN_START_CYCLE, ids: ['hat-main', 'kick-main', 'acid-main', 'bass-main'] },
+      { stageId: 'main-2', start: MAIN_2_START_CYCLE, ids: ['hat-main', 'kick-main', 'acid-main', 'stab-main'] },
+    ];
+    for (const part of parts) {
+      const live = await evalCode(compileStageForLive(doc, part.stageId, part.start).code);
+      const end = part.start + MAIN_BARS;
+      for (const id of part.ids) {
+        const exported = await evalCode(compileTrackForExport(doc, id).code);
+        const liveHits = fingerprint(onsets(live, part.start, end, id));
+        const exportHits = fingerprint(onsets(exported, part.start, end, id));
+        expect(liveHits.length).toBeGreaterThan(0);
+        expect(exportHits).toEqual(liveHits);
+      }
     }
   });
 

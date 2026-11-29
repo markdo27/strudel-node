@@ -30,6 +30,13 @@ function berlin(): PatchDocument {
   return rig.build();
 }
 
+/** Cable ids are positional, so tests look a cable up by its two ends. */
+function edgeBetween(doc: PatchDocument, source: string, target: string): string {
+  const edge = doc.edges.find((e) => e.source === source && e.target === target);
+  if (!edge) throw new Error(`No cable ${source} -> ${target}`);
+  return edge.id;
+}
+
 function withFreeFx(doc: PatchDocument, id = 'fx-free'): PatchDocument {
   const template = doc.nodes.find((n) => n.id === 'fx-delay') as FxNode;
   const free: FxNode = { ...template, id, position: { x: 300, y: 900 } };
@@ -77,14 +84,25 @@ describe('collectBranch', () => {
 
   it('reveals the chain around a hovered FX card without crossing into sibling sounds', () => {
     const branch = collectBranch(doc, topology, 'fx-riser');
-    expect([...branch.nodeIds].sort()).toEqual(['acid-main', 'build', 'fx-riser']);
-    expect([...branch.edgeIds].sort()).toEqual(['edge-10', 'edge-9']);
+    expect([...branch.nodeIds].sort()).toEqual(['acid-main', 'build', 'build-2', 'fx-riser']);
+    const expected = [
+      edgeBetween(doc, 'acid-main', 'fx-riser'),
+      edgeBetween(doc, 'fx-riser', 'build'),
+      edgeBetween(doc, 'fx-riser', 'build-2'),
+    ];
+    expect([...branch.edgeIds].sort()).toEqual(expected.sort());
   });
 
   it('follows a sound through every FX it feeds down to the stages', () => {
     const branch = collectBranch(doc, topology, 'acid-main');
-    expect([...branch.nodeIds].sort()).toEqual(['acid-main', 'build', 'fx-delay', 'fx-riser', 'main']);
-    expect([...branch.edgeIds].sort()).toEqual(['edge-10', 'edge-11', 'edge-12', 'edge-9']);
+    const fxIds = ['fx-acid-muffle', 'fx-delay', 'fx-riser'];
+    const stages = ['intro', 'build', 'main', 'break', 'build-2', 'main-2', 'outro'];
+    expect([...branch.nodeIds].sort()).toEqual(['acid-main', ...fxIds, ...stages].sort());
+    const expected = doc.edges
+      .filter((e) => e.source === 'acid-main' || fxIds.includes(e.source))
+      .map((e) => e.id);
+    expect(expected).toHaveLength(10);
+    expect([...branch.edgeIds].sort()).toEqual(expected.sort());
   });
 
   it('returns only itself for the master and nothing for an unknown id', () => {
@@ -158,11 +176,12 @@ describe('drag-to-splice an FX card already on the canvas', () => {
   it('rewires source -> target into source -> fx -> target without touching the input', () => {
     const doc = withFreeFx(berlin());
     const before = structuredClone(doc);
-    const plan = planExistingFxSplice(doc, 'edge-7', 'fx-free');
+    const hatToMain = edgeBetween(doc, 'hat-main', 'main');
+    const plan = planExistingFxSplice(doc, hatToMain, 'fx-free');
     expect(plan.ok).toBe(true);
     if (!plan.ok) return;
     const pairs = plan.doc.edges.map((e) => `${e.source}>${e.target}`);
-    expect(plan.doc.edges.some((e) => e.id === 'edge-7')).toBe(false);
+    expect(plan.doc.edges.some((e) => e.id === hatToMain)).toBe(false);
     expect(pairs).toContain('hat-main>fx-free');
     expect(pairs).toContain('fx-free>main');
     expect(new Set(plan.doc.edges.map((e) => e.id)).size).toBe(plan.doc.edges.length);
@@ -173,7 +192,7 @@ describe('drag-to-splice an FX card already on the canvas', () => {
     const doc = withFreeFx(berlin());
     const missing = planExistingFxSplice(doc, 'edge-404', 'fx-free');
     expect(missing).toEqual({ ok: false, reason: 'That cable is no longer there.' });
-    const wired = planExistingFxSplice(doc, 'edge-7', 'fx-hall');
+    const wired = planExistingFxSplice(doc, edgeBetween(doc, 'hat-main', 'main'), 'fx-hall');
     expect(wired.ok).toBe(false);
   });
 });
@@ -234,8 +253,12 @@ describe('flow graph', () => {
   it('draws only cables, none into a stage, plus display cables into master, flagged active, hovered, selected and splice target', () => {
     const doc = berlin();
     const stageIds = new Set(doc.nodes.filter((n) => n.kind === 'stage').map((n) => n.id));
+    const kickRumble = edgeBetween(doc, 'kick-main', 'fx-rumble');
+    const acidRiser = edgeBetween(doc, 'acid-main', 'fx-riser');
+    const acidDelay = edgeBetween(doc, 'acid-main', 'fx-delay');
+    const padHall = edgeBetween(doc, 'pad-main', 'fx-hall');
     const edges = buildFlowEdges(
-      flowInput(doc, { hoveredNodeId: 'pad-main', selectedEdgeId: 'edge-11', spliceEdgeId: 'edge-9' }),
+      flowInput(doc, { hoveredNodeId: 'pad-main', selectedEdgeId: acidDelay, spliceEdgeId: acidRiser }),
     );
     expect(edges.every((e) => e.type === 'cable' && !stageIds.has(e.target))).toBe(true);
     const display = edges.filter((e) => e.data?.virtual);
@@ -247,13 +270,16 @@ describe('flow graph', () => {
       if (!edge || edge.type !== 'cable' || !edge.data) throw new Error(`cable ${id} missing`);
       return edge;
     };
-    expect(real.map((e) => e.id).sort()).toEqual(['edge-1', 'edge-11', 'edge-13', 'edge-19', 'edge-9']);
-    expect(cable('edge-1').data?.active).toBe(true);
-    expect(cable('edge-13').data?.active).toBe(true);
-    expect(cable('edge-9').data?.active).toBe(false);
-    expect(cable('edge-13').data?.hovered).toBe(true);
-    expect(cable('edge-11').selected).toBe(true);
-    expect(cable('edge-9').data?.spliceTarget).toBe(true);
+    const soundToFx = doc.edges
+      .filter((e) => !stageIds.has(e.target) && e.target !== 'master')
+      .map((e) => e.id);
+    expect(real.map((e) => e.id).sort()).toEqual(soundToFx.sort());
+    expect(cable(kickRumble).data?.active).toBe(true);
+    expect(cable(padHall).data?.active).toBe(true);
+    expect(cable(acidRiser).data?.active).toBe(false);
+    expect(cable(padHall).data?.hovered).toBe(true);
+    expect(cable(acidDelay).selected).toBe(true);
+    expect(cable(acidRiser).data?.spliceTarget).toBe(true);
   });
 
   it('hands back the same objects when nothing changed, and new ones only for what moved', () => {

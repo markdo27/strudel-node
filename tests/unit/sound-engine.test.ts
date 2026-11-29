@@ -237,9 +237,9 @@ describe('stage energy', () => {
     expect(voiceLines(code, 'roll-main')).not.toContain('.velocity(');
   });
 
-  it('BREAK lifts its voices and MAIN plays them as they are', () => {
+  it('BREAK dips its voices and MAIN plays them as they are', () => {
     const doc = atUnity(rig('berlin-warehouse'));
-    expect(compileStageForLive(doc, 'break').code).toContain('.velocity(1.8)');
+    expect(compileStageForLive(doc, 'break').code).toContain('.velocity(0.65)');
     expect(compileStageForLive(doc, 'main').code).not.toContain('.velocity(');
   });
 });

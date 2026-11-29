@@ -14,6 +14,7 @@ import { resolveFocusStageId } from './highlight';
 export function PartStrip() {
   const doc = usePatchStore((s) => s.doc);
   const snapshot = useTransportSnapshot();
+  const split = useViewStore((s) => s.view === 'split');
   const focusStageId = resolveFocusStageId(snapshot.playing, snapshot.currentStageId, doc.transport.activeStageId);
   const { spans } = stageSpans(doc);
 
@@ -37,14 +38,17 @@ export function PartStrip() {
           {span.label}
         </button>
       ))}
-      <button
-        type="button"
-        className="btn part-strip-arrange"
-        title={PART_STRIP_LABELS.arrangeTitle}
-        onClick={() => useViewStore.getState().setView('tracks')}
-      >
-        {PART_STRIP_LABELS.arrange}
-      </button>
+      {/* SPLIT shows TRACKS right next to the canvas already. */}
+      {split ? null : (
+        <button
+          type="button"
+          className="btn part-strip-arrange"
+          title={PART_STRIP_LABELS.arrangeTitle}
+          onClick={() => useViewStore.getState().setView('tracks')}
+        >
+          {PART_STRIP_LABELS.arrange}
+        </button>
+      )}
     </div>
   );
 }

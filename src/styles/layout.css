@@ -1,0 +1,144 @@
+/* Studio layout: the column right of the drawer, SPLIT panes, dividers, the CODE dock. */
+
+/* A grid item sizes to its content by default: long code lines would widen the whole app. */
+.workspace {
+  min-width: 0;
+}
+
+.studio-main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ---------- SPLIT ---------- */
+
+.split-view {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+.split-pane {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.split-pane-sound {
+  flex: 0 0 50%;
+}
+
+.split-pane-tracks {
+  flex: 1 1 0;
+}
+
+/* The TRACKS pane shows the guide; a second copy over the narrow canvas would crowd its toolbar. */
+.split-pane-sound .toolbar-guide {
+  visibility: hidden;
+}
+
+/* ---------- Dividers ---------- */
+
+.resize-handle {
+  position: relative;
+  z-index: 5;
+  flex: none;
+  background: var(--line);
+  touch-action: none;
+  outline: none;
+  transition: background 0.12s ease;
+}
+
+/* A wider invisible grab area than the 1px line it draws. */
+.resize-handle::after {
+  content: '';
+  position: absolute;
+}
+
+.resize-handle-x {
+  width: 1px;
+  cursor: col-resize;
+}
+
+.resize-handle-x::after {
+  inset: 0 -5px;
+}
+
+.resize-handle-y {
+  height: 1px;
+  cursor: row-resize;
+}
+
+.resize-handle-y::after {
+  inset: -5px 0;
+}
+
+.resize-handle:hover,
+.resize-handle:active {
+  background: var(--accent-border);
+}
+
+.resize-handle:focus-visible {
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* ---------- TRACKS in a narrow pane ---------- */
+
+.tracks-screen.is-compact .tracks-toolbar {
+  gap: 10px;
+  padding: 6px 12px;
+}
+
+.tracks-screen.is-compact .sg-tag,
+.tracks-screen.is-compact .tracks-hint {
+  display: none;
+}
+
+.tracks-screen.is-compact .tracks-scroll {
+  padding: 0 12px 24px 0;
+}
+
+.tracks-screen.is-compact .track-corner,
+.tracks-screen.is-compact .track-row-head {
+  padding-left: 12px;
+}
+
+.tracks-screen.is-compact .level-input {
+  /* A shorter fader leaves the sound names readable in the narrow pane. */
+  width: 30px;
+}
+
+.tracks-screen.is-compact .track-row-head {
+  /* Rows scroll sideways under the names, so the names need a solid back. */
+  background: var(--canvas);
+}
+
+/* ---------- CODE dock ---------- */
+
+.code-dock {
+  position: relative;
+  flex: none;
+  min-height: 0;
+  z-index: 6;
+}
+
+.code-panel-loading {
+  height: 140px;
+  padding: 14px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-3);
+  font: 10px var(--mono);
+  letter-spacing: 0.08em;
+}
+
+.code-toggle.has-custom:not(.active) {
+  border-color: var(--accent-border);
+  color: var(--accent);
+}

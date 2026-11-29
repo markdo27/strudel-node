@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { usePatchStore } from '../store/usePatchStore';
 import { audioPausedWhilePlaying, useAudioContextState } from './audio-paused';
+import { CodeButton } from './code/CodeButton';
 import { releaseFocusAfterPointerClick } from './keyboard';
 import { togglePlayback } from './playback';
 import { SetMenu } from './SetMenu';
@@ -124,7 +125,7 @@ function UndoRedo() {
   );
 }
 
-/** Top bar: screens, play, tempo, key, groove, where the song is, the SET menu, undo and export. */
+/** Top bar: screens, play, tempo, key, groove, where the song is, CODE, the SET menu, undo and export. */
 export function TransportBar({ actions }: TransportBarProps) {
   return (
     <header className="transport">
@@ -145,6 +146,7 @@ export function TransportBar({ actions }: TransportBarProps) {
       <ClockReadout />
       <div className="transport-spacer" />
       <div className="transport-group">
+        <CodeButton />
         <SetMenu />
         <UndoRedo />
         {actions}

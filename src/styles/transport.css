@@ -275,10 +275,9 @@
   font-size: 9px;
 }
 
+/* Rendered on <body> with fixed coordinates from the button: the scrolling top bar cannot clip it. */
 .set-menu-list {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
+  position: fixed;
   z-index: 60;
   min-width: 230px;
   display: flex;

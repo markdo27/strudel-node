@@ -105,6 +105,17 @@ function useFocusRequestedNode(): void {
   }, [fitView, focusNodeId]);
 }
 
+/** Fit every card when asked: entering SPLIT, moving its divider, or the CODE panel resizing the canvas. */
+function useFitOnRequest(): void {
+  const { fitView } = useReactFlow();
+  const fitRequest = useViewStore((s) => s.fitRequest);
+  const firstRequest = useRef(fitRequest);
+  useEffect(() => {
+    if (fitRequest === firstRequest.current) return;
+    void fitView({ ...FIT_VIEW_OPTIONS, duration: FIT_VIEW_DURATION_MS });
+  }, [fitView, fitRequest]);
+}
+
 /** Re-frame the canvas whenever a different rig is loaded. */
 function useRefitOnRigChange(rigName: string): void {
   const { fitView } = useReactFlow();
@@ -151,6 +162,7 @@ function CanvasStageInner() {
   useRefitOnRigChange(doc.meta.name);
   useDeepPanelPush(doc, measured);
   useFocusRequestedNode();
+  useFitOnRequest();
 
   const { nodes, edges } = useFlowGraph({
     doc,

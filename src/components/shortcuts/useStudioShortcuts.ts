@@ -3,7 +3,7 @@ import { hasOpenModal } from '../keyboard';
 import { runStudioKey } from './run-studio-key';
 import { resolveStudioKey } from './studio-keys';
 
-/** 1-9, arrows, M, S, V and "?" anywhere in the studio, unless a dialog or a text box has the keys. */
+/** 1-9, arrows, M, S, V, B, C and "?" anywhere in the studio, unless a dialog or a text box has the keys. */
 export function useStudioShortcuts(): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

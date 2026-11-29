@@ -7,10 +7,12 @@ export type StudioKeyAction =
   | { kind: 'mute' }
   | { kind: 'solo' }
   | { kind: 'view' }
+  | { kind: 'split' }
+  | { kind: 'code' }
   | { kind: 'help' };
 
 /** A focused card on the SOUND canvas moves with the arrow keys, so arrows stay its own there. */
-const ARROW_OWNER_SELECTOR = '.react-flow__node, [role="slider"], [role="grid"], [role="menu"]';
+const ARROW_OWNER_SELECTOR = '.react-flow__node, [role="slider"], [role="separator"], [role="grid"], [role="menu"]';
 
 function ownsArrows(target: EventTarget | null): boolean {
   if (isControlTarget(target)) return true;
@@ -28,6 +30,8 @@ const LETTER_ACTIONS: Readonly<Record<string, StudioKeyAction>> = {
   m: { kind: 'mute' },
   s: { kind: 'solo' },
   v: { kind: 'view' },
+  b: { kind: 'split' },
+  c: { kind: 'code' },
 };
 
 /**

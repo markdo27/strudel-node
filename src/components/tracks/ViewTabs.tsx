@@ -4,19 +4,28 @@ import { VIEW_LABELS as L } from './tracks-labels';
 
 const TABS: readonly { view: StudioView; label: string; title: string }[] = [
   { view: 'tracks', label: L.tracks, title: L.tracksTitle },
+  { view: 'split', label: L.split, title: L.splitTitle },
   { view: 'sound', label: L.sound, title: L.soundTitle },
 ];
 
-/** Switches between the song structure (TRACKS) and the sound shaping canvas (SOUND). */
+const TAB_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End']);
+
+function nextTabIndex(key: string, index: number): number {
+  if (key === 'Home') return 0;
+  if (key === 'End') return TABS.length - 1;
+  return (index + (key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length;
+}
+
+/** Arrow keys walk the tabs and wrap; Home and End jump to the ends. */
 function onTabKey(event: KeyboardEvent<HTMLDivElement>, view: StudioView): void {
-  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  if (!TAB_KEYS.has(event.key)) return;
   event.preventDefault();
-  const index = TABS.findIndex((tab) => tab.view === view);
-  const next = TABS[(index + (event.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length];
+  const next = TABS[nextTabIndex(event.key, TABS.findIndex((tab) => tab.view === view))];
   useViewStore.getState().setView(next.view);
   document.getElementById(`view-tab-${next.view}`)?.focus();
 }
 
+/** Switches between the song structure (TRACKS), both side by side (SPLIT) and the card canvas (SOUND). */
 export function ViewTabs() {
   const view = useViewStore((s) => s.view);
   return (

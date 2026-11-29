@@ -44,12 +44,16 @@ test('TRACKS arranges the song, SOUND shapes it, and both stay in step', async (
     await expect(more).toBeFocused();
   }
 
-  // Arrow keys move between the two screen tabs.
+  // Arrow keys move along the screen tabs: TRACKS, SPLIT, SOUND.
+  const splitTab = page.getByRole('tab', { name: 'SPLIT', exact: true });
   await tracksTab.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(splitTab).toBeFocused();
+  await expect(splitTab).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('ArrowRight');
   await expect(soundTab).toBeFocused();
   await expect(soundTab).toHaveAttribute('aria-selected', 'true');
-  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Home');
   await expect(tracksTab).toHaveAttribute('aria-selected', 'true');
 
   // A row name opens SOUND on that card.

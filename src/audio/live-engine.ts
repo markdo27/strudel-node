@@ -13,6 +13,7 @@ import { analyzeTopology } from '../model/topology';
 import { TECHNO_SAMPLE_BASE_URL, TECHNO_SAMPLE_MAP } from '../presets/sample-manifest';
 import { getPresetById } from '../presets/sound-presets';
 import { createAudioContextNow, loadStrudelBundle, type StrudelBundle } from './audio-boot';
+import { codeOverrides, withCodeOverride } from './code-override';
 import { assertLiveAudioAvailable } from './audio-session';
 import { createContextStateWatcher, type LiveContextState } from './context-state';
 import { createFxAudioGraph, type FxAudioGraph } from './fx-graph';
@@ -255,7 +256,9 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
   let pendingTransition: PendingPatternTransition | null = null;
   let prearmedTransition: PrearmedStageTransition | null = null;
   // Pre-arm runs every frame in the lead window: compile each upcoming Stage once per document.
-  const compileStageCached = createStagePlanCache();
+  const compileStageCached = withCodeOverride(createStagePlanCache(), codeOverrides);
+  // CODE panel: a part with custom code plays that code instead of its nodes.
+  const compileLive = withCodeOverride(compileStageForLive, codeOverrides);
   let prearmEpoch = 0;
   let prearmInFlightKey = '';
   let lastFrameAudioTime = -1;
@@ -483,7 +486,7 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
     stageId: string,
     stageEntryCycle: number,
   ): Promise<{ code: string; pattern: StrudelPattern }> => {
-    const plan = compileStageForLive(doc, stageId, stageEntryCycle);
+    const plan = compileLive(doc, stageId, stageEntryCycle);
     if (plan.isSilent || plan.code === 'silence') {
       return { code: 'silence', pattern: bundle.core.silence };
     }
@@ -756,7 +759,7 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
   const schedulePatternCompile = (doc: PatchDocument): void => {
     if (!playing || !sequencer) return;
     const state = sequencer.getState();
-    const previewPlan = compileStageForLive(doc, state.currentStageId, state.stageEntryCycle);
+    const previewPlan = compileLive(doc, state.currentStageId, state.stageEntryCycle);
     if (previewPlan.code === lastCommittedCode && pendingDebounceTimer === null) {
       return;
     }
@@ -774,6 +777,9 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
       );
     }, PATTERN_EDIT_DEBOUNCE_MS);
   };
+  const unsubscribeCodeOverrides = codeOverrides.subscribe(() => {
+    if (currentDoc) schedulePatternCompile(currentDoc);
+  });
 
   const handleHapTrigger = (
     bundle: StrudelBundle,
@@ -1393,6 +1399,7 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
       visualListeners.clear();
       errorListeners.clear();
       contextWatcher.dispose();
+      unsubscribeCodeOverrides();
 
       releaseAudioGraph();
 

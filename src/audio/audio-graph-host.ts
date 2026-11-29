@@ -128,7 +128,7 @@ export function createAudioGraphHost(deps: AudioGraphHostDeps): AudioGraphHost {
       masterBus = createMasterBus(audio, audio.destination);
     }
     if (!fxGraph) {
-      fxGraph = createFxAudioGraph(audio, masterBus.input);
+      fxGraph = createFxAudioGraph(audio, masterBus.input, { enableSoundMeters: true });
     }
     if (!previewGate) {
       previewGate = audio.createGain();

@@ -80,11 +80,11 @@ export function errorText(err: unknown): string {
 
 interface MeterRecords {
   readonly pulses: Readonly<Record<string, number>>;
-  readonly levels: Readonly<Record<string, number>>;
 }
 
 /** One UI frame while playing. Pulses and levels are copied, so listeners may keep them. */
-export function playingFrame(tick: SequencerTickResult, meters: MeterRecords, masterLevels: MasterLevels): LiveVisualFrame {
+export function playingFrame(tick: SequencerTickResult, meters: MeterRecords, masterLevels: MasterLevels,
+  soundLevels: Readonly<Record<string, number>>): LiveVisualFrame {
   return {
     playing: true,
     currentStageId: tick.currentStageId,
@@ -95,7 +95,7 @@ export function playingFrame(tick: SequencerTickResult, meters: MeterRecords, ma
     step16: tick.step16,
     stageProgress01: tick.stageProgress01,
     activeVoicePulses: { ...meters.pulses },
-    levels: { ...meters.levels },
+    levels: { ...soundLevels },
     masterLevels,
   };
 }

@@ -1,6 +1,6 @@
 # Strudel Node Studio
 
-A browser instrument for making and arranging techno. It has two screens: **TRACKS** shows the song as a grid of sounds and parts, and **SOUND** is a canvas of connected sound and effect cards where you shape how each one sounds. Strudel handles the patterns; a WebAudio graph handles live effects. The playing surface has no code editor.
+A browser instrument for making and arranging techno. **TRACKS** shows the song as a grid of sounds and parts, **SOUND** is a canvas of sound and effect cards, and **SPLIT** puts them side by side. Strudel handles patterns; a WebAudio graph handles live effects. The optional **CODE** panel lets experienced users edit patterns.
 
 ## Run locally
 
@@ -19,9 +19,19 @@ Open the address Vite prints in a desktop browser. Audio starts only after press
 2. On **SOUND**, use the preset drawer to audition sounds, add cards and insert effects onto cables. Wiring a sound into an effect keeps it in the same parts of the song.
 3. On **TRACKS**, click a cell to put a sound in a part (INTRO, BUILD, MAIN, BREAK, OUTRO). The ▾ menu picks the version: clean, or through one of its effects. Part headers launch on the next bar, change length and reorder. Click a sound's name to open it on SOUND.
 4. Change the compact musical controls, edit the visual steps, or open **Deep** for more control. **Inspire** makes a constrained variation.
-5. Use **LOOP STAGE** to jam one section or **FLOW SONG** to move through the arrangement.
+5. Use **LOOP** to jam one section or **SONG** to move through the arrangement.
 
 Space plays or stops from the canvas. Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z redoes, and Delete removes the selected card or cable. Form controls keep their normal keyboard behavior.
+
+## Levels, track order and MIDI controllers
+
+Track meters measure stereo PCM sample peaks after the sound's volume, mute/solo and sidechain, before shared FX and the master bus. They are not estimates from scheduled notes. Hover for dBFS; red indicates a sample peak above 0 dBFS at this point. They do not measure inter-sample true peaks or include downstream shared FX tails. The separate flashing dots still show note triggers.
+
+Drag the grip beside a track name to reorder rows. With the grip focused, Up/Down moves it by one row. Order is included in undo/redo, autosave, project JSON and share links; it does not change sound routing or node positions. Older projects keep their existing row order.
+
+Open **MIDI**, click **Connect MIDI**, choose an input and a target, then click **LEARN** and move a hardware control. Use a CC knob or fader for continuous controls, and a key, pad or CC button for mute/solo, transport and part launch. Click the normal **PLAY** button once to unlock browser audio before starting from MIDI. Closing the panel keeps the connection active; **Disconnect MIDI** releases it. Mappings are stored in this browser, separately from shared projects.
+
+Web MIDI needs a supporting browser and HTTPS (localhost also works). Access is requested only when Connect MIDI is pressed, without SysEx. Unavailable devices, permission denial and unplugged controllers are shown in the panel. This is MIDI controller input, not MIDI clock sync, external MIDI output or recording keyboard notes into a pattern.
 
 ## Save and move to Ableton
 

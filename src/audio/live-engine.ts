@@ -497,7 +497,7 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
     const dt = lastFrameAudioTime >= 0 ? Math.max(0, Math.min(0.1, nowSec - lastFrameAudioTime)) : 0.016;
     lastFrameAudioTime = nowSec;
     meters.update(nowSec, dt);
-    emitVisualFrame(playingFrame(tick, meters, masterBus.readLevels()));
+    emitVisualFrame(playingFrame(tick, meters, masterBus.readLevels(), graph.fxGraph?.readSoundLevels(dt) ?? {}));
   };
 
   const clock = createTransportClock({ onAudioTick: () => void stepAudio(), onVisualFrame: stepVisual });
@@ -531,6 +531,7 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
     lastFrameAudioTime = -1;
     chop.reset();
     meters.clear();
+    graph.fxGraph?.resetSoundLevels();
     hapTrigger.reset();
 
     if (emitStoppedFrame) {
@@ -700,7 +701,7 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
         clearDebounceTimer();
         clearPrearmedTransition();
         void commitPatternFromDoc(doc, tick.currentStageId, tick.stageEntryCycle, 'instant');
-        emitVisualFrame(playingFrame(tick, meters, masterBus.readLevels()));
+        emitVisualFrame(playingFrame(tick, meters, masterBus.readLevels(), graph.fxGraph.soundLevels));
       } else {
         schedulePatternCompile(doc);
       }
@@ -774,7 +775,7 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
     },
 
     getVoiceLevels(): Readonly<Record<string, number>> {
-      return meters.levels;
+      return graph.fxGraph?.soundLevels ?? {};
     },
 
     dispose(): void {

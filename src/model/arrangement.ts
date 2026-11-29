@@ -1,4 +1,5 @@
 import type { FxNode, PatchDocument, SoundNode, StageNode, StudioEdge, StudioNode } from './schema';
+import { orderTrackRows } from './track-order';
 
 /**
  * The TRACKS screen reads the patch as a song grid: one row per sound, one column per stage.
@@ -136,7 +137,7 @@ export function listTrackRows(doc: PatchDocument): TrackRow[] {
       return (fx?.kind === 'fx' && fx.fxType === 'filterRiser') || feedsAnyStage(row.versions, doc, nodes);
     });
 
-  return [...soundRows, ...fxRows];
+  return orderTrackRows([...soundRows, ...fxRows], doc.trackOrder);
 }
 
 /** Which of the row's versions play in this stage right now. */

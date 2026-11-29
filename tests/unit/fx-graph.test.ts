@@ -341,6 +341,10 @@ class MockAudioContext {
     return node as unknown as AnalyserNode;
   }
 
+  createChannelSplitter(): ChannelSplitterNode {
+    return new MockAudioNode(this, this.nextId++, 'splitter') as unknown as ChannelSplitterNode;
+  }
+
   asBaseAudioContext(): BaseAudioContext {
     return this as unknown as BaseAudioContext;
   }
@@ -530,6 +534,43 @@ function makeDoc(
 }
 
 describe('mixed AUTO SEND dry routing', () => {
+  it('taps sound PCM after mute and sidechain with matching Stage gates, only when enabled', () => {
+    const ctx = new MockAudioContext();
+    const doc = makeDoc([makeAcid(), makeStage('main'), makeStage('break'), makeMaster()], [
+      { id: 'acid-main', source: 'acid', target: 'main' },
+    ], { activeStageId: 'main' });
+    const graph = createFxAudioGraph(ctx.asBaseAudioContext(), ctx.destination as unknown as AudioNode,
+      { enableSoundMeters: true });
+    graph.syncTopology(doc, analyzeTopology(doc));
+    expect(ctx.analysers).toHaveLength(2);
+    const orbit = graph.getOrbitInput(2) as unknown as MockAudioNode;
+    expect(dryTransfer(orbit, ctx.analysers[0], 0)).toBeCloseTo(1);
+    expect(dryTransfer(orbit, ctx.destination, 0)).toBeCloseTo(1);
+    graph.triggerSidechain(1, 120);
+    expect(dryTransfer(orbit, ctx.analysers[0], 1.006)).toBeCloseTo(0.4);
+    graph.setActiveStageGate('break', 2);
+    expect(dryTransfer(orbit, ctx.analysers[0], 3)).toBe(0);
+    graph.setActiveStageGate('main', 4);
+    const muted = { ...doc, nodes: doc.nodes.map((n) => n.id === 'acid' ? { ...n, muted: true } : n) };
+    graph.applyMixState(muted, 120, 5);
+    expect(dryTransfer(orbit, ctx.analysers[0], 6)).toBe(0);
+    ctx.analysers[1].testWaveform = new Float32Array([0.75]);
+    expect(graph.readSoundLevels(0.016).acid).toBe(0.75);
+    graph.resetSoundLevels();
+    expect(graph.soundLevels.acid).toBe(0);
+    graph.syncTopology({ ...doc, edges: [] }, analyzeTopology({ ...doc, edges: [] }));
+    expect(graph.soundLevels).toEqual({});
+    expect(ctx.analysers.every((a) => a.disconnectCalls === 1)).toBe(true);
+    graph.dispose();
+
+    const offlineCtx = new MockAudioContext();
+    const offline = createFxAudioGraph(offlineCtx.asBaseAudioContext(), offlineCtx.destination as unknown as AudioNode);
+    offline.syncTopology(doc, analyzeTopology(doc));
+    expect(offlineCtx.analysers).toHaveLength(0);
+    expect(offline.readSoundLevels(0.016)).toEqual({});
+    offline.dispose();
+  });
+
   it('keeps Kick dry once and Acid inline when both feed the same delay', () => {
     const ctx = new MockAudioContext();
     const graph = createFxAudioGraph(ctx.asBaseAudioContext(), ctx.destination as unknown as AudioNode);

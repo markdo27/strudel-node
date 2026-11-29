@@ -36,17 +36,23 @@ import {
   type FxInstance,
 } from './fx-shared';
 import { createTapeDelayFxInstance } from './fx-tape-delay';
+import { createSoundMeters } from './sound-meters';
 
 export { computeAutoSendDryGain } from './fx-shared';
 
 export interface FxGraphOptions {
   bakeSidechain?: boolean;
+  /** Live PCM metering only; offline graphs do not create analyser nodes. */
+  enableSoundMeters?: boolean;
 }
 
 export interface FxAudioGraph {
   readonly ctx: BaseAudioContext;
   syncTopology(doc: PatchDocument, topology: TopologyAnalysis): void;
   getOrbitInput(orbitId: number): GainNode;
+  readonly soundLevels: Readonly<Record<string, number>>;
+  readSoundLevels(dt: number): Readonly<Record<string, number>>;
+  resetSoundLevels(): void;
   updateFxParam(fxNodeId: string, params: FxNode['params'], bpm: number, atTime?: number): void;
   updateSoundParams(node: SoundNode, atTime?: number): void;
   /** Ramp mute, solo and FX bypass to the document's flags without rebuilding the graph. */
@@ -811,6 +817,8 @@ export function createFxAudioGraph(
   options?: FxGraphOptions,
 ): FxAudioGraph {
   const bakeSidechain = options?.bakeSidechain !== false;
+  const meters = options?.enableSoundMeters ? createSoundMeters(ctx) : null;
+  const noLevels: Readonly<Record<string, number>> = {};
   const orbitInputs = new Map<number, GainNode>();
   const soundBuses = new Map<string, SoundBusEntry>();
   const fxInstances = new Map<string, FxInstance>();
@@ -835,6 +843,7 @@ export function createFxAudioGraph(
   };
 
   const teardownInternal = (): void => {
+    meters?.clear();
     for (const orbitNode of orbitInputs.values()) {
       safeDisconnect(orbitNode);
     }
@@ -976,6 +985,15 @@ export function createFxAudioGraph(
         muteGain,
         output: muteGain,
       });
+      if (meters) {
+        // The meter has the same Stage timing as the audible routes, including pre-armed
+        // changes. Splitting channels avoids mono cancellation of wide/anti-phase sounds.
+        const stages = new Set(stageIds.filter((id) =>
+          (topology.pathsByStage[id] ?? []).some((path) => path.soundNodeId === sound.id)));
+        const tapGate = gates.add(`meter:${sound.id}`, createStereoGain(ctx, 0), stages, desiredActive);
+        muteGain.connect(tapGate);
+        meters.attach(sound.id, tapGate);
+      }
     }
 
     // Create FX instances (once per FX node ID, even with fan-in)
@@ -1256,6 +1274,9 @@ export function createFxAudioGraph(
     ctx,
     syncTopology,
     getOrbitInput,
+    get soundLevels() { return meters?.levels ?? noLevels; },
+    readSoundLevels: (dt) => meters?.read(dt) ?? noLevels,
+    resetSoundLevels: () => meters?.reset(),
     updateFxParam,
     updateSoundParams,
     applyMixState,

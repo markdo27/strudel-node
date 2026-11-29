@@ -21,6 +21,9 @@ export const TRACKS_LABELS = {
   emptyArrow: '←',
   totalBars: (bars: number) => `${bars} BARS IN THE SONG`,
   openRow: (name: string) => `Open ${name} in SOUND`,
+  reorderRow: (name: string) => `Reorder ${name}`,
+  reorderHint: 'Drag to reorder tracks, or focus here and press Arrow Up or Arrow Down',
+  reordered: (name: string, position: number, total: number) => `${name} moved to track ${position} of ${total}`,
   fxTag: 'FX',
   fxRowTitle: 'An FX card that makes sound on its own',
   mute: 'M',
@@ -64,6 +67,8 @@ export const TRACKS_LABELS = {
 export const LEVEL_LABELS = {
   title: (name: string) => `Volume of ${name}`,
   resetHint: 'Double-click for the normal level',
+  meter: (db: string) => `Measured stereo peak: ${db} dBFS. Before FX and master.`,
+  clipping: ' Above 0 dBFS.',
 } as const;
 
 export const PART_STRIP_LABELS = {

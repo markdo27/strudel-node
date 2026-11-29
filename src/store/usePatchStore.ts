@@ -15,7 +15,8 @@ import {
 import { planExistingFxSplice } from '../model/splice-plan';
 import { clampBpm } from '../model/tempo';
 import { clampSoundLevel } from '../model/sound-level';
-import { setCellTaps } from '../model/arrangement';
+import { listTrackRows, setCellTaps } from '../model/arrangement';
+import { cleanTrackOrder, moveTrackOrder } from '../model/track-order';
 import { routeStagesThroughFx } from '../model/fx-insert';
 import { canConnect } from '../model/topology';
 import { mutateSoundNode } from '../presets/inspire';
@@ -110,6 +111,8 @@ export interface PatchStoreState {
   updateStageBars: (stageId: string, bars: StageBars) => void;
   /** TRACKS grid: exactly these versions of a row play in the stage. One undo step. */
   setTrackCell: (rowId: string, stageId: string, tapIds: readonly string[]) => void;
+  /** Move a visible track to another row's position, keeping all voices and routing intact. */
+  moveTrack: (rowId: string, targetId: string) => void;
 
   setSelectedNode: (nodeId: string | null) => void;
   setSelectedNodes: (nodeIds: readonly string[]) => void;
@@ -254,7 +257,7 @@ function makeToast(kind: StudioToast['kind'], text: string): StudioToast {
 export const usePatchStore = create<PatchStoreState>()((set, get) => {
   const commitDoc = (nextDoc: PatchDocument, recordHistory = true, extra?: Partial<PatchStoreState>) => {
     set((state) => ({
-      doc: nextDoc,
+      doc: cleanTrackOrder(nextDoc),
       past: recordHistory ? pushHistory(state.past, state.doc) : state.past,
       future: recordHistory ? [] : state.future,
       ...extra,
@@ -871,6 +874,12 @@ export const usePatchStore = create<PatchStoreState>()((set, get) => {
       const { doc } = get();
       const next = setStageBarsInDoc(doc, stageId, bars);
       if (next !== doc) commitDoc(next, true);
+    },
+
+    moveTrack: (rowId, targetId) => {
+      const { doc } = get();
+      const trackOrder = moveTrackOrder(listTrackRows(doc).map((row) => row.id), rowId, targetId);
+      if (trackOrder) commitDoc({ ...doc, trackOrder }, true);
     },
 
     setTrackCell: (rowId, stageId, tapIds) => {

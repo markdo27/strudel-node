@@ -1,0 +1,17 @@
+export const MIDI_LABELS = {
+  title: 'MIDI controllers', closeTitle: 'Close MIDI controllers', close: 'CLOSE',
+  note: 'Map knobs and pads to sound, effects, volume, mute, solo, playback or song parts.',
+  connecting: 'Connecting MIDI…', connect: 'Connect MIDI', input: 'MIDI input',
+  selectInput: 'Select an input', noInputs: 'No MIDI inputs connected', disconnect: 'Disconnect MIDI',
+  cancelConnection: 'Cancel connection', connectHint: 'Connect a MIDI controller, then select its input.',
+  target: 'Learn target', cancelLearn: 'Cancel learn', learn: 'LEARN',
+  learnContinuous: 'Move a CC knob or fader to assign this control.',
+  learnButton: 'Press a pad or move a CC control to assign it.',
+  mappings: 'MIDI mappings', unavailableTarget: 'Unavailable track or part', remove: 'REMOVE',
+  removeTitle: (label: string | undefined) => `Remove mapping ${label}`,
+  setup: 'Controller setup',
+  setupLearn: 'Choose a target, click LEARN, then move its knob or press its pad. One control maps to one target. Use absolute 7-bit CC knobs for sound, effects and volume, and momentary pads for buttons.',
+  setupAudio: 'Click PLAY once to unlock browser audio before using MIDI Play. Mappings stay in this browser; they are not included in project downloads. Replaced or deleted tracks stay inactive.',
+  setupScope: 'This controls the studio. It does not record MIDI notes, send MIDI out, or synchronize external MIDI clock.',
+  button: 'MIDI', buttonTitle: 'MIDI controller mappings', connected: 'connected',
+};

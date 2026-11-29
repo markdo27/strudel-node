@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { usePatchStore } from '../store/usePatchStore';
 import { audioPausedWhilePlaying, useAudioContextState } from './audio-paused';
 import { CodeButton } from './code/CodeButton';
+import { MidiControls } from './midi/MidiControls';
 import { releaseFocusAfterPointerClick } from './keyboard';
 import { togglePlayback } from './playback';
 import { SetMenu } from './SetMenu';
@@ -147,6 +148,7 @@ export function TransportBar({ actions }: TransportBarProps) {
       <div className="transport-spacer" />
       <div className="transport-group">
         <CodeButton />
+        <MidiControls />
         <SetMenu />
         <UndoRedo />
         {actions}

@@ -251,6 +251,8 @@ export interface PatchDocument {
   meta: PatchMeta;
   transport: TransportConfig;
   stageOrder: string[];
+  /** Optional visual row order. Older projects fall back to sounds, then independent FX. */
+  trackOrder?: string[];
   nodes: StudioNode[];
   edges: StudioEdge[];
 }
@@ -493,6 +495,17 @@ export function validatePatchDocument(
     }
 
     nodeById.set(node.id, node as unknown as StudioNode);
+  }
+
+  if (raw.trackOrder !== undefined) {
+    if (!Array.isArray(raw.trackOrder)) return { ok: false, error: 'trackOrder must be an array' };
+    const seen = new Set<string>();
+    for (const id of raw.trackOrder) {
+      if (typeof id !== 'string' || seen.has(id)) return { ok: false, error: 'trackOrder must contain unique card IDs' };
+      const node = nodeById.get(id);
+      if (!node || (node.kind !== 'sound' && node.kind !== 'fx')) return { ok: false, error: 'trackOrder references an invalid sound or FX card' };
+      seen.add(id);
+    }
   }
 
   if (!Array.isArray(raw.stageOrder) || raw.stageOrder.length === 0) {

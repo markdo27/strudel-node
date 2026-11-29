@@ -292,6 +292,10 @@ class MockLiveAudioContext {
     return new MockAnalyser() as unknown as AnalyserNode;
   }
 
+  createChannelSplitter(): ChannelSplitterNode {
+    return new MockNode() as unknown as ChannelSplitterNode;
+  }
+
   createBuffer(channels: number, length: number, sampleRate: number): AudioBuffer {
     return new MockBuffer(channels, length, sampleRate) as unknown as AudioBuffer;
   }
@@ -1377,8 +1381,8 @@ describe('LiveStudioEngine', () => {
     vi.unstubAllGlobals();
     engine.queueStage('build');
     expect(frames.at(-1)).toEqual({ stage: 'build', bar: 0 });
-    // Meters come from the scheduled hits: something played and reads above zero.
-    expect(Object.values(engine.getVoiceLevels()).some((v) => v > 0 && v <= 1)).toBe(true);
+    // Scheduled hits cannot fake a meter: this context's PCM analysers return silence.
+    expect(Object.values(engine.getVoiceLevels()).every((v) => v === 0)).toBe(true);
 
     unsub();
     engine.dispose();

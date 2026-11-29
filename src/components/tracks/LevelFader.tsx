@@ -25,12 +25,16 @@ function PeakMeter({ nodeId }: { nodeId: string }) {
   useFrameListener((frame) => {
     const bar = ref.current;
     if (!bar) return;
-    const peak = frame.playing ? readMeterPeak(frame, nodeId) : 0;
-    if (peak === null) return;
+    const peak = frame.playing ? (readMeterPeak(frame, nodeId) ?? 0) : 0;
     bar.style.setProperty('--meter', meterFraction(peak).toFixed(3));
+    const meter = bar.parentElement;
+    if (meter) {
+      meter.classList.toggle('is-clipping', peak > 1);
+      meter.title = L.meter(peak > 0 ? (20 * Math.log10(peak)).toFixed(1) : '-∞') + (peak > 1 ? L.clipping : '');
+    }
   });
   return (
-    <span className="level-meter" aria-hidden="true">
+    <span className="level-meter" aria-hidden="true" title={L.meter('-∞')}>
       <span ref={ref} className="level-meter-bar" />
     </span>
   );

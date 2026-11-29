@@ -9,6 +9,7 @@ import { LevelFader } from './LevelFader';
 import { readLevelDb } from './track-level';
 import { TrackCell } from './TrackCell';
 import { TRACKS_LABELS as L } from './tracks-labels';
+import { TrackOrderHandle, TRACK_DRAG_TYPE, type TrackOrderControls } from './TrackOrderHandle';
 
 export interface TrackRowViewProps {
   row: TrackRow;
@@ -18,6 +19,7 @@ export interface TrackRowViewProps {
   preferredTapId: string;
   focusStageId: string;
   selected: boolean;
+  orderControls: TrackOrderControls;
 }
 
 function playingCell(rowEl: HTMLElement, stageId: string): HTMLElement | null {
@@ -70,13 +72,14 @@ function MuteSolo({ row }: { row: TrackRow }) {
   );
 }
 
-function RowHeader({ row, node, selected }: { row: TrackRow; node: StudioNode | undefined; selected: boolean }) {
+function RowHeader({ row, node, selected, orderControls }: { row: TrackRow; node: StudioNode | undefined; selected: boolean; orderControls: TrackOrderControls }) {
   return (
     <div
       className={['track-row-head', `role-${row.role}`, selected ? 'selected' : ''].filter(Boolean).join(' ')}
       role="rowheader"
       onPointerDown={() => usePatchStore.getState().setSelectedNode(row.id)}
     >
+      <TrackOrderHandle id={row.id} name={row.label} controls={orderControls} />
       <button
         type="button"
         className="track-row-name"
@@ -101,12 +104,34 @@ function RowHeader({ row, node, selected }: { row: TrackRow; node: StudioNode | 
 }
 
 /** One sound (or FX) across the song: its name, volume and mute/solo, then one cell per part. */
-function TrackRowViewBase({ row, node, spans, tapIds, preferredTapId, focusStageId, selected }: TrackRowViewProps) {
+function TrackRowViewBase({ row, node, spans, tapIds, preferredTapId, focusStageId, selected, orderControls }: TrackRowViewProps) {
   const rowRef = useRowLife(row.id);
   const role = node ? roleKeyForNode(node) : roleKeyForRole(row.role);
   return (
-    <div ref={rowRef} className="track-row" role="row" style={roleStyle(role)}>
-      <RowHeader row={row} node={node} selected={selected} />
+    <div
+      ref={rowRef}
+      className={`track-row${orderControls.draggingId === row.id ? ' is-dragging' : ''}${orderControls.dropTargetId === row.id ? ' is-drop-target' : ''}`}
+      role="row"
+      data-track-id={row.id}
+      style={roleStyle(role)}
+      onDragOver={(event) => {
+        if (!event.dataTransfer.types.includes(TRACK_DRAG_TYPE)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+        orderControls.onDragTarget(row.id);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) orderControls.onDragTarget(null);
+      }}
+      onDrop={(event) => {
+        const sourceId = event.dataTransfer.getData(TRACK_DRAG_TYPE);
+        if (!sourceId) return;
+        event.preventDefault();
+        orderControls.onMove(sourceId, row.id);
+        orderControls.onDragEnd();
+      }}
+    >
+      <RowHeader row={row} node={node} selected={selected} orderControls={orderControls} />
       {spans.map((span, index) => (
         <TrackCell
           key={span.id}

@@ -1,4 +1,4 @@
-import { useMemo, useRef, type CSSProperties } from 'react';
+import { useMemo, useRef, useState, useCallback, type CSSProperties } from 'react';
 import { cellTapIds, listTrackRows, preferredTapId, stageSpans, type StageSpan } from '../../model/arrangement';
 import { usePatchStore } from '../../store/usePatchStore';
 import { SmartGuidePill } from '../SmartGuidePill';
@@ -10,6 +10,7 @@ import { useFrameListener, useTransportSnapshot } from '../visual-bus';
 import { StageHeader } from './StageHeader';
 import { TrackRowView } from './TrackRowView';
 import { TRACKS_LABELS as L } from './tracks-labels';
+import type { TrackOrderControls } from './TrackOrderHandle';
 
 interface GridSizes {
   /** Grid column of the row names; stage columns follow it. */
@@ -68,6 +69,23 @@ export function TracksScreen({ compact = false }: TracksScreenProps) {
   const topology = useStableTopology(doc);
   const { spans, totalBars } = useMemo(() => stageSpans(doc), [doc]);
   const rows = useMemo(() => listTrackRows(doc), [doc]);
+  const order = useMemo(() => rows.map((row) => row.id), [rows]);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const onDragEnd = useCallback(() => { setDraggingId(null); setDropTargetId(null); }, []);
+  const onMove = useCallback((sourceId: string, targetId: string) => {
+    const state = usePatchStore.getState();
+    const before = state.doc;
+    state.moveTrack(sourceId, targetId);
+    if (usePatchStore.getState().doc === before) return;
+    const movedRows = listTrackRows(usePatchStore.getState().doc);
+    const index = movedRows.findIndex((row) => row.id === sourceId);
+    setAnnouncement(L.reordered(movedRows[index].label, index + 1, movedRows.length));
+  }, []);
+  const orderControls = useMemo<TrackOrderControls>(() => ({
+    order, draggingId, dropTargetId, onDragStart: setDraggingId, onDragTarget: setDropTargetId, onDragEnd, onMove,
+  }), [order, draggingId, dropTargetId, onDragEnd, onMove]);
   const cells = useMemo(
     () =>
       rows.map((row) => ({
@@ -86,6 +104,7 @@ export function TracksScreen({ compact = false }: TracksScreenProps) {
 
   return (
     <section className={`tracks-screen ${compact ? 'is-compact' : ''}`} aria-label={L.region}>
+      <span className="track-reorder-announcement" role="status" aria-live="polite">{announcement}</span>
       <div className="tracks-toolbar">
         <span className="tracks-total">{L.totalBars(totalBars)}</span>
         <div className="toolbar-guide">
@@ -122,6 +141,7 @@ export function TracksScreen({ compact = false }: TracksScreenProps) {
               preferredTapId={preferred}
               focusStageId={focusStageId}
               selected={row.id === selectedNodeId}
+              orderControls={orderControls}
             />
           ))}
           <Playhead spans={spans} />

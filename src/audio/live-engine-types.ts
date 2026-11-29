@@ -15,7 +15,7 @@ export interface LiveVisualFrame {
   step16: number;
   stageProgress01: number;
   activeVoicePulses: Record<string, number>;
-  /** Per-sound peak meter (0..1, decaying), from scheduled hit gain x velocity. A copy per frame. */
+  /** Stereo PCM sample peaks after mute/solo/ducking, before shared FX/master. A copy per frame. */
   levels?: Record<string, number>;
   masterLevels: { peakL: number; peakR: number; waveform: Float32Array };
 }
@@ -41,7 +41,7 @@ export interface LiveStudioEngine {
   subscribeContextState(cb: (state: LiveContextState) => void): () => void;
   getMasterBus(): MasterBus | null;
   getAudioContext(): AudioContext | null;
-  /** Live per-sound peak levels (0..1, decaying). The same object every call: read, do not keep. */
+  /** Live PCM sample peaks (1 = 0 dBFS), with release. Read, do not keep the mutable record. */
   getVoiceLevels(): Readonly<Record<string, number>>;
   dispose(): void;
 }

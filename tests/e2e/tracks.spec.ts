@@ -84,12 +84,12 @@ test('the playhead stays inside the part that is playing', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'STOP', exact: true })).toBeVisible();
 
   const playhead = page.locator('.track-playhead');
-  for (const stage of ['MAIN', 'BUILD']) {
+  for (const stage of ['MAIN', 'BREAK']) {
     const launch = page.getByRole('button', { name: `Launch ${stage}`, exact: true });
     await launch.click();
     await expect.poll(() => page.locator('.clock').textContent(), { timeout: 20_000 }).toContain(stage);
     await expect(playhead).toBeVisible();
-    const header = page.locator('.track-stage', { has: page.locator('.track-stage-name', { hasText: stage }) });
+    const header = page.locator('.track-stage', { has: page.locator('.track-stage-name', { hasText: new RegExp(`^${stage}$`) }) });
     await expect.poll(async () => {
       const head = await header.boundingBox();
       const box = await playhead.boundingBox();

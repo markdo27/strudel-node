@@ -1,148 +1,24 @@
-import type {
-  Acid303Params,
-  Acid303Step,
-  DarkPadParams,
-  FxNode,
-  FxNodeType,
-  HiHatParams,
-  KickParams,
-  MusicalRole,
-  SnareParams,
-  SoundNode,
-  SoundNodeType,
-  SubBassParams,
-  SubBassStep,
-} from '../model/schema';
-import { SOUND_TYPE_TO_ROLE } from '../model/schema';
+import type { SoundNodeType } from '../model/schema';
+import {
+  acidPreset,
+  fxPreset,
+  hatPreset,
+  kickPreset,
+  makeAcidSteps,
+  makeSubSteps,
+  padPreset,
+  snarePreset,
+  subPreset,
+  type NodePresetDef,
+  type SoundPresetDef,
+} from './preset-builders';
+import { EXTRA_DRUM_PRESETS } from './sound-presets-drums';
+import { EXTRA_FX_PRESETS } from './sound-presets-fx';
+import { EXTRA_SYNTH_PRESETS } from './sound-presets-synths';
 
-export type TechnoVibe = 'warehouse' | 'acid' | 'minimal' | 'industrial';
+export type { FxPresetDef, NodePresetDef, SoundPresetDef, TechnoVibe } from './preset-builders';
 
-export interface SoundPresetDef {
-  id: string;
-  kind: 'sound';
-  soundType: SoundNodeType;
-  role: MusicalRole;
-  vibe: TechnoVibe;
-  name: string;
-  description: string;
-  params: SoundNode['params'];
-}
-
-export interface FxPresetDef {
-  id: string;
-  kind: 'fx';
-  fxType: FxNodeType;
-  vibe: TechnoVibe;
-  name: string;
-  description: string;
-  params: FxNode['params'];
-}
-
-export type NodePresetDef = SoundPresetDef | FxPresetDef;
-
-function makeAcidSteps(
-  pattern: readonly { step: number; degree: number; accent?: boolean; slide?: boolean }[],
-): Acid303Step[] {
-  const byStep = new Map(pattern.map((item) => [item.step, item]));
-  return Array.from({ length: 16 }, (_, idx) => {
-    const entry = byStep.get(idx);
-    if (!entry) {
-      return { active: false, degree: 0, accent: false, slide: false };
-    }
-    return {
-      active: true,
-      degree: entry.degree,
-      accent: Boolean(entry.accent),
-      slide: Boolean(entry.slide),
-    };
-  });
-}
-
-function makeSubSteps(
-  activeMap: readonly { step: number; degree: number }[],
-): SubBassStep[] {
-  const byStep = new Map(activeMap.map((item) => [item.step, item.degree]));
-  return Array.from({ length: 16 }, (_, idx) => {
-    const deg = byStep.get(idx);
-    return {
-      active: deg !== undefined,
-      degree: deg ?? 0,
-    };
-  });
-}
-
-function kickPreset(
-  id: string,
-  vibe: TechnoVibe,
-  name: string,
-  description: string,
-  params: KickParams,
-): SoundPresetDef {
-  return { id, kind: 'sound', soundType: 'kick', role: SOUND_TYPE_TO_ROLE.kick, vibe, name, description, params };
-}
-
-function hatPreset(
-  id: string,
-  vibe: TechnoVibe,
-  name: string,
-  description: string,
-  params: HiHatParams,
-): SoundPresetDef {
-  return { id, kind: 'sound', soundType: 'hihat', role: SOUND_TYPE_TO_ROLE.hihat, vibe, name, description, params };
-}
-
-function snarePreset(
-  id: string,
-  vibe: TechnoVibe,
-  name: string,
-  description: string,
-  params: SnareParams,
-): SoundPresetDef {
-  return { id, kind: 'sound', soundType: 'snare', role: SOUND_TYPE_TO_ROLE.snare, vibe, name, description, params };
-}
-
-function acidPreset(
-  id: string,
-  vibe: TechnoVibe,
-  name: string,
-  description: string,
-  params: Acid303Params,
-): SoundPresetDef {
-  return { id, kind: 'sound', soundType: 'acid303', role: SOUND_TYPE_TO_ROLE.acid303, vibe, name, description, params };
-}
-
-function subPreset(
-  id: string,
-  vibe: TechnoVibe,
-  name: string,
-  description: string,
-  params: SubBassParams,
-): SoundPresetDef {
-  return { id, kind: 'sound', soundType: 'subBass', role: SOUND_TYPE_TO_ROLE.subBass, vibe, name, description, params };
-}
-
-function padPreset(
-  id: string,
-  vibe: TechnoVibe,
-  name: string,
-  description: string,
-  params: DarkPadParams,
-): SoundPresetDef {
-  return { id, kind: 'sound', soundType: 'darkPad', role: SOUND_TYPE_TO_ROLE.darkPad, vibe, name, description, params };
-}
-
-function fxPreset<T extends FxNodeType>(
-  id: string,
-  fxType: T,
-  vibe: TechnoVibe,
-  name: string,
-  description: string,
-  params: Extract<FxNode, { fxType: T }>['params'],
-): FxPresetDef {
-  return { id, kind: 'fx', fxType, vibe, name, description, params };
-}
-
-export const SOUND_PRESETS: readonly NodePresetDef[] = [
+const CORE_PRESETS: readonly NodePresetDef[] = [
   // Kicks (3)
   kickPreset(
     'kick-warehouse-909',
@@ -712,6 +588,14 @@ export const SOUND_PRESETS: readonly NodePresetDef[] = [
       mix: 0.64,
     },
   ),
+];
+
+/** The first 30 presets, then the extra drums, synths and FX. Ids are unique across all lists. */
+export const SOUND_PRESETS: readonly NodePresetDef[] = [
+  ...CORE_PRESETS,
+  ...EXTRA_DRUM_PRESETS,
+  ...EXTRA_SYNTH_PRESETS,
+  ...EXTRA_FX_PRESETS,
 ];
 
 export function getPresetById(id: string): NodePresetDef | undefined {

@@ -275,13 +275,13 @@ describe('usePatchStore', () => {
     expect(usePatchStore.getState().toast?.kind).toBe('warn');
     expect(usePatchStore.getState().doc.edges).toHaveLength(edgesBefore);
 
-    // Active stage is 'main' (index 2 in ['intro', 'build', 'main', 'break', 'outro'])
+    // Active stage is 'main' (index 2 in ['intro', 'build', 'main', 'break', 'build-2', 'main-2', 'outro'])
     expect(usePatchStore.getState().doc.transport.activeStageId).toBe('main');
     usePatchStore.getState().removeNode('main');
 
     const afterDeleteMain = usePatchStore.getState().doc;
     expect(afterDeleteMain.nodes.some((n) => n.id === 'main')).toBe(false);
-    expect(afterDeleteMain.stageOrder).toEqual(['intro', 'build', 'break', 'outro']);
+    expect(afterDeleteMain.stageOrder).toEqual(['intro', 'build', 'break', 'build-2', 'main-2', 'outro']);
     expect(['build', 'break']).toContain(afterDeleteMain.transport.activeStageId);
     expect(afterDeleteMain.edges.some((e) => e.target === 'main')).toBe(false);
     expect(validatePatchDocument(afterDeleteMain).ok).toBe(true);
@@ -289,6 +289,8 @@ describe('usePatchStore', () => {
     // Delete remaining stages until only 1 remains, then verify final Stage deletion is blocked
     usePatchStore.getState().removeNode('intro');
     usePatchStore.getState().removeNode('build');
+    usePatchStore.getState().removeNode('build-2');
+    usePatchStore.getState().removeNode('main-2');
     usePatchStore.getState().removeNode('outro');
     expect(usePatchStore.getState().doc.stageOrder).toEqual(['break']);
     expect(usePatchStore.getState().doc.transport.activeStageId).toBe('break');

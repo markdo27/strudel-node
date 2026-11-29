@@ -134,7 +134,18 @@ describe('cables into master', () => {
   it('runs from each sound with no FX and each wired FX at the end of a chain', () => {
     const cables = masterCables(rig());
     const sources = cables.map((cable) => cable.source).sort();
-    expect(sources).toEqual(['bass-main', 'fx-delay', 'fx-hall', 'fx-riser', 'fx-rumble', 'fx-stab-echo', 'hat-main', 'roll-main']);
+    expect(sources).toEqual([
+      'bass-main',
+      'fx-acid-muffle',
+      'fx-delay',
+      'fx-hall',
+      'fx-riser',
+      'fx-rumble',
+      'fx-stab-echo',
+      'hat-main',
+      'perc-main',
+      'roll-main',
+    ]);
     expect(cables.every((cable) => cable.target === 'master' && isMasterCableId(cable.id))).toBe(true);
     expect(masterCableSource(masterCableId('hat-main'))).toBe('hat-main');
     expect(masterCableSource('e-1')).toBeNull();
@@ -243,7 +254,8 @@ describe('part rename and duplicate', () => {
     expect(order[order.indexOf('main') + 1]).toBe(copyId);
     const into = (d: PatchDocument, id: string) => d.edges.filter((e) => e.target === id).map((e) => e.source).sort();
     expect(into(doc(), copyId)).toEqual(into(before, 'main'));
-    expect(node(copyId)?.label).toBe('MAIN 2');
+    // The song already has a MAIN 2, so the copy takes the next free number.
+    expect(node(copyId)?.label).toBe('MAIN 3');
     expect(store().past).toHaveLength(1);
     store().undo();
     expect(doc().stageOrder).toEqual(before.stageOrder);

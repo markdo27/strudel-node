@@ -423,10 +423,10 @@ describe('StageSequencer', () => {
 
   it('handles LOOP -> FLOW handoff from OUTRO and wraps seamlessly back to INTRO (stageOrder[0])', () => {
     const doc = getBerlinDoc();
-    // outro has 8 bars and is stageOrder[4]
+    // outro has 16 bars and is the last entry of stageOrder
     const seq = createStageSequencer('outro', 'loop');
 
-    const inLoop = seq.advanceToCycle(4, doc);
+    const inLoop = seq.advanceToCycle(8, doc);
     expect(inLoop.currentStageId).toBe('outro');
     expect(inLoop.stageProgress01).toBeCloseTo(0.5, 6);
 
@@ -434,25 +434,25 @@ describe('StageSequencer', () => {
     expect(seq.getState().playMode).toBe('flow');
     expect(seq.getState().currentStageId).toBe('outro');
 
-    const beforeEnd = seq.advanceToCycle(7.75, doc);
+    const beforeEnd = seq.advanceToCycle(15.75, doc);
     expect(beforeEnd.currentStageId).toBe('outro');
-    expect(beforeEnd.stageBar).toBe(7);
+    expect(beforeEnd.stageBar).toBe(15);
     expect(beforeEnd.beatInBar).toBe(3);
     expect(beforeEnd.step16).toBe(12);
     expect(beforeEnd.stageChanged).toBe(false);
 
-    const wrappedToIntro = seq.advanceToCycle(8, doc);
+    const wrappedToIntro = seq.advanceToCycle(16, doc);
     expect(wrappedToIntro.currentStageId).toBe('intro');
-    expect(wrappedToIntro.stageEntryCycle).toBe(8);
+    expect(wrappedToIntro.stageEntryCycle).toBe(16);
     expect(wrappedToIntro.stageBar).toBe(0);
-    expect(wrappedToIntro.stageBars).toBe(8);
+    expect(wrappedToIntro.stageBars).toBe(16);
     expect(wrappedToIntro.stageProgress01).toBeCloseTo(0, 6);
     expect(wrappedToIntro.stageChanged).toBe(true);
 
-    // Continues flowing naturally into build after intro finishes (8 + 8 = 16)
-    const flowedToBuild = seq.advanceToCycle(16.01, doc);
+    // Continues flowing naturally into build after intro finishes (16 + 16 = 32)
+    const flowedToBuild = seq.advanceToCycle(32.01, doc);
     expect(flowedToBuild.currentStageId).toBe('build');
-    expect(flowedToBuild.stageEntryCycle).toBe(16);
+    expect(flowedToBuild.stageEntryCycle).toBe(32);
     expect(flowedToBuild.stageBar).toBe(0);
     expect(flowedToBuild.stageChanged).toBe(true);
   });
@@ -589,7 +589,7 @@ describe('StageSequencer', () => {
     expect(flowTick.currentStageId).toBe('break');
     expect(flowTick.stageEntryCycle).toBe(4);
     expect(flowTick.stageBar).toBe(2);
-    expect(flowTick.stageProgress01).toBeCloseTo(2 / 8, 6);
+    expect(flowTick.stageProgress01).toBeCloseTo(2 / 16, 6);
     expect(flowTick.stageChanged).toBe(true);
     expect(Number.isFinite(flowTick.stageProgress01)).toBe(true);
   });
@@ -1139,9 +1139,9 @@ describe('LiveStudioEngine', () => {
     expect(frames[frames.length - 1].currentStageId).toBe('outro');
     expect(frames[frames.length - 1].pendingStageId).toBeNull();
     expect(evalSpy).toHaveBeenCalledTimes(1);
-    // outro has kick-main + hat-main, without acid-main
+    // outro has kick-main + hat-main, without the sub bass of the drops
     expect(evalSpy.mock.calls[0][0]).toContain('kick-main');
-    expect(evalSpy.mock.calls[0][0]).not.toContain('acid-main');
+    expect(evalSpy.mock.calls[0][0]).not.toContain('bass-main');
 
     evalSpy.mockRestore();
     unsub();

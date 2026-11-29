@@ -25,8 +25,11 @@ export interface VoiceCompileOptions {
 
 /** BUILD voices sit 9 dB down, except the build snare roll, which is the crescendo. */
 const BUILD_STAGE_GAIN = 0.35;
-/** A breakdown has no kick, so its voices sat 13+ LU under MAIN after the master. About +5 dB. */
-const BREAK_STAGE_GAIN = 1.8;
+/**
+ * A breakdown is a dip: its voices sit about 4 dB down so the next drop lands harder. The starter
+ * breaks carry three or four sounds (motif, space, light perc), so they stay present without a lift.
+ */
+const BREAK_STAGE_GAIN = 0.65;
 /** Stabs spread their supersaw voices wider than a pad (superdough's default spread is 0.6). */
 const STAB_SPREAD = 0.95;
 /** Drones spread wider than superdough's default too: a wide bed above 150 Hz, the kick stays centre. */

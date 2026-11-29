@@ -86,25 +86,31 @@ describe('mid stab presets', () => {
     }
   });
 
-  it('plays a mid stab in MAIN and BREAK of at least two starter rigs', async () => {
+  it('plays a mid stab in a drop and the BREAK of at least two starter rigs', async () => {
+    const stabIdsOf = (doc: PatchDocument) =>
+      sounds(doc).filter((n) => n.presetId?.startsWith('stab-')).map((n) => n.id);
+    const playsIn = (doc: PatchDocument, stageId: string, ids: readonly string[]) =>
+      compileStageForLive(doc, stageId).activeSoundIds.some((id) => ids.includes(id));
+    const stagesOfKind = (doc: PatchDocument, kind: string) =>
+      doc.nodes.filter((n) => n.kind === 'stage' && n.stageKind === kind).map((n) => n.id);
     const rigsWithStab = STARTER_RIGS.filter((rig) => {
       const doc = rig.build();
-      const stabIds = sounds(doc)
-        .filter((n) => n.presetId?.startsWith('stab-'))
-        .map((n) => n.id);
+      const stabIds = stabIdsOf(doc);
       if (stabIds.length === 0) return false;
-      return (['main', 'break'] as const).every((stage) =>
-        compileStageForLive(doc, stage).activeSoundIds.some((id) => stabIds.includes(id)),
+      return (['main', 'break'] as const).every((kind) =>
+        stagesOfKind(doc, kind).some((stageId) => playsIn(doc, stageId, stabIds)),
       );
     });
     expect(rigsWithStab.map((r) => r.id)).toEqual(
       expect.arrayContaining(['berlin-warehouse', 'acid-peak', 'industrial-90s']),
     );
-    // The stab never leaks into BUILD, which keeps MAIN clearly louder.
+    // A stab that only decorates the drops never leaks into the first BUILD, which keeps MAIN
+    // clearly louder. A stab that is the thread of the set plays from the INTRO on, filtered.
     for (const rig of rigsWithStab) {
       const doc = rig.build();
-      const stabIds = sounds(doc).filter((n) => n.presetId?.startsWith('stab-')).map((n) => n.id);
-      expect(compileStageForLive(doc, 'build').activeSoundIds.some((id) => stabIds.includes(id))).toBe(false);
+      const stabIds = stabIdsOf(doc);
+      if (playsIn(doc, 'intro', stabIds)) continue;
+      expect(playsIn(doc, 'build', stabIds)).toBe(false);
     }
 
     const doc = getRig('berlin-warehouse');

@@ -81,14 +81,14 @@ describe('voice-builders & strudel-compiler', () => {
     expect(plan.stageId).toBe('main');
     expect(plan.bars).toBe(16);
     expect(plan.isSilent).toBe(false);
-    expect(plan.activeSoundIds).toEqual(['kick-main', 'hat-main', 'acid-main', 'pad-main', 'bass-main', 'stab-main']);
+    expect(plan.activeSoundIds).toEqual(['kick-main', 'hat-main', 'acid-main', 'pad-main', 'bass-main', 'perc-main']);
     expect(plan.code).toContain('t909_bd');
     expect(plan.code).toContain('.orbit(1)');
     expect(plan.code).toContain('.orbit(2)');
     expect(plan.code).toContain('.orbit(3)');
     expect(plan.code).toContain('.orbit(4)');
     expect(plan.code).toContain('.orbit(5)');
-    expect(plan.code).toContain('.orbit(7)');
+    expect(plan.code).toContain('.orbit(8)');
     expect(plan.code).not.toContain('.late(');
     expect(plan.code).not.toContain('\u2014');
 
@@ -108,7 +108,7 @@ describe('voice-builders & strudel-compiler', () => {
     expect(onsets.length).toBeGreaterThan(8);
 
     const nodeIds = new Set(onsets.map((h) => h.value?._nodeId));
-    expect(nodeIds).toEqual(new Set(['kick-main', 'hat-main', 'acid-main', 'pad-main', 'bass-main', 'stab-main']));
+    expect(nodeIds).toEqual(new Set(['kick-main', 'hat-main', 'acid-main', 'pad-main', 'bass-main', 'perc-main']));
 
     const kickHaps = onsets.filter((h) => h.value?._nodeId === 'kick-main');
     expect(kickHaps.length).toBe(8); // 4 sample hits + 4 sbd hits, no internal rumble
@@ -455,22 +455,24 @@ describe('voice-builders & strudel-compiler', () => {
 
     expect(kickExport.soundNodeId).toBe('kick-main');
     expect(kickExport.isSilent).toBe(false);
-    expect(kickExport.totalBars).toBe(48);
+    expect(kickExport.totalBars).toBe(96);
     expect(kickExport.code).toContain('arrange(');
     expect(kickExport.stageActiveFlags).toEqual([
-      { stageId: 'intro', bars: 8, active: true },
+      { stageId: 'intro', bars: 16, active: true },
       { stageId: 'build', bars: 8, active: true },
       { stageId: 'main', bars: 16, active: true },
-      { stageId: 'break', bars: 8, active: false },
-      { stageId: 'outro', bars: 8, active: true },
+      { stageId: 'break', bars: 16, active: false },
+      { stageId: 'build-2', bars: 8, active: true },
+      { stageId: 'main-2', bars: 16, active: true },
+      { stageId: 'outro', bars: 16, active: true },
     ]);
 
     const kickArrPat = await evalStrudelCode(kickExport.code);
-    // Cycle 16 is in MAIN (active), cycle 32 is in BREAK (silent)
+    // Cycle 24 is in MAIN (active), cycle 40 is in BREAK (silent)
     expect(
-      kickArrPat.queryArc(16, 17).filter((h) => h.hasOnset() && h.value._nodeId === 'kick-main').length,
+      kickArrPat.queryArc(24, 25).filter((h) => h.hasOnset() && h.value._nodeId === 'kick-main').length,
     ).toBeGreaterThan(0);
-    expect(kickArrPat.queryArc(32, 33).filter((h) => h.hasOnset())).toHaveLength(0);
+    expect(kickArrPat.queryArc(40, 41).filter((h) => h.hasOnset())).toHaveLength(0);
 
     // Muted track export
     const mutedDoc: PatchDocument = {
@@ -482,7 +484,7 @@ describe('voice-builders & strudel-compiler', () => {
     const mutedExport = compileTrackForExport(mutedDoc, 'kick-main');
     expect(mutedExport.isSilent).toBe(true);
     expect(mutedExport.code).toBe('silence');
-    expect(mutedExport.totalBars).toBe(48);
+    expect(mutedExport.totalBars).toBe(96);
 
     // Unconnected track export
     const unpluggedDoc: PatchDocument = {
@@ -492,11 +494,18 @@ describe('voice-builders & strudel-compiler', () => {
     const unpluggedExport = compileTrackForExport(unpluggedDoc, 'pad-main');
     expect(unpluggedExport.isSilent).toBe(true);
     expect(unpluggedExport.code).toBe('silence');
-    expect(unpluggedExport.totalBars).toBe(48);
+    expect(unpluggedExport.totalBars).toBe(96);
   });
 
   it('compiles full-song pattern code with setcps, WebAudio FX header note, and evaluates all Techno starter rigs without error', async () => {
-    const fullRigIds = ['berlin-warehouse', 'acid-peak', 'hypnotic-minimal', 'industrial-90s'];
+    const fullRigIds = [
+      'berlin-warehouse',
+      'acid-peak',
+      'hypnotic-minimal',
+      'industrial-90s',
+      'hardgroove-drive',
+      'dub-techno-deep',
+    ];
 
     for (const rigId of fullRigIds) {
       const doc = getRig(rigId);
@@ -513,8 +522,8 @@ describe('voice-builders & strudel-compiler', () => {
       expect(code).not.toContain('\u2014');
 
       const pat = await evalStrudelCode(code);
-      // Query MAIN stage window (cycles 16..17) to verify real musical events
-      const mainHaps = pat.queryArc(16, 17).filter((h) => h.hasOnset());
+      // Query MAIN stage window (cycles 24..25) to verify real musical events
+      const mainHaps = pat.queryArc(24, 25).filter((h) => h.hasOnset());
       expect(mainHaps.length).toBeGreaterThan(4);
     }
 
@@ -546,7 +555,7 @@ describe('voice-builders & strudel-compiler', () => {
       ],
     };
     const parallelPlan = compileStageForLive(parallelDoc, 'main');
-    expect(parallelPlan.activeSoundIds).toEqual(['kick-main', 'hat-main', 'acid-main', 'pad-main', 'bass-main', 'stab-main']);
+    expect(parallelPlan.activeSoundIds).toEqual(['kick-main', 'hat-main', 'acid-main', 'pad-main', 'bass-main', 'perc-main']);
     const parallelPat = await evalStrudelCode(parallelPlan.code);
     expect(
       parallelPat.queryArc(0, 1).filter((h) => h.hasOnset() && h.value._nodeId === 'kick-main'),

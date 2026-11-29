@@ -124,13 +124,14 @@ describe('spliceExistingFx', () => {
     const edgesBefore = before.edges;
     const edgesSnapshot = structuredClone(edgesBefore);
 
-    expect(usePatchStore.getState().spliceExistingFx('edge-7', 'fx-free')).toBe(true);
+    const hatToMain = before.edges.find((e) => e.source === 'hat-main' && e.target === 'main')!.id;
+    expect(usePatchStore.getState().spliceExistingFx(hatToMain, 'fx-free')).toBe(true);
 
     const state = usePatchStore.getState();
     const pairs = state.doc.edges.map((e) => `${e.source}>${e.target}`);
     expect(pairs).toContain('hat-main>fx-free');
     expect(pairs).toContain('fx-free>main');
-    expect(state.doc.edges.some((e) => e.id === 'edge-7')).toBe(false);
+    expect(state.doc.edges.some((e) => e.id === hatToMain)).toBe(false);
     expect(state.doc.nodes).toBe(before.nodes);
     expect(state.doc.meta).toBe(before.meta);
     expect(state.doc.transport).toBe(before.transport);

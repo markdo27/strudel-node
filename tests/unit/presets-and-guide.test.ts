@@ -178,14 +178,16 @@ describe('sound-presets', () => {
 });
 
 describe('starter-rigs', () => {
-  it('provides exactly 6 curated starter rigs with valid PatchDocuments, 5 stages, and unique sequential orbitIds', () => {
-    expect(STARTER_RIGS).toHaveLength(6);
+  it('provides exactly 8 curated starter rigs with valid PatchDocuments, a full song, and unique sequential orbitIds', () => {
+    expect(STARTER_RIGS).toHaveLength(8);
 
     const expectedIds = [
       'berlin-warehouse',
       'acid-peak',
       'hypnotic-minimal',
       'industrial-90s',
+      'hardgroove-drive',
+      'dub-techno-deep',
       'starter-drum-kit',
       'empty-guided',
     ];
@@ -207,9 +209,11 @@ describe('starter-rigs', () => {
       const sounds = doc1.nodes.filter((n): n is SoundNode => n.kind === 'sound');
       const fxs = doc1.nodes.filter((n): n is FxNode => n.kind === 'fx');
 
-      expect(stages).toHaveLength(5);
+      // Every set is a 96-bar song in seven parts; the empty canvas keeps the short spine.
+      const isEmpty = rig.id === 'empty-guided';
+      expect(stages).toHaveLength(isEmpty ? 5 : 7);
       expect(masters).toHaveLength(1);
-      expect(stages.reduce((acc, s) => acc + s.bars, 0)).toBe(48);
+      expect(stages.reduce((acc, s) => acc + s.bars, 0)).toBe(isEmpty ? 48 : 96);
 
       // Unique sequential orbitIds starting at 1
       const orbitIds = sounds.map((s) => s.orbitId).sort((a, b) => a - b);
@@ -260,10 +264,13 @@ describe('starter-rigs', () => {
     expect(analysis.stageRoles.main.has('top')).toBe(true);
     expect(analysis.stageRoles.main.has('bass')).toBe(true);
     expect(analysis.stageRoles.break.has('space')).toBe(true);
+    expect(analysis.stageRoles.break.has('pulse')).toBe(false);
     expect(analysis.stageRoles.intro.has('pulse')).toBe(true);
-    expect(analysis.stageRoles.intro.has('space')).toBe(true);
+    expect(analysis.stageRoles.intro.has('top')).toBe(true);
     expect(analysis.stageRoles.build.has('pulse')).toBe(true);
-    expect(analysis.stageRoles.build.has('bass')).toBe(true);
+    expect(analysis.stageRoles.build.has('tension')).toBe(true);
+    expect(analysis.stageRoles['main-2'].has('space')).toBe(true);
+    expect(analysis.stageRoles.outro.has('pulse')).toBe(true);
 
     const emptyRig = STARTER_RIGS.find((r) => r.id === 'empty-guided')!;
     const empty = emptyRig.build();
@@ -566,7 +573,8 @@ describe('smart-guide', () => {
     expect(breakAdvice.quickAction?.kind).toBe('add-kit');
     expect(breakAdvice.quickAction?.kitId).toBe('atmospheric-break');
 
-    const berlinDoc = STARTER_RIGS.find((r) => r.id === 'berlin-warehouse')!.build();
+    const berlinFull = STARTER_RIGS.find((r) => r.id === 'berlin-warehouse')!.build();
+    const berlinDoc = { ...berlinFull, edges: berlinFull.edges.filter((e) => e.source !== 'perc-main') };
     const mainAdvice = computeSmartGuide(berlinDoc, analyzeTopology(berlinDoc));
     expect(mainAdvice.quickAction?.kind).toBe('add-preset');
     expect(mainAdvice.quickAction?.presetId).toBe('clap-industrial-909');

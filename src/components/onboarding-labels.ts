@@ -59,6 +59,10 @@ export const TOUR_LABELS = {
       title: 'Click a cell',
       body: 'Each row is a sound, each column a part of the song. Click a cell to switch that sound on in that part. Click it again to switch it off.',
     },
+    presets: {
+      title: 'Add sounds',
+      body: 'PRESETS holds every sound. Click ▶ to hear one bar of it first, and ■ to stop. + adds it to the part. Press / to search.',
+    },
     play: {
       title: 'Press play',
       body: 'PLAY or the Space bar starts the music. Keys 1 to 9 jump between parts. Press ? any time to see every shortcut.',

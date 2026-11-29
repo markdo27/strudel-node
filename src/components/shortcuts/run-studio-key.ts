@@ -1,5 +1,6 @@
 import { usePatchStore } from '../../store/usePatchStore';
 import { useViewStore } from '../../store/view';
+import { useDrawerUi } from '../drawer/drawer-ui';
 import { launchPartBy, launchPartNumber } from '../tracks/launch-part';
 import { useShortcutsOverlay } from './shortcuts-store';
 import type { StudioKeyAction } from './studio-keys';
@@ -41,6 +42,9 @@ export function runStudioKey(action: StudioKeyAction): boolean {
       return soloSelected();
     case 'view':
       return toggleView();
+    case 'search':
+      useDrawerUi.getState().focusSearch();
+      return true;
     case 'help':
       useShortcutsOverlay.getState().toggle();
       return true;

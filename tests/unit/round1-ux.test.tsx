@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 /** The drawer previews through the live engine; no real audio in unit tests. */
 const engine = vi.hoisted(() => ({
   previewPreset: vi.fn(() => Promise.resolve()),
+  stopPreview: vi.fn(),
   isPlaying: vi.fn(() => false),
   getMasterBus: vi.fn(() => null),
   getAudioContext: vi.fn(() => null),

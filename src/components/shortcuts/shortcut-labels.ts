@@ -29,6 +29,7 @@ export const SHORTCUT_LABELS = {
         { keys: ['M'], does: 'Mute the picked row or card' },
         { keys: ['S'], does: 'Solo the picked row or card' },
         { keys: ['V'], does: 'Switch between TRACKS and SOUND' },
+        { keys: ['/'], does: 'Search the presets' },
         { keys: ['Delete'], does: 'Remove the picked card or cable' },
       ],
     },

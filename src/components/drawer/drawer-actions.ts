@@ -1,4 +1,5 @@
 import { liveEngine } from '../../audio/live-engine';
+import { previewState } from '../../audio/preview-state';
 import type { PatchDocument } from '../../model/schema';
 import { usePatchStore } from '../../store/usePatchStore';
 import { DRAWER_LABELS } from '../ui-labels';
@@ -34,15 +35,37 @@ export function addDrawerItem(item: DrawerItem, stageId: string | undefined, fxA
   return id ? [id] : [];
 }
 
+/** Stops whatever the drawer is previewing; the row goes back to its play button. */
+export function stopDrawerPreview(): void {
+  previewState.end();
+  liveEngine.stopPreview();
+}
+
 /**
- * One bar of the sound through the live engine, in the set's tempo and key.
+ * Play: one bar of the sound through the live engine, in the set's tempo and key. On a row that is
+ * already previewing it stops instead, and a new preview replaces the one before.
  * Called straight from the click so the engine can open audio inside the gesture.
  */
-export function previewDrawerItem(item: DrawerItem): void {
+export function toggleDrawerPreview(item: DrawerItem): void {
   if (!item.previewPresetId) return;
+  const current = previewState.get();
+  const wasThisRow = current.key === item.id && current.phase !== 'idle';
+  if (current.phase !== 'idle') stopDrawerPreview();
+  if (wasThisRow) return;
   const { bpm, rootNote, scale } = usePatchStore.getState().doc.meta;
-  liveEngine.previewPreset(item.previewPresetId, bpm, rootNote, scale).catch((error: unknown) => {
-    console.error('[strudel-node] preview failed', error);
-    usePatchStore.getState().showToast('warn', DRAWER_LABELS.previewFailed);
-  });
+  const token = previewState.begin(item.id);
+  let request: Promise<void>;
+  try {
+    request = liveEngine.previewPreset(item.previewPresetId, bpm, rootNote, scale);
+  } catch (error: unknown) {
+    request = Promise.reject(error);
+  }
+  request.then(
+    () => previewState.settle(token),
+    (error: unknown) => {
+      previewState.end(token);
+      console.error('[strudel-node] preview failed', error);
+      usePatchStore.getState().showToast('warn', DRAWER_LABELS.previewFailed);
+    },
+  );
 }

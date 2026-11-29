@@ -15,6 +15,7 @@ const engine = vi.hoisted(() => {
     context,
     bus,
     previewPreset: vi.fn(() => Promise.resolve()),
+    stopPreview: vi.fn(),
     isPlaying: vi.fn(() => state.audio),
     getMasterBus: vi.fn(() => (state.audio ? bus : null)),
     getAudioContext: vi.fn(() => (state.audio ? context : null)),
@@ -303,6 +304,20 @@ describe('live WAV recording', () => {
     expect(text()).toContain(EXPORT_LABELS.pressPlay);
     expect(q<HTMLButtonElement>('[data-action="record"]').disabled).toBe(true);
     expect(engine.getAudioContext).not.toHaveBeenCalled();
+  });
+
+  it('offers Play right next to Record, so the set can start without leaving the window', () => {
+    mount(createElement(ExportModal, { onClose: () => undefined }));
+    const play = q<HTMLButtonElement>('[data-action="play-for-record"]');
+    expect(play.textContent).toBe(EXPORT_LABELS.playForRecord);
+    click(play);
+    expect(engine.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides that Play button once the set plays', () => {
+    setPlaying(true);
+    mount(createElement(ExportModal, { onClose: () => undefined }));
+    expect(has('[data-action="play-for-record"]')).toBe(false);
   });
 
   it('records the master output, then offers the take as a .wav download', () => {

@@ -2,9 +2,19 @@ import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { PatchDocument, StageKind } from '../model/schema';
 import { usePatchStore } from '../store/usePatchStore';
 import { useFocusStage } from './drawer/focus-stage';
-import { DRAWER_TABS, drawerItemsForTab, missingRolesForStage, type DrawerTabId } from './drawer/preset-catalog';
+import {
+  DRAWER_TABS,
+  allDrawerItems,
+  drawerItemsForTab,
+  missingRolesForStage,
+  type DrawerTabId,
+} from './drawer/preset-catalog';
 import { fxTargetFor } from './drawer/drawer-actions';
-import { PresetItem } from './drawer/PresetItem';
+import { focusFirstRow, moveRowFocus } from './drawer/drawer-keys';
+import { drawerView } from './drawer/drawer-search';
+import { DRAWER_SEARCH_ID, DrawerSearch } from './drawer/DrawerSearch';
+import { DrawerResults } from './drawer/DrawerResults';
+import { useDrawerUi } from './drawer/drawer-ui';
 import { cachedTopology } from './graph/topology-cache';
 import { DRAWER_LABELS } from './ui-labels';
 
@@ -46,11 +56,23 @@ function CollapsedRail({ onExpand }: { onExpand: () => void }) {
   );
 }
 
+/** Up and Down inside the list walk the rows; Up from the first row goes back to search. */
+function onPanelKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+  const moved = moveRowFocus(event.currentTarget, event.target as Element, event.key === 'ArrowUp' ? -1 : 1);
+  if (moved === 'none') return;
+  event.preventDefault();
+  if (moved === 'top') document.getElementById(DRAWER_SEARCH_ID)?.focus();
+}
+
 /** Left drawer of presets and kits that follows the stage in focus. */
 export function PresetDrawer() {
-  const [collapsed, setCollapsed] = useState(false);
+  const collapsed = useDrawerUi((s) => s.collapsed);
+  const setCollapsed = useDrawerUi((s) => s.setCollapsed);
   const [tab, setTab] = useState<DrawerTabId>('suggested');
+  const [query, setQuery] = useState('');
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const panelRef = useRef<HTMLDivElement>(null);
   const focus = useFocusStage();
   const missing = usePatchStore((s) => missingRolesKey(s.doc, focus?.id, focus?.kind));
   const stageKind = focus?.kind ?? 'main';
@@ -62,9 +84,9 @@ export function PresetDrawer() {
   const showFxTarget = tab === 'fx' && fxAfterLabel !== '';
   const fxTarget = useMemo(() => (fxAfterId ? { id: fxAfterId, label: fxAfterLabel } : null), [fxAfterId, fxAfterLabel]);
 
-  const items = useMemo(
-    () => drawerItemsForTab(tab, stageKind, missing.split(' ').filter(Boolean)),
-    [tab, stageKind, missing],
+  const view = useMemo(
+    () => drawerView(tab, drawerItemsForTab(tab, stageKind, missing.split(' ').filter(Boolean)), allDrawerItems, query),
+    [tab, stageKind, missing, query],
   );
 
   if (collapsed) return <CollapsedRail onExpand={() => setCollapsed(false)} />;
@@ -95,6 +117,12 @@ export function PresetDrawer() {
           {DRAWER_LABELS.collapse}
         </button>
       </div>
+      <DrawerSearch
+        query={query}
+        onQuery={setQuery}
+        onArrowDown={() => focusFirstRow(panelRef.current)}
+        controls={PANEL_ID}
+      />
       <div className="drawer-tabs" role="tablist" aria-label={DRAWER_LABELS.tabsGroup}>
         {DRAWER_TABS.map((id, index) => (
           <button
@@ -117,22 +145,27 @@ export function PresetDrawer() {
           </button>
         ))}
       </div>
-      <div className="drawer-panel" role="tabpanel" id={PANEL_ID} aria-labelledby={tabId(tab)}>
-        {items.length === 0 ? (
-          <p className="drawer-empty">{DRAWER_LABELS.empty}</p>
-        ) : (
-          <ul className="preset-list">
-            {items.map((item) => (
-              <PresetItem
-                key={item.id}
-                item={item}
-                stageId={focus?.id}
-                stageLabel={stageLabel}
-                fxTarget={fxTarget}
-              />
-            ))}
-          </ul>
-        )}
+      <div
+        ref={panelRef}
+        className="drawer-panel"
+        role="tabpanel"
+        id={PANEL_ID}
+        aria-labelledby={tabId(tab)}
+        onKeyDown={onPanelKeyDown}
+      >
+        <DrawerResults
+          view={view}
+          query={query}
+          tabName={tab === 'suggested' ? null : DRAWER_LABELS.tabs[tab]}
+          stageId={focus?.id}
+          stageLabel={stageLabel}
+          fxTarget={fxTarget}
+          onClear={() => {
+            setQuery('');
+            document.getElementById(DRAWER_SEARCH_ID)?.focus();
+          }}
+          onSearchEverywhere={() => setTab('suggested')}
+        />
       </div>
       <p className="drawer-hint">{DRAWER_LABELS.dragHint}</p>
     </aside>

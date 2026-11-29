@@ -94,6 +94,21 @@
   font-size: 9px;
 }
 
+/* While the set plays the button is lit: a solid yellow edge and a slow glow, so it never reads dimmer than idle. */
+.play-btn.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), 0 0 14px rgba(255, 210, 31, 0.32);
+  animation: play-live 1.6s ease-in-out infinite;
+}
+
+@keyframes play-live {
+  50% { box-shadow: 0 0 0 1px var(--accent), 0 0 4px rgba(255, 210, 31, 0.12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .play-btn.active { animation: none; }
+}
+
 /* The browser paused the sound while the set plays: PLAY plus a small note, one click resumes. */
 .play-paused {
   padding: 1px 5px;

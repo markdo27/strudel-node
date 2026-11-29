@@ -146,7 +146,11 @@ test('the CODE panel shows, copies and links the code, and edits never touch the
 
   await panel.getByRole('button', { name: 'COPY' }).click();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toContain('(');
+  // A whole REPL program: the samples line, the tempo, then the readable code with its comments.
+  expect(copied).toMatch(/^samples\(/u);
+  expect(copied).toContain('setcps(');
+  expect(copied).toMatch(/^\s*\/\/ /mu);
+  expect(copied).not.toContain('_nodeId');
   const href = await panel.getByRole('link', { name: 'OPEN IN STRUDEL' }).getAttribute('href');
   expect(href).toMatch(/^https:\/\/strudel\.cc\/#[A-Za-z0-9%]+$/);
 

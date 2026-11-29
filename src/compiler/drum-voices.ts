@@ -122,7 +122,7 @@ export function buildKickVoice(node: KickSoundNode, meta: PatchMeta, options: Vo
   }
 
   const body = layers.length === 1 ? layers[0] : `stack(\n  ${layers.join(',\n  ')}\n)`;
-  return wrapWithNodeMeta(body, node, false, meta.swing);
+  return wrapWithNodeMeta(body, node, false, meta.swing, !options.display);
 }
 
 interface HatLevels {
@@ -243,7 +243,7 @@ export function buildHiHatVoice(node: HiHatSoundNode, meta: PatchMeta, options: 
   const width = hatPanWidth(params.stereoDrift);
   if (width > 0.01) body += `.pan("${panRowMini(gridLength, width)}")`;
 
-  return wrapWithNodeMeta(body, node, true, meta.swing);
+  return wrapWithNodeMeta(body, node, true, meta.swing, !options.display);
 }
 
 interface SnareCell {
@@ -334,5 +334,5 @@ export function buildSnareVoice(node: SnareSoundNode, meta: PatchMeta, options: 
 
   if (space > 0.02) body += `.room(${fmt(space * 0.5)})`;
 
-  return wrapWithNodeMeta(body, node, true, meta.swing);
+  return wrapWithNodeMeta(body, node, true, meta.swing, !options.display);
 }

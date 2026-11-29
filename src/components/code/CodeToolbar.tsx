@@ -19,7 +19,7 @@ function CopyButton({ code }: { code: string }) {
   };
   return (
     <>
-      <button type="button" className="btn code-btn" data-action="copy-code" onClick={copy}>
+      <button type="button" className="btn code-btn" data-action="copy-code" title={L.copyTitle} onClick={copy}>
         {state === 'copied' ? L.copied : L.copy}
       </button>
       {state === 'failed' ? <span className="code-copy-failed" role="status">{L.copyFailed}</span> : null}
@@ -45,13 +45,15 @@ interface CodeActionsProps {
 
 /** View mode: copy, open in the Strudel REPL, edit a part, close. */
 export function CodeActions({ code, doc, isSong, canEdit, onEdit }: CodeActionsProps) {
-  const href = useMemo(
-    () => strudelUrl(strudelProgram(code, doc.meta.bpm, window.location.origin, isSong)),
+  // Copy and Open in Strudel share one program: samples, tempo, then the readable code.
+  const program = useMemo(
+    () => strudelProgram(code, doc.meta.bpm, window.location.origin, isSong),
     [code, doc.meta.bpm, isSong],
   );
+  const href = useMemo(() => strudelUrl(program), [program]);
   return (
     <div className="code-actions">
-      <CopyButton code={code} />
+      <CopyButton code={program} />
       <a className="btn code-btn" href={href} target="_blank" rel="noopener noreferrer" title={L.openStrudelTitle} data-action="open-strudel">
         {L.openStrudel}
       </a>

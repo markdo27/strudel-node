@@ -1,11 +1,8 @@
 import type { SoundNodeType, StageKind } from '../../model/schema';
 import { STAGE_RECOMMENDED_ROLES } from '../../model/schema';
 import { SOUND_PRESETS, getPresetById, type NodePresetDef } from '../../presets/sound-presets';
-import {
-  TRANSITION_KITS,
-  getSuggestedPresetsForStage,
-  type TransitionKitDef,
-} from '../../presets/transition-kits';
+import { SUGGESTED_LIMIT, getSuggestedMix, type SongContext } from '../../presets/suggested-mix';
+import { TRANSITION_KITS, type TransitionKitDef } from '../../presets/transition-kits';
 import { ROLE_WORDS, roleKeyForSound, type RoleKey } from '../role-colors';
 import { DRAWER_LABELS } from '../ui-labels';
 
@@ -13,7 +10,7 @@ export type DrawerTabId = 'suggested' | 'drums' | 'synth' | 'fx' | 'kits';
 export const DRAWER_TABS: readonly DrawerTabId[] = ['suggested', 'drums', 'synth', 'fx', 'kits'];
 
 /** Suggested stays short enough to scan at a glance. */
-export const MAX_SUGGESTED = 8;
+export const MAX_SUGGESTED = SUGGESTED_LIMIT;
 
 /** Drum machines go under Drums; every other sound, including any new kind, goes under Synth. */
 const DRUM_TYPES: readonly SoundNodeType[] = ['kick', 'hihat', 'snare'];
@@ -88,10 +85,11 @@ export function drawerItemsForTab(
   tab: DrawerTabId,
   stageKind: StageKind,
   missingRoles: readonly string[],
+  song?: SongContext,
 ): DrawerItem[] {
   switch (tab) {
     case 'suggested':
-      return getSuggestedPresetsForStage(stageKind, missingRoles).slice(0, MAX_SUGGESTED).map(toItem);
+      return getSuggestedMix(stageKind, missingRoles, song).map(toItem);
     case 'drums':
       return soundsWhere(true);
     case 'synth':

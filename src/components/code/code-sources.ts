@@ -23,13 +23,17 @@ export function targetStageId(target: CodeTarget, focusStageId: string): string 
   return target.kind === 'part' ? target.stageId : focusStageId;
 }
 
-/** A part's code as the nodes make it, from the start of the part. */
+/**
+ * A part's code as the nodes make it, from the start of the part, written to be read: a comment
+ * per sound and one method per line. It plays the same notes as the engine's own code.
+ */
 export function partCode(doc: PatchDocument, stageId: string): string {
-  return compileStageForLive(doc, stageId, 0).code;
+  return compileStageForLive(doc, stageId, 0, { display: true }).code;
 }
 
+/** The whole song, readable, with a numbered header and bar range for each part. */
 export function songCode(doc: PatchDocument): string {
-  return compileFullSongPatternCode(doc);
+  return compileFullSongPatternCode(doc, { display: true });
 }
 
 /** The bytes of the text as base64, the same way Strudel's own `code2hash` does it. */

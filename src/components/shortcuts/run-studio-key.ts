@@ -1,6 +1,7 @@
 import { usePatchStore } from '../../store/usePatchStore';
 import { useCodePanel } from '../../store/code-panel';
 import { useViewStore } from '../../store/view';
+import { useDrawerUi } from '../drawer/drawer-ui';
 import { launchPartBy, launchPartNumber } from '../tracks/launch-part';
 import { useShortcutsOverlay } from './shortcuts-store';
 import type { StudioKeyAction } from './studio-keys';
@@ -47,6 +48,9 @@ export function runStudioKey(action: StudioKeyAction): boolean {
       return true;
     case 'code':
       useCodePanel.getState().toggle();
+      return true;
+    case 'search':
+      useDrawerUi.getState().focusSearch();
       return true;
     case 'help':
       useShortcutsOverlay.getState().toggle();

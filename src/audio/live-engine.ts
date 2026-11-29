@@ -14,6 +14,7 @@ import { TECHNO_SAMPLE_BASE_URL, TECHNO_SAMPLE_MAP } from '../presets/sample-man
 import { getPresetById } from '../presets/sound-presets';
 import { createAudioContextNow, loadStrudelBundle, type StrudelBundle } from './audio-boot';
 import { codeOverrides, withCodeOverride } from './code-override';
+import { alignPreviewToSong, MIN_PREVIEW_LEAD_SEC, previewState, scheduleAhead } from './preview-state';
 import { assertLiveAudioAvailable } from './audio-session';
 import { createContextStateWatcher, type LiveContextState } from './context-state';
 import { createFxAudioGraph, type FxAudioGraph } from './fx-graph';
@@ -53,6 +54,8 @@ export interface LiveStudioEngine {
     rootNote: string,
     scale: ScaleName,
   ): Promise<void>;
+  /** Stops a preset preview: notes still to come are dropped and the preview fades out. */
+  stopPreview(): void;
   subscribeVisualFrame(cb: (frame: LiveVisualFrame) => void): () => void;
   subscribeError(cb: (message: string) => void): () => void;
   /** AudioContext state; a suspended or interrupted context is resumed while playing. */
@@ -235,6 +238,8 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
   let fxGraph: FxAudioGraph | null = null;
   let controller: StudioAudioController | null = null;
   let previewGate: GainNode | null = null;
+  let previewRun = 0;
+  let cancelPreviewNotes: () => void = () => undefined;
 
   let strudelPromise: Promise<StrudelBundle> | null = null;
   let audioReadyPromise: Promise<StrudelBundle> | null = null;
@@ -1253,6 +1258,7 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
       scale: ScaleName,
     ): Promise<void> {
       if (disposed) return;
+      const run = ++previewRun;
       assertLiveAudioAvailable();
       const preset = getPresetById(presetId);
       if (!preset || preset.kind !== 'sound') {
@@ -1317,11 +1323,15 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
         return;
       }
 
-      if (disposed || !ctx) return;
+      if (disposed || !ctx || run !== previewRun) return;
       assertLiveAudioAvailable();
 
-      const now = ctx.currentTime;
-      const startAt = now + 0.04;
+      const audio = ctx;
+      const now = audio.currentTime;
+      // While the song plays, the preview lands on its next beat, in step with the bar.
+      const sync = playing && cyclist ? alignPreviewToSong(cyclist, cps, now) : null;
+      const fromCycle = sync?.fromCycle ?? 0;
+      const startAt = now + (sync?.leadSec ?? MIN_PREVIEW_LEAD_SEC);
 
       if (previewGate) {
         const currentGain = previewGate.gain.value;
@@ -1332,7 +1342,7 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
       }
 
       const haps = pattern
-        .queryArc(0, 1, { _cps: cps })
+        .queryArc(fromCycle, fromCycle + 1, { _cps: cps })
         .filter((h) => h.hasOnset())
         .sort(
           (a, b) =>
@@ -1340,25 +1350,43 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
             (b.whole?.begin.valueOf() ?? b.part.begin.valueOf()),
         );
 
-      for (const hap of haps) {
+      const events = haps.map((hap) => {
         const onsetCycle = hap.whole?.begin.valueOf() ?? hap.part.begin.valueOf();
-        const t = startAt + onsetCycle / cps;
+        const t = startAt + (onsetCycle - fromCycle) / cps;
         const hapDurSec = Math.max(0.01, Number(hap.duration) / cps);
-        try {
-          const maybePromise = bundle.webaudio.webaudioOutput(
-            hap,
-            Math.max(0, t - ctx.currentTime),
-            hapDurSec,
-            cps,
-            t,
-          );
-          if (maybePromise && typeof (maybePromise as Promise<unknown>).catch === 'function') {
-            (maybePromise as Promise<unknown>).catch(() => undefined);
+        const fire = (): void => {
+          try {
+            const maybePromise = bundle.webaudio.webaudioOutput(
+              hap,
+              Math.max(0, t - audio.currentTime),
+              hapDurSec,
+              cps,
+              t,
+            );
+            if (maybePromise && typeof (maybePromise as Promise<unknown>).catch === 'function') {
+              (maybePromise as Promise<unknown>).catch(() => undefined);
+            }
+          } catch {
+            // Non-fatal preview error
           }
-        } catch {
-          // Non-fatal preview error
-        }
-      }
+        };
+        return { at: t, fire };
+      });
+      cancelPreviewNotes();
+      cancelPreviewNotes = scheduleAhead(events, () => audio.currentTime);
+      previewState.scheduled(startAt - now + 1 / cps);
+    },
+
+    stopPreview(): void {
+      previewRun += 1;
+      cancelPreviewNotes();
+      cancelPreviewNotes = () => undefined;
+      previewState.end();
+      if (!ctx || !previewGate) return;
+      const now = ctx.currentTime;
+      previewGate.gain.cancelScheduledValues(now);
+      previewGate.gain.setValueAtTime(previewGate.gain.value, now);
+      previewGate.gain.linearRampToValueAtTime(0, now + 0.03);
     },
 
     subscribeVisualFrame(cb: (frame: LiveVisualFrame) => void): () => void {
@@ -1395,6 +1423,7 @@ export function createLiveStudioEngine(options: LiveStudioEngineOptions = {}): L
       if (disposed) return;
       stopInternal(false);
       disposed = true;
+      cancelPreviewNotes();
 
       visualListeners.clear();
       errorListeners.clear();

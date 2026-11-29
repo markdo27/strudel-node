@@ -31,6 +31,7 @@ export const SHORTCUT_LABELS = {
         { keys: ['V'], does: 'Switch between TRACKS and SOUND' },
         { keys: ['B'], does: 'SPLIT: SOUND and TRACKS side by side' },
         { keys: ['C'], does: 'Show or hide the CODE panel' },
+        { keys: ['/'], does: 'Search the presets' },
         { keys: ['Delete'], does: 'Remove the picked card or cable' },
       ],
     },

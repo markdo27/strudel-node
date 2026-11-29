@@ -9,6 +9,7 @@ export type StudioKeyAction =
   | { kind: 'view' }
   | { kind: 'split' }
   | { kind: 'code' }
+  | { kind: 'search' }
   | { kind: 'help' };
 
 /** A focused card on the SOUND canvas moves with the arrow keys, so arrows stay its own there. */
@@ -36,12 +37,13 @@ const LETTER_ACTIONS: Readonly<Record<string, StudioKeyAction>> = {
 
 /**
  * The studio action a key press asks for, or null. Typing in a box, a held-down key and any
- * Ctrl, Cmd or Alt chord never count; Shift only counts for "?".
+ * Ctrl, Cmd or Alt chord never count; Shift only counts for "?" (and "/", which some layouts type with Shift).
  */
 export function resolveStudioKey(event: ShortcutKeyEvent, target: EventTarget | null): StudioKeyAction | null {
   if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return null;
   if (isEditableTarget(target)) return null;
   if (event.key === '?') return { kind: 'help' };
+  if (event.key === '/') return { kind: 'search' };
   if (event.shiftKey) return null;
   const digit = digitOf(event);
   if (digit !== null) return { kind: 'part', number: digit };

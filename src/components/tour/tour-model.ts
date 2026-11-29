@@ -13,10 +13,11 @@ export interface TourStep {
   text: TourStepText;
 }
 
-/** Three steps only: the two screens, a cell, PLAY. Empty screens and "?" teach the rest. */
+/** Four steps only: the two screens, a cell, the presets, PLAY. Empty screens and "?" teach the rest. */
 const STEP_ANCHORS: ReadonlyArray<[TourStep['id'], string, StudioView | undefined]> = [
   ['tabs', '.view-tabs', 'tracks'],
   ['tracks', '.track-cell', 'tracks'],
+  ['presets', '.preset-drawer', undefined],
   ['play', '.play-btn', undefined],
 ];
 

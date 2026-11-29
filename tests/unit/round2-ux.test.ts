@@ -10,6 +10,7 @@ const engine = vi.hoisted(() => ({
   subscribeError: vi.fn(() => () => undefined),
   syncDocument: vi.fn(),
   previewPreset: vi.fn(() => Promise.resolve()),
+  stopPreview: vi.fn(),
   getMasterBus: vi.fn(() => null),
   start: vi.fn(() => Promise.resolve()),
   stop: vi.fn(),

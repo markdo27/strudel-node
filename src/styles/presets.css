@@ -33,3 +33,43 @@
 .sg-add { flex: none; color: var(--accent); font-size: 10px; padding: 3px 8px; }
 .sg-dismiss { flex: none; padding: 2px 6px; color: var(--ink-3); background: transparent; border-color: transparent; }
 @media (max-width: 1200px) { .preset-drawer { flex-basis: 226px; width: 226px; } .drawer-tab { font-size: 9px; padding: 0 5px; } .sg-tag { display: none; } .sg-text { font-size: 11px; } .smart-guide { gap: 6px; } }
+
+/* Preview playing state: the row lights up, the play button turns into a filled stop button. */
+.preset-item.is-previewing { background: var(--accent-dim); border-color: var(--accent-border); box-shadow: inset 2px 0 0 var(--accent); }
+.preset-item.is-previewing .preset-name { color: var(--accent); }
+.preset-item.is-previewing .preset-tag { color: var(--ink-2); }
+.preset-item .preset-preview[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: #0a0a0b; font-size: 10px; }
+.preset-item .preset-preview[aria-pressed='true']:hover { filter: brightness(1.1); }
+.preset-item.is-loading .preset-preview[aria-pressed='true'] { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+.preview-bars { flex: none; display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
+.preview-bars i { display: block; width: 2px; height: 4px; border-radius: 1px; background: var(--accent); transform-origin: bottom; }
+.preset-item.is-loading .preview-bars i { opacity: .45; }
+.preset-item.is-playing .preview-bars i { animation: preview-bar .62s ease-in-out infinite alternate; }
+.preset-item.is-playing .preview-bars i:nth-child(1) { height: 7px; animation-delay: -.3s; }
+.preset-item.is-playing .preview-bars i:nth-child(2) { height: 11px; animation-delay: -.1s; }
+.preset-item.is-playing .preview-bars i:nth-child(3) { height: 9px; animation-delay: -.45s; }
+@keyframes preview-bar { from { transform: scaleY(.3); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .preset-item.is-playing .preview-bars i { animation: none; } }
+
+/* Search box: above the chips, Esc clears, "/" from anywhere jumps here. */
+.drawer-search { position: relative; margin: 0 8px 8px; }
+.drawer-search-input { width: 100%; height: 28px; padding: 0 28px 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--well); font-size: 12px; outline: none; }
+.drawer-search-input::placeholder { color: var(--ink-3); }
+.drawer-search-input:hover { border-color: var(--line-strong); }
+.drawer-search-input:focus-visible, .drawer-search-input:focus { border-color: var(--accent-border); box-shadow: 0 0 0 1px var(--accent-border); }
+.drawer-search-input::-webkit-search-cancel-button { display: none; }
+.drawer-search-key { position: absolute; right: 7px; top: 50%; transform: translateY(-50%); min-width: 16px; height: 16px; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: 3px; color: var(--ink-3); font: 10px/14px var(--mono); text-align: center; pointer-events: none; }
+.drawer-search-input:focus + .drawer-search-key { display: none; }
+.drawer-search .drawer-search-clear { position: absolute; right: 3px; top: 3px; width: 22px; height: 22px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-color: transparent; background: transparent; color: var(--ink-2); font: 11px var(--mono); }
+.drawer-search .drawer-search-clear:hover { color: var(--ink); border-color: var(--line-strong); }
+
+/* Role headings and the result count. */
+.drawer-group-head { display: flex; align-items: center; gap: 6px; margin: 10px 4px 4px 8px; color: var(--ink-3); font: 600 9px var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+.drawer-group-head:first-of-type { margin-top: 2px; }
+.drawer-group-count { color: var(--ink-3); font-weight: 400; opacity: .7; }
+.drawer-count { margin: 0 4px 6px 8px; color: var(--ink-3); font: 10px var(--mono); }
+.drawer-empty.is-search { padding: 6px 8px; }
+.drawer-empty.is-search p { margin: 0 0 4px; }
+.drawer-empty-tip { color: var(--ink-3); font-size: 11px; }
+.drawer-empty-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.drawer-empty-actions .btn { font-size: 10px; padding: 5px 9px; }

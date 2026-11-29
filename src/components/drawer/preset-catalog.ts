@@ -6,7 +6,7 @@ import {
   getSuggestedPresetsForStage,
   type TransitionKitDef,
 } from '../../presets/transition-kits';
-import { ROLE_WORDS, roleKeyForSound } from '../role-colors';
+import { ROLE_WORDS, roleKeyForSound, type RoleKey } from '../role-colors';
 import { DRAWER_LABELS } from '../ui-labels';
 
 export type DrawerTabId = 'suggested' | 'drums' | 'synth' | 'fx' | 'kits';
@@ -15,10 +15,12 @@ export const DRAWER_TABS: readonly DrawerTabId[] = ['suggested', 'drums', 'synth
 /** Suggested stays short enough to scan at a glance. */
 export const MAX_SUGGESTED = 8;
 
+/** Drum machines go under Drums; every other sound, including any new kind, goes under Synth. */
 const DRUM_TYPES: readonly SoundNodeType[] = ['kick', 'hihat', 'snare'];
-const SYNTH_TYPES: readonly SoundNodeType[] = ['acid303', 'subBass', 'darkPad'];
 
 export type DrawerItemKind = 'sound' | 'fx' | 'kit';
+/** The small heading a row sits under: its role, or kit. */
+export type DrawerGroup = RoleKey | 'kit';
 type StageRole = (typeof STAGE_RECOMMENDED_ROLES)[StageKind][number];
 
 export interface DrawerItem {
@@ -29,6 +31,9 @@ export interface DrawerItem {
   tag: string;
   /** The sound preset a 1-bar preview plays; FX shape other sounds, so they have none. */
   previewPresetId: string | null;
+  group: DrawerGroup;
+  /** Extra words search matches on besides the name, tag and description (type, role, vibe). */
+  keywords: string;
 }
 
 function kitPreviewId(kit: TransitionKitDef): string | null {
@@ -37,9 +42,13 @@ function kitPreviewId(kit: TransitionKitDef): string | null {
 
 function presetItem(preset: NodePresetDef): DrawerItem {
   const base = { id: preset.id, name: preset.name, description: preset.description };
-  if (preset.kind === 'fx') return { ...base, kind: 'fx', tag: DRAWER_LABELS.fxTag, previewPresetId: null };
-  const tag = ROLE_WORDS[roleKeyForSound(preset.soundType, preset.role, preset.params)];
-  return { ...base, kind: 'sound', tag, previewPresetId: preset.id };
+  if (preset.kind === 'fx') {
+    const keywords = `${preset.fxType} ${preset.vibe}`;
+    return { ...base, kind: 'fx', tag: DRAWER_LABELS.fxTag, previewPresetId: null, group: 'fx', keywords };
+  }
+  const group = roleKeyForSound(preset.soundType, preset.role, preset.params);
+  const keywords = `${preset.soundType} ${preset.role} ${preset.vibe}`;
+  return { ...base, kind: 'sound', tag: ROLE_WORDS[group], previewPresetId: preset.id, group, keywords };
 }
 
 function kitItem(kit: TransitionKitDef): DrawerItem {
@@ -50,6 +59,8 @@ function kitItem(kit: TransitionKitDef): DrawerItem {
     description: kit.description,
     tag: DRAWER_LABELS.kitTag,
     previewPresetId: kitPreviewId(kit),
+    group: 'kit',
+    keywords: kit.addsRoles.join(' '),
   };
 }
 
@@ -57,8 +68,15 @@ function toItem(entry: NodePresetDef | TransitionKitDef): DrawerItem {
   return entry.kind === 'kit' ? kitItem(entry) : presetItem(entry);
 }
 
-function soundsOf(types: readonly SoundNodeType[]): DrawerItem[] {
-  return SOUND_PRESETS.filter((p) => p.kind === 'sound' && types.includes(p.soundType)).map(presetItem);
+function soundsWhere(drums: boolean): DrawerItem[] {
+  return SOUND_PRESETS.filter((p) => p.kind === 'sound' && DRUM_TYPES.includes(p.soundType) === drums).map(
+    presetItem,
+  );
+}
+
+/** Every preset and kit, in catalog order: what search looks through from Suggested. */
+export function allDrawerItems(): DrawerItem[] {
+  return [...SOUND_PRESETS.map(presetItem), ...TRANSITION_KITS.map(kitItem)];
 }
 
 /** The parts a stage of this kind usually wants that none of its wired sounds play yet. */
@@ -75,9 +93,9 @@ export function drawerItemsForTab(
     case 'suggested':
       return getSuggestedPresetsForStage(stageKind, missingRoles).slice(0, MAX_SUGGESTED).map(toItem);
     case 'drums':
-      return soundsOf(DRUM_TYPES);
+      return soundsWhere(true);
     case 'synth':
-      return soundsOf(SYNTH_TYPES);
+      return soundsWhere(false);
     case 'fx':
       return SOUND_PRESETS.filter((p) => p.kind === 'fx').map(presetItem);
     case 'kits':

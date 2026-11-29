@@ -120,8 +120,8 @@ describe('tour', () => {
     expect(isTourDone()).toBe(true);
   });
 
-  it('has three steps: the two screens, a cell, PLAY', () => {
-    expect(TOUR_STEPS.map((step) => step.id)).toEqual(['tabs', 'tracks', 'play']);
+  it('has four steps: the two screens, a cell, the presets, PLAY', () => {
+    expect(TOUR_STEPS.map((step) => step.id)).toEqual(['tabs', 'tracks', 'presets', 'play']);
   });
 
   it('opens the screen each step points into', () => {
@@ -133,7 +133,9 @@ describe('tour', () => {
     expect(useViewStore.getState().view).toBe('tracks');
     useViewStore.getState().setView('sound');
     useTourStore.getState().next();
-    // PLAY is on every screen, so the last step keeps the one you are on.
+    // The drawer and PLAY are on every screen, so those steps keep the one you are on.
+    expect(useViewStore.getState().view).toBe('sound');
+    useTourStore.getState().next();
     expect(useViewStore.getState().view).toBe('sound');
     useTourStore.getState().finish();
   });

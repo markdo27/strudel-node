@@ -226,3 +226,66 @@ test('custom code plays in place of a part until BACK TO NODES', async ({ page }
   await page.keyboard.press('Space');
   expect(errors).toEqual([]);
 });
+
+/** The zoom React Flow applied to the cards, read from the viewport transform. */
+async function canvasZoom(page: Page): Promise<number> {
+  return page.locator('.react-flow__viewport').evaluate((element) => new DOMMatrix(getComputedStyle(element).transform).a);
+}
+
+test('SOUND frames the cards at a readable size and the credit line covers nothing', async ({ page }) => {
+  const errors = captureErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await tab(page, 'SOUND').click();
+  await expect(page.locator('.react-flow__node-sound').first()).toBeVisible();
+  await expect.poll(() => canvasZoom(page)).toBeGreaterThanOrEqual(0.85);
+
+  // FIT VIEW keeps the readable size; zooming out by hand still goes further.
+  await page.getByRole('button', { name: 'FIT VIEW', exact: true }).click();
+  await expect.poll(() => canvasZoom(page)).toBeGreaterThanOrEqual(0.85);
+  const flow = page.locator('.react-flow');
+  const area = await flow.boundingBox();
+  if (!area) throw new Error('canvas is not on screen');
+  await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
+  await page.keyboard.down('Control');
+  for (let step = 0; step < 6; step += 1) await page.mouse.wheel(0, 400);
+  await page.keyboard.up('Control');
+  await expect.poll(() => canvasZoom(page)).toBeLessThan(0.8);
+
+  // The Strudel credit and source link (AGPL) sit on their own line under the canvas.
+  const footer = page.locator('.studio-footer');
+  await expect(footer.getByRole('link', { name: 'Strudel' })).toBeVisible();
+  await expect(footer.getByRole('link', { name: 'Source code' })).toBeVisible();
+  await expect(footer.getByRole('link', { name: 'React Flow' })).toBeVisible();
+  const line = await footer.boundingBox();
+  if (!line) throw new Error('credit line is not on screen');
+  expect(line.y).toBeGreaterThanOrEqual(area.y + area.height - 1);
+  await expect(page.locator('.react-flow__attribution')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('SPLIT keeps sound names readable and part chips on one line', async ({ page }) => {
+  const errors = captureErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await tab(page, 'SPLIT').click();
+  const pane = page.locator('.split-pane-tracks');
+  await expect(pane.locator('.track-row-label').first()).toBeVisible();
+
+  // A name of up to 14 letters shows in full in the half-width TRACKS pane.
+  const clipped = await pane.locator('.track-row-label').evaluateAll((labels) =>
+    labels
+      .filter((label) => (label.textContent ?? '').trim().length <= 14)
+      .filter((label) => label.scrollWidth > label.clientWidth + 1)
+      .map((label) => label.textContent),
+  );
+  expect(clipped).toEqual([]);
+
+  // Every part chip in the SOUND half keeps its name on one line.
+  const chips = page.locator('.split-pane-sound .part-chip');
+  await expect(chips.first()).toBeVisible();
+  const heights = await chips.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().height));
+  const first = heights[0];
+  for (const height of heights) expect(Math.abs(height - first)).toBeLessThanOrEqual(1);
+  expect(errors).toEqual([]);
+});

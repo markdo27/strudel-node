@@ -33,7 +33,7 @@ export const TRANSPORT_LABELS = {
   mySet: 'My set',
   clockIdle: (stage: string) => `${stage} - READY`,
   clockPlaying: (stage: string, bar: string, bars: string) => `${stage} - BAR ${bar} / ${bars}`,
-  clockIdleShort: (stage: string) => stage,
+  clockIdleShort: (stage: string) => `${stage} READY`,
   clockPlayingShort: (stage: string, bar: string, bars: string) => `${stage} ${bar}/${bars}`,
 } as const;
 
@@ -130,7 +130,7 @@ export const ADD_STAGE_LABELS = {
 
 export const CANVAS_LABELS = {
   fitView: 'FIT VIEW',
-  fitViewTitle: 'Show the whole set',
+  fitViewTitle: 'Frame the set at a size you can read. Pinch or Ctrl+scroll to zoom out further',
   empty: 'Add a kick from the list on the left. It shows up here as a card you can shape.',
   emptyArrow: '←',
 } as const;
@@ -154,6 +154,8 @@ export const FOOTER_LABELS = {
   engine: 'Strudel',
   license: '(AGPL-3.0) -',
   source: 'Source code',
+  canvasBy: 'Canvas by',
+  canvasLibrary: 'React Flow',
 } as const;
 
 export const DRAWER_LABELS = {

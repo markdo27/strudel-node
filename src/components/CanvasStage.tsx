@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { useCallback, useEffect, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import {
   Background,
   BackgroundVariant,
-  Panel,
   ReactFlow,
   ReactFlowProvider,
   SelectionMode,
@@ -21,6 +20,7 @@ import type { StudioFlowEdge, StudioFlowNode } from './graph/flow-types';
 import { resolveFocusStageId } from './graph/highlight';
 import { usePresetDrop } from './graph/preset-drop';
 import { useDeepPanelPush } from './graph/useDeepPanelPush';
+import { FIT_VIEW_DURATION_MS, useCanvasFit } from './graph/useCanvasFit';
 import { useFlowGraph } from './graph/useFlowGraph';
 import { CanvasEmpty, CanvasHelp, CanvasNotices, useWiringFrom } from './graph/CanvasOverlays';
 import { PartStrip } from './graph/PartStrip';
@@ -31,7 +31,6 @@ import { FxNodeCard } from './nodes/FxNodeCard';
 import { MasterNodeCard } from './nodes/MasterNodeCard';
 import { SoundNodeCard } from './nodes/SoundNodeCard';
 import { SmartGuidePill } from './SmartGuidePill';
-import { StudioFooter } from './StudioFooter';
 import { CANVAS_LABELS } from './ui-labels';
 import { useTransportSnapshot } from './visual-bus';
 
@@ -45,16 +44,15 @@ const EDGE_TYPES: EdgeTypes = {
   cable: SignalCableEdge,
 };
 
-/** A little room at the top so the selection bar never sits on a card. */
-const TOP_CLEARANCE = '56px' as const;
-const FIT_VIEW_OPTIONS = { padding: { top: TOP_CLEARANCE, x: 0.06, bottom: 0.06 }, maxZoom: 1 };
+/** The furthest a hand zoom goes; the automatic framing stops at a readable zoom (readable-fit.ts). */
 const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 1.6;
 const BACKGROUND_GAP = 20;
 const BACKGROUND_DOT = '#24242b';
-const FIT_VIEW_DURATION_MS = 220;
 /** Middle and right mouse buttons pan; a left drag on empty canvas draws a selection box. */
 const PAN_BUTTONS = [1, 2];
+/** The React Flow credit moves to the studio footer line, where it never covers a card. */
+const PRO_OPTIONS = { hideAttribution: true };
 
 function suppressContextMenu(event: ReactMouseEvent | MouseEvent): void {
   event.preventDefault();
@@ -105,37 +103,15 @@ function useFocusRequestedNode(): void {
   }, [fitView, focusNodeId]);
 }
 
-/** Fit every card when asked: entering SPLIT, moving its divider, or the CODE panel resizing the canvas. */
-function useFitOnRequest(): void {
-  const { fitView } = useReactFlow();
-  const fitRequest = useViewStore((s) => s.fitRequest);
-  const firstRequest = useRef(fitRequest);
-  useEffect(() => {
-    if (fitRequest === firstRequest.current) return;
-    void fitView({ ...FIT_VIEW_OPTIONS, duration: FIT_VIEW_DURATION_MS });
-  }, [fitView, fitRequest]);
-}
-
-/** Re-frame the canvas whenever a different rig is loaded. */
-function useRefitOnRigChange(rigName: string): void {
-  const { fitView } = useReactFlow();
-  const firstName = useRef(rigName);
-  useEffect(() => {
-    if (rigName === firstName.current) return;
-    firstName.current = rigName;
-    void fitView({ ...FIT_VIEW_OPTIONS, duration: FIT_VIEW_DURATION_MS });
-  }, [fitView, rigName]);
-}
-
-function FitViewButton() {
-  const { fitView } = useReactFlow();
+/** FIT VIEW: frame the set again at a readable size (the same framing as opening the canvas). */
+function FitViewButton({ fit }: { fit: (duration: number) => void }) {
   return (
     <button
       type="button"
       className="btn"
       title={CANVAS_LABELS.fitViewTitle}
       onClick={(event) => {
-        void fitView({ ...FIT_VIEW_OPTIONS, duration: FIT_VIEW_DURATION_MS });
+        fit(FIT_VIEW_DURATION_MS);
         releaseFocusAfterPointerClick(event);
       }}
     >
@@ -159,10 +135,9 @@ function CanvasStageInner() {
   const { onDragOver, onDrop } = usePresetDrop(measured, focusStageId);
   const clearEdge = useCallback(() => setSelectedEdgeId(null), []);
   useDeleteShortcut(selectedEdgeId, clearEdge);
-  useRefitOnRigChange(doc.meta.name);
+  const fit = useCanvasFit(doc.meta.name);
   useDeepPanelPush(doc, measured);
   useFocusRequestedNode();
-  useFitOnRequest();
 
   const { nodes, edges } = useFlowGraph({
     doc,
@@ -231,7 +206,7 @@ function CanvasStageInner() {
           <SmartGuidePill />
         </div>
         <CanvasHelp />
-        <FitViewButton />
+        <FitViewButton fit={fit} />
       </div>
       <div className={className} onDragOver={onDragOver} onDrop={onDrop}>
         <ReactFlow<StudioFlowNode, StudioFlowEdge>
@@ -253,8 +228,6 @@ function CanvasStageInner() {
           panOnDrag={PAN_BUTTONS}
           panOnScroll
           selectionMode={SelectionMode.Partial}
-          fitView
-          fitViewOptions={FIT_VIEW_OPTIONS}
           minZoom={MIN_ZOOM}
           maxZoom={MAX_ZOOM}
           deleteKeyCode={null}
@@ -262,13 +235,11 @@ function CanvasStageInner() {
           selectionKeyCode={null}
           multiSelectionKeyCode="Shift"
           colorMode="dark"
+          proOptions={PRO_OPTIONS}
         >
           <Background variant={BackgroundVariant.Dots} gap={BACKGROUND_GAP} color={BACKGROUND_DOT} />
           <CanvasEmpty />
           <CanvasNotices wiringFrom={wiringFrom} />
-          <Panel position="bottom-left">
-            <StudioFooter />
-          </Panel>
         </ReactFlow>
       </div>
     </section>

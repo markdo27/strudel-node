@@ -6,6 +6,7 @@ import { releaseFocusAfterPointerClick } from '../keyboard';
 import { ENERGY_SEGMENTS, STAGE_BAR_OPTIONS, stageNumberLabel } from '../nodes/stage-logic';
 import { STAGE_LABELS } from '../ui-labels';
 import { launchPart } from './launch-part';
+import { PartMenu } from './PartMenu';
 import { PartNameInput } from './PartNameInput';
 import { TRACKS_LABELS as L } from './tracks-labels';
 
@@ -43,6 +44,7 @@ function moveBy(order: readonly string[], id: string, step: number): string[] {
 export function StageHeader({ span, index, count, energy, focused, queued, stageOrder }: StageHeaderProps) {
   const store = usePatchStore.getState;
   const [renaming, setRenaming] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const onDrop = (event: DragEvent) => {
     const movedId = event.dataTransfer.getData(STAGE_DRAG_TYPE);
     if (!movedId) return;
@@ -52,7 +54,9 @@ export function StageHeader({ span, index, count, energy, focused, queued, stage
 
   return (
     <div
-      className={['track-stage', focused ? 'focus' : '', queued ? 'queued' : ''].filter(Boolean).join(' ')}
+      className={['track-stage', focused ? 'focus' : '', queued ? 'queued' : '', menuOpen ? 'menu-open' : '']
+        .filter(Boolean)
+        .join(' ')}
       role="columnheader"
       draggable={!renaming}
       title={L.dragTitle}
@@ -85,48 +89,15 @@ export function StageHeader({ span, index, count, energy, focused, queued, stage
           </button>
         )}
         {queued ? <span className="queued-tag">{STAGE_LABELS.next}</span> : null}
-        {/* Shown on hover or keyboard focus only; still in the tab order. */}
-        <span className="track-stage-tools">
-          <button
-            type="button"
-            className="track-icon"
-            aria-label={L.duplicateTitle(span.label)}
-            title={L.duplicateTitle(span.label)}
-            onClick={() => store().duplicateStage(span.id)}
-          >
-            {L.duplicate}
-          </button>
-          <button
-            type="button"
-            className="track-icon"
-            aria-label={L.moveEarlierTitle(span.label)}
-            title={L.moveEarlierTitle(span.label)}
-            disabled={index === 0}
-            onClick={() => store().reorderStages(moveBy(stageOrder, span.id, -1))}
-          >
-            {L.moveEarlier}
-          </button>
-          <button
-            type="button"
-            className="track-icon"
-            aria-label={L.moveLaterTitle(span.label)}
-            title={L.moveLaterTitle(span.label)}
-            disabled={index === count - 1}
-            onClick={() => store().reorderStages(moveBy(stageOrder, span.id, 1))}
-          >
-            {L.moveLater}
-          </button>
-          <button
-            type="button"
-            className="track-icon"
-            aria-label={L.removeTitle(span.label)}
-            title={L.removeTitle(span.label)}
-            disabled={count <= 1}
-            onClick={() => store().removeNodes([span.id])}
-          >
-            {L.remove}
-          </button>
-        </span>
+        {/* Shown on hover, keyboard focus or while open; still in the tab order. */}
+        <PartMenu
+          stageId={span.id}
+          label={span.label}
+          index={index}
+          count={count}
+          movedOrder={(step) => moveBy(stageOrder, span.id, step)}
+          onOpenChange={setMenuOpen}
+        />
       </div>
       <div className="track-stage-controls">
         <select

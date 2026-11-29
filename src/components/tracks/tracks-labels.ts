@@ -1,11 +1,16 @@
-/** Words for the two screens (TRACKS and SOUND) and the song grid. Plain musical language only. */
+/** Words for the screens (TRACKS, SPLIT and SOUND) and the song grid. Plain musical language only. */
 
 export const VIEW_LABELS = {
   group: 'Screen',
   tracks: 'TRACKS',
-  tracksTitle: 'See the song: which sound plays in which part',
+  tracksTitle: 'See the song: which sound plays in which part (V)',
+  split: 'SPLIT',
+  splitTitle: 'SOUND and TRACKS side by side (B)',
   sound: 'SOUND',
-  soundTitle: 'Shape how each sound sounds, with knobs and FX cards',
+  soundTitle: 'Shape how each sound sounds, with knobs and FX cards (V)',
+  splitRegion: 'SOUND and TRACKS side by side',
+  divider: 'Resize SOUND and TRACKS',
+  dividerTitle: 'Drag or use the arrow keys to resize. Double-click for half and half.',
 } as const;
 
 export const TRACKS_LABELS = {

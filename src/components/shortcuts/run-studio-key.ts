@@ -1,4 +1,5 @@
 import { usePatchStore } from '../../store/usePatchStore';
+import { useCodePanel } from '../../store/code-panel';
 import { useViewStore } from '../../store/view';
 import { launchPartBy, launchPartNumber } from '../tracks/launch-part';
 import { useShortcutsOverlay } from './shortcuts-store';
@@ -41,6 +42,12 @@ export function runStudioKey(action: StudioKeyAction): boolean {
       return soloSelected();
     case 'view':
       return toggleView();
+    case 'split':
+      useViewStore.getState().toggleSplit();
+      return true;
+    case 'code':
+      useCodePanel.getState().toggle();
+      return true;
     case 'help':
       useShortcutsOverlay.getState().toggle();
       return true;

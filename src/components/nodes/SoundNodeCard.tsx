@@ -91,7 +91,7 @@ export function NotPlayingBadge() {
       title={W.notPlayingTitle}
       onClick={(event) => {
         event.stopPropagation();
-        useViewStore.getState().setView('tracks');
+        useViewStore.getState().showTracks();
       }}
     >
       {W.notPlaying}

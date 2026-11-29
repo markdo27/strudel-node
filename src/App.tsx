@@ -10,9 +10,12 @@ import './styles/export.css';
 import './styles/onboarding.css';
 import './styles/tracks.css';
 import './styles/tracks-live.css';
+import './styles/layout.css';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { liveEngine, preloadAudioModules } from './audio/live-engine';
 import { CanvasStage } from './components/CanvasStage';
+import { useDropStaleOverrides } from './components/code/code-override-hooks';
+import { CODE_LABELS } from './components/code/code-labels';
 import { DesktopNotice } from './components/DesktopNotice';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PresetDrawer } from './components/PresetDrawer';
@@ -21,6 +24,7 @@ import { isLayoutOnlyChange } from './components/graph/highlight';
 import { hasOpenModal, isEditableTarget, isSpaceKey, resolveShortcut, shouldToggleOnSpace } from './components/keyboard';
 import { togglePlayback } from './components/playback';
 import { ShortcutsOverlay } from './components/shortcuts/ShortcutsOverlay';
+import { SplitView } from './components/layout/SplitView';
 import { useStudioShortcuts } from './components/shortcuts/useStudioShortcuts';
 import { ToastBanner } from './components/ToastBanner';
 import { GuideTour } from './components/tour/GuideTour';
@@ -29,11 +33,14 @@ import { TracksScreen } from './components/tracks/TracksScreen';
 import { publishFrame } from './components/visual-bus';
 import { EXPORT_LABELS } from './components/ui-labels';
 import type { AbletonExporter } from './export/types';
+import { useCodePanel } from './store/code-panel';
 import { usePatchStore } from './store/usePatchStore';
-import { useViewStore } from './store/view';
+import { useViewStore, type StudioView as StudioViewId } from './store/view';
 
 /** The export window and its export code load the first time EXPORT is opened. */
 const ExportModal = lazy(() => import('./components/ExportModal'));
+/** The CODE panel (editor, highlighter, Strudel link) loads the first time it opens. */
+const CodePanel = lazy(() => import('./components/code/CodePanel'));
 const lazyAbletonExporter: AbletonExporter = (doc, options) =>
   import('./export/ableton-export').then((module) => module.exportAbletonProjectZip(doc, options));
 
@@ -130,7 +137,12 @@ interface AppProps {
   transportActions?: ReactNode;
 }
 
-/** TRACKS (the song grid) or SOUND (the card canvas). Each screen docks the guide in its toolbar. */
+function ViewContent({ view }: { view: StudioViewId }) {
+  if (view === 'split') return <SplitView />;
+  return view === 'tracks' ? <TracksScreen /> : <CanvasStage />;
+}
+
+/** TRACKS (the song grid), SPLIT (both) or SOUND (the card canvas). Each screen docks the guide in its toolbar. */
 function StudioView() {
   const view = useViewStore((s) => s.view);
   return (
@@ -140,7 +152,20 @@ function StudioView() {
       role="tabpanel"
       aria-labelledby={`view-tab-${view}`}
     >
-      {view === 'tracks' ? <TracksScreen /> : <CanvasStage />}
+      <ViewContent view={view} />
+    </div>
+  );
+}
+
+/** The CODE panel docks under whichever screen is showing. */
+function CodeDock() {
+  const open = useCodePanel((s) => s.open);
+  if (!open) return null;
+  return (
+    <div className="code-dock" id="code-panel">
+      <Suspense fallback={<div className="code-panel code-panel-loading" role="status">{CODE_LABELS.loading}</div>}>
+        <CodePanel />
+      </Suspense>
     </div>
   );
 }
@@ -151,13 +176,17 @@ function Studio({ transportActions }: AppProps) {
   useEngineBridge();
   useGlobalShortcuts();
   useStudioShortcuts();
+  useDropStaleOverrides();
   usePreloadAudioModules();
   return (
     <div className="app">
       <TransportBar actions={<>{transportActions}<button type="button" className={`btn export-btn ${recording ? 'active' : 'accent'}`} title={EXPORT_LABELS.openTitle} onClick={() => setExportOpen(true)}>{recording ? EXPORT_LABELS.openRecording : EXPORT_LABELS.open}</button></>} />
       <div className="workspace">
         <PresetDrawer />
-        <StudioView />
+        <div className="studio-main">
+          <StudioView />
+          <CodeDock />
+        </div>
       </div>
       {exportOpen ? (
         <Suspense fallback={null}>

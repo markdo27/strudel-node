@@ -46,22 +46,23 @@ describe('keyboard accessibility regressions', () => {
 
   it('the SET menu opens from the keyboard, loads a starter set and gives focus back', () => {
     act(() => usePatchStore.getState().loadRig('berlin-warehouse'));
+    // The menu renders into document.body, so the top bar can never clip it.
     const host = mount(<SetMenu />);
     const button = host.querySelector<HTMLButtonElement>('.set-menu-btn')!;
     button.focus();
     act(() => {
       button.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     });
-    const menu = host.querySelector<HTMLElement>('[role="menu"]')!;
+    const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
     expect(menu).not.toBeNull();
     expect(document.activeElement?.getAttribute('role')).toBe('menuitem');
-    const checked = host.querySelector('[role="menuitemradio"][aria-checked="true"]');
+    const checked = document.querySelector('[role="menuitemradio"][aria-checked="true"]');
     expect(checked?.textContent).toContain('Berlin');
-    const acid = [...host.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')].find((item) =>
+    const acid = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')].find((item) =>
       item.title.length > 0 && item.textContent?.toLowerCase().includes('acid'),
     )!;
     act(() => acid.click());
-    expect(host.querySelector('[role="menu"]')).toBeNull();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
     expect(document.activeElement).toBe(button);
     expect(usePatchStore.getState().doc.meta.name.toLowerCase()).toContain('acid');
   });
@@ -70,11 +71,11 @@ describe('keyboard accessibility regressions', () => {
     const host = mount(<SetMenu />);
     const button = host.querySelector<HTMLButtonElement>('.set-menu-btn')!;
     act(() => button.click());
-    const menu = host.querySelector<HTMLElement>('[role="menu"]')!;
+    const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
     act(() => {
       menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     });
-    expect(host.querySelector('[role="menu"]')).toBeNull();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
     expect(document.activeElement).toBe(button);
   });
 

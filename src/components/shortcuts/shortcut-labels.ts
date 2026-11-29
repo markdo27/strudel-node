@@ -29,6 +29,8 @@ export const SHORTCUT_LABELS = {
         { keys: ['M'], does: 'Mute the picked row or card' },
         { keys: ['S'], does: 'Solo the picked row or card' },
         { keys: ['V'], does: 'Switch between TRACKS and SOUND' },
+        { keys: ['B'], does: 'SPLIT: SOUND and TRACKS side by side' },
+        { keys: ['C'], does: 'Show or hide the CODE panel' },
         { keys: ['Delete'], does: 'Remove the picked card or cable' },
       ],
     },
@@ -37,6 +39,7 @@ export const SHORTCUT_LABELS = {
       rows: [
         { keys: ['Ctrl + Z'], does: 'Undo' },
         { keys: ['Ctrl + Y', 'Ctrl + Shift + Z'], does: 'Redo' },
+        { keys: ['Ctrl + Enter'], does: 'Run your code in the CODE panel' },
         { keys: ['?'], does: 'Show this list' },
         { keys: ['Esc'], does: 'Close this list or drop the selection' },
       ],

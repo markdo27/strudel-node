@@ -11,13 +11,19 @@ import { StageHeader } from './StageHeader';
 import { TrackRowView } from './TrackRowView';
 import { TRACKS_LABELS as L } from './tracks-labels';
 
-/** Grid column of the row names; stage columns follow it. */
-const NAME_COLUMN = 'minmax(210px, 260px)';
-/** A short part still has room for its launch button and controls. */
-const MIN_STAGE_WIDTH_PX = 104;
+interface GridSizes {
+  /** Grid column of the row names; stage columns follow it. */
+  nameColumn: string;
+  /** A short part still has room for its launch button and controls. */
+  minStagePx: number;
+}
 
-function gridColumns(spans: readonly StageSpan[]): string {
-  return [NAME_COLUMN, ...spans.map((span) => `minmax(${MIN_STAGE_WIDTH_PX}px, ${span.bars}fr)`)].join(' ');
+const FULL_SIZES: GridSizes = { nameColumn: 'minmax(210px, 260px)', minStagePx: 104 };
+/** The narrow SPLIT pane: slimmer names and parts, the grid scrolls sideways inside the pane. */
+const COMPACT_SIZES: GridSizes = { nameColumn: 'minmax(196px, 216px)', minStagePx: 92 };
+
+export function gridColumns(spans: readonly StageSpan[], sizes: GridSizes = FULL_SIZES): string {
+  return [sizes.nameColumn, ...spans.map((span) => `minmax(${sizes.minStagePx}px, ${span.bars}fr)`)].join(' ');
 }
 
 /**
@@ -49,8 +55,13 @@ function Playhead({ spans }: { spans: readonly StageSpan[] }) {
   );
 }
 
+interface TracksScreenProps {
+  /** Inside the SPLIT pane: compact columns. */
+  compact?: boolean;
+}
+
 /** The TRACKS screen: the song as a grid, sounds down the side and its parts across the top. */
-export function TracksScreen() {
+export function TracksScreen({ compact = false }: TracksScreenProps) {
   const doc = usePatchStore((s) => s.doc);
   const selectedNodeId = usePatchStore((s) => s.selectedNodeId);
   const snapshot = useTransportSnapshot();
@@ -68,10 +79,13 @@ export function TracksScreen() {
     [doc, rows, spans],
   );
   const focusStageId = resolveFocusStageId(snapshot.playing, snapshot.currentStageId, doc.transport.activeStageId);
-  const style: CSSProperties = useMemo(() => ({ gridTemplateColumns: gridColumns(spans) }), [spans]);
+  const style: CSSProperties = useMemo(
+    () => ({ gridTemplateColumns: gridColumns(spans, compact ? COMPACT_SIZES : FULL_SIZES) }),
+    [spans, compact],
+  );
 
   return (
-    <section className="tracks-screen" aria-label={L.region}>
+    <section className={`tracks-screen ${compact ? 'is-compact' : ''}`} aria-label={L.region}>
       <div className="tracks-toolbar">
         <span className="tracks-total">{L.totalBars(totalBars)}</span>
         <div className="toolbar-guide">

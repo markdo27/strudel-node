@@ -11,7 +11,7 @@ import type {
 import { getPresetById, type TechnoVibe } from './sound-presets';
 
 /** The canvas column every part card sits in, and the gap between part cards. */
-const STAGE_X = 820;
+const STAGE_X = 1100;
 const STAGE_TOP_Y = 60;
 const STAGE_ROW_GAP = 130;
 const MASTER_GAP = 160;
@@ -145,7 +145,7 @@ export interface RigFxSpec {
   params?: FxNode['params'];
 }
 
-const FX_COLUMNS = [480, 620] as const;
+const FX_COLUMNS = [480, 770] as const;
 const FX_COLUMN_STAGGER = 50;
 
 export function fxColumn(specs: readonly RigFxSpec[]): FxNode[] {

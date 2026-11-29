@@ -5,6 +5,8 @@ import type { PatchDocument, StageBars, StageKind, StageNode, StudioEdge, Studio
 type MakeNodeId = (prefix: string, nodes: readonly StudioNode[]) => string;
 type MakeEdgeId = (edges: readonly StudioEdge[]) => string;
 
+/** Column for a new part card when the song has none yet (matches the starter sets). */
+const DEFAULT_STAGE_X = 1100;
 const STAGE_ROW_GAP = 130;
 const MASTER_CLEARANCE = 120;
 const MASTER_GAP = 160;
@@ -40,7 +42,7 @@ export function addStageToDoc(
     stageKind: kind,
     label: name.trim() || 'STAGE',
     bars,
-    position: { x: 820, y: newY },
+    position: { x: stages[0]?.position.x ?? DEFAULT_STAGE_X, y: newY },
   };
   const moved = doc.nodes.map((node) =>
     node.kind === 'master' && node.position.y <= newY + MASTER_CLEARANCE

@@ -232,12 +232,17 @@ describe('starter-rigs', () => {
       }
       for (const fx of fxs) {
         expect(fx.position.x).toBeGreaterThanOrEqual(430);
-        expect(fx.position.x).toBeLessThanOrEqual(650);
+        expect(fx.position.x).toBeLessThanOrEqual(800);
+      }
+      // Two FX columns must sit a full card width apart (cards are up to 290px)
+      const fxColumns = [...new Set(fxs.map((fx) => fx.position.x))].sort((a, b) => a - b);
+      for (let i = 1; i < fxColumns.length; i++) {
+        expect(fxColumns[i] - fxColumns[i - 1]).toBeGreaterThanOrEqual(290);
       }
       for (const st of stages) {
-        expect(st.position.x).toBe(820);
+        expect(st.position.x).toBe(1100);
       }
-      expect(masters[0].position.x).toBe(820);
+      expect(masters[0].position.x).toBe(1100);
       expect(masters[0].position.y).toBeGreaterThan(
         Math.max(...stages.map((s) => s.position.y)),
       );

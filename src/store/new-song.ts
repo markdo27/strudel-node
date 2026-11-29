@@ -10,7 +10,7 @@ export const NEW_SONG_LABELS = {
 const PART_ID = 'part-a';
 const PART_BARS: StageBars = 8;
 /** Where the part and master cards sit on the SOUND canvas. */
-const CARD_X = 820;
+const CARD_X = 1100;
 const PART_Y = 60;
 const MASTER_Y = 320;
 const MASTER_GAIN = 0.9;

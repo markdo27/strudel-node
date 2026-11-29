@@ -35,15 +35,22 @@ export function sixteenthSwing(amount: number): string {
   return swingAmt > MIN_SWING ? `.swingBy(${fmt(swingAmt)}, 8)` : '';
 }
 
+/**
+ * Swing, the node tag and the orbit. The `_nodeId` tag lets the engine meter each sound; the
+ * readable CODE panel leaves it out (`tagNode` false), and the engine then finds the sound by
+ * its orbit, which is unique per sound.
+ */
 export function wrapWithNodeMeta(
   expr: string,
   node: SoundNode,
   applySwing: boolean,
   swing: number,
+  tagNode = true,
 ): string {
   const swingChain = applySwing ? sixteenthSwing(swing) : '';
   const orbitId = Math.max(0, Math.round(Number.isFinite(node.orbitId) ? node.orbitId : 0));
-  return `${expr}${swingChain}.set({ _nodeId: ${quoteSingle(node.id)} }).orbit(${orbitId})`;
+  const tag = tagNode ? `.set({ _nodeId: ${quoteSingle(node.id)} })` : '';
+  return `${expr}${swingChain}${tag}.orbit(${orbitId})`;
 }
 
 /** True when a step grid has no hit at all. */

@@ -128,6 +128,15 @@ const HYPNOTIC_MINIMAL = songRig({
     { id: 'fx-delay', presetId: 'fx-tape-delay', row: 3 },
     { id: 'fx-pad-muffle', presetId: 'fx-break-muffle', row: 3, column: 1, label: 'Chord Muffle' },
     { id: 'fx-acid-muffle', presetId: 'fx-break-muffle', row: 6, label: 'Acid Muffle' },
+    // The BREAK sat under 1 LU below MAIN: there the acid loses its body, so the drop is felt.
+    {
+      id: 'fx-acid-thin',
+      presetId: 'fx-thin-air',
+      row: 6,
+      column: 1,
+      label: 'Acid Thin Out',
+      params: { mode: 'highpass', tone: 0.42, resonance: 0.3, autoMove: 0.22 },
+    },
   ],
   grid: {
     'kick-min': [DRY, DRY, DRY, OFF, DRY, DRY, DRY],
@@ -135,7 +144,7 @@ const HYPNOTIC_MINIMAL = songRig({
     'rim-min': [DRY, DRY, DRY, DRY, DRY, DRY, DRY],
     'sub-min': [OFF, OFF, DRY, OFF, OFF, DRY, OFF],
     'pad-min': ['fx-pad-muffle', 'fx-delay', 'fx-delay', 'fx-delay', 'fx-delay', 'fx-delay', 'fx-pad-muffle'],
-    'acid-min': [OFF, OFF, 'fx-acid-muffle', 'fx-acid-muffle', OFF, DRY, OFF],
+    'acid-min': [OFF, OFF, 'fx-acid-muffle', 'fx-acid-thin', OFF, DRY, OFF],
     'roll-min': [OFF, DRY, OFF, OFF, DRY, OFF, OFF],
   },
 });

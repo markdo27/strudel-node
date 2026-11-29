@@ -21,6 +21,8 @@ export interface VoiceCompileOptions {
   stageBars: number;
   /** Kind of the Stage being compiled. BUILD thins the kick, BREAK lifts its voices. */
   stageKind?: StageKind;
+  /** Readable code for the CODE panel: no `_nodeId` tag. The sound itself is unchanged. */
+  display?: boolean;
 }
 
 /** BUILD voices sit 9 dB down, except the build snare roll, which is the crescendo. */
@@ -100,7 +102,7 @@ function buildAcid303Voice(node: Acid303SoundNode, meta: PatchMeta, options: Voi
   }
   body += mainPhraseRotation('acid303', options.stageKind);
 
-  return wrapWithNodeMeta(body, node, true, meta.swing);
+  return wrapWithNodeMeta(body, node, true, meta.swing, !options.display);
 }
 
 function buildSubBassVoice(
@@ -160,7 +162,7 @@ function buildSubBassVoice(
   }
   body += mainPhraseRotation('subBass', options.stageKind);
 
-  return wrapWithNodeMeta(body, node, true, meta.swing);
+  return wrapWithNodeMeta(body, node, true, meta.swing, !options.display);
 }
 
 function buildDarkPadVoice(
@@ -227,7 +229,7 @@ function buildDarkPadVoice(
 
   const roomPart = space > 0.02 && !options.suppressInternalRoom ? `.room(${fmt(space * 0.85)}).roomsize(${fmt(0.35 + space * 0.6)})` : '';
   const body = `note("${chordMini}")${structPart}.s('supersaw').detune(${detuneAmt})${spreadPart}${lpfPart}.hpf(${hpfHz})${envPart}.gain(${gainVal})${roomPart}`;
-  return wrapWithNodeMeta(body, node, false, meta.swing);
+  return wrapWithNodeMeta(body, node, false, meta.swing, !options.display);
 }
 
 /**

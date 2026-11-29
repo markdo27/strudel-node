@@ -75,7 +75,8 @@ export function createCodeOverrideStore(): CodeOverrideStore {
 
 /**
  * Wrap a stage compile so a part with custom code returns that code instead. The FX gates and
- * meters still follow the part's own sounds (`activeSoundIds`), because the code keeps their tags.
+ * meters still follow the part's own sounds (`activeSoundIds`): each sound keeps its `.orbit()`,
+ * and the engine finds the sound by orbit when the code has no `_nodeId` tag.
  * The wrapper reads the store on every call, so it sits outside any document-keyed cache.
  */
 export function withCodeOverride(compile: CompileStage, store: CodeOverrideStore): CompileStage {

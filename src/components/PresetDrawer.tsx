@@ -10,6 +10,7 @@ import {
   type DrawerTabId,
 } from './drawer/preset-catalog';
 import { fxTargetFor } from './drawer/drawer-actions';
+import { parseSongContext, songContextKey } from './drawer/suggested-context';
 import { focusFirstRow, moveRowFocus } from './drawer/drawer-keys';
 import { drawerView } from './drawer/drawer-search';
 import { DRAWER_SEARCH_ID, DrawerSearch } from './drawer/DrawerSearch';
@@ -75,6 +76,7 @@ export function PresetDrawer() {
   const panelRef = useRef<HTMLDivElement>(null);
   const focus = useFocusStage();
   const missing = usePatchStore((s) => missingRolesKey(s.doc, focus?.id, focus?.kind));
+  const songKey = usePatchStore((s) => (tab === 'suggested' ? songContextKey(s.doc, focus?.id) : ''));
   const stageKind = focus?.kind ?? 'main';
   const stageLabel = focus?.label ?? DRAWER_LABELS.noStage;
   // Plain strings from the store, so the drawer only re-renders when the effect target changes.
@@ -85,8 +87,14 @@ export function PresetDrawer() {
   const fxTarget = useMemo(() => (fxAfterId ? { id: fxAfterId, label: fxAfterLabel } : null), [fxAfterId, fxAfterLabel]);
 
   const view = useMemo(
-    () => drawerView(tab, drawerItemsForTab(tab, stageKind, missing.split(' ').filter(Boolean)), allDrawerItems, query),
-    [tab, stageKind, missing, query],
+    () =>
+      drawerView(
+        tab,
+        drawerItemsForTab(tab, stageKind, missing.split(' ').filter(Boolean), parseSongContext(songKey)),
+        allDrawerItems,
+        query,
+      ),
+    [tab, stageKind, missing, songKey, query],
   );
 
   if (collapsed) return <CollapsedRail onExpand={() => setCollapsed(false)} />;

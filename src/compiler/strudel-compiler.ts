@@ -1,6 +1,8 @@
 import type { FxNode, PatchDocument, SoundNode, StageNode } from '../model/schema';
 import { analyzeTopology } from '../model/topology';
+import { formatChain } from './pretty';
 import { compileSoundVoice, type VoiceCompileOptions } from './voice-builders';
+import { partHeader, voiceComment } from './voice-labels';
 
 export interface CompiledStagePlan {
   stageId: string;
@@ -16,6 +18,15 @@ export interface CompiledTrackExport {
   totalBars: number;
   isSilent: boolean;
   stageActiveFlags: { stageId: string; bars: number; active: boolean }[];
+}
+
+/**
+ * How code is written out. The default is the code the engine runs. `display` is the readable
+ * version for the CODE panel: a comment above each sound, one method per line on long chains,
+ * no `_nodeId` tags. Both give the same notes (tests/unit/code-display.test.ts).
+ */
+export interface CodeStyle {
+  display?: boolean;
 }
 
 function chainsUseFx(
@@ -38,10 +49,12 @@ function voiceOptionsForChains(
   nodeById: ReadonlyMap<string, unknown>,
   stageBars: number,
   stageKind?: StageNode['stageKind'],
+  style: CodeStyle = {},
 ): VoiceCompileOptions {
   return {
     stageBars,
     stageKind,
+    display: style.display === true,
     suppressInternalRumble: node.soundType === 'kick' && chainsUseFx(chains, nodeById, 'rumble'),
     suppressInternalRoom: node.soundType === 'darkPad' && chainsUseFx(chains, nodeById, 'hallSpace'),
   };
@@ -80,6 +93,7 @@ function compileStageVoices(
   stageBars: number,
   audibleIds: ReadonlySet<string>,
   topology: ReturnType<typeof analyzeTopology>,
+  style: CodeStyle,
 ): { activeSoundIds: string[]; voiceExprs: string[] } {
   const stagePaths = topology.pathsByStage[stageId] ?? [];
   const nodeById = new Map(doc.nodes.map((n) => [n.id, n]));
@@ -109,13 +123,13 @@ function compileStageVoices(
     const compiled = compileSoundVoice(
       node,
       doc.meta,
-      voiceOptionsForChains(node, chains, nodeById, stageBars, stageKind),
+      voiceOptionsForChains(node, chains, nodeById, stageBars, stageKind, style),
     );
 
     if (compiled === 'silence') continue;
 
     activeSoundIds.push(node.id);
-    voiceExprs.push(compiled);
+    voiceExprs.push(style.display ? `${voiceComment(node)}\n${formatChain(compiled)}` : compiled);
   }
 
   return { activeSoundIds, voiceExprs };
@@ -125,6 +139,7 @@ export function compileStageForLive(
   doc: PatchDocument,
   stageId: string,
   stageEntryCycle = 0,
+  style: CodeStyle = {},
 ): CompiledStagePlan {
   const stageNode = doc.nodes.find(
     (n): n is StageNode => n.kind === 'stage' && n.id === stageId,
@@ -149,6 +164,7 @@ export function compileStageForLive(
     bars,
     audibleIds,
     topology,
+    style,
   );
 
   if (voiceExprs.length === 0) {
@@ -255,36 +271,58 @@ export function compileTrackForExport(
   };
 }
 
-export function compileFullSongPatternCode(doc: PatchDocument): string {
-  const nodeById = new Map(doc.nodes.map((n) => [n.id, n]));
-  const bpm = fmtCycle(doc.meta.bpm);
+interface SongSection {
+  label: string;
+  bars: number;
+  code: string;
+  isSilent: boolean;
+}
 
-  const header = [
+function songHeader(doc: PatchDocument): string {
+  const bpm = fmtCycle(doc.meta.bpm);
+  return [
     `// Strudel Node Studio - ${doc.meta.name} (${bpm} BPM, ${doc.meta.rootNote} ${doc.meta.scale})`,
     '// Note: FX nodes (Filter, Filter Riser, Rumble, Tape Delay, Hall Space, Drive & Chop)',
     '// run in the Studio WebAudio DSP layer and are not emitted as Strudel overrides.',
     `setcps(${bpm}/60/4);`,
   ].join('\n');
+}
 
-  const stagePlans: { label: string; bars: number; code: string; isSilent: boolean }[] = [];
+function songSections(doc: PatchDocument, style: CodeStyle): SongSection[] {
+  const nodeById = new Map(doc.nodes.map((n) => [n.id, n]));
+  const sections: SongSection[] = [];
   for (const stageId of doc.stageOrder) {
     const stageNode = nodeById.get(stageId);
     if (!stageNode || stageNode.kind !== 'stage') continue;
-    const plan = compileStageForLive(doc, stageId, 0);
-    stagePlans.push({
-      label: stageNode.label,
-      bars: plan.bars,
-      code: plan.code,
-      isSilent: plan.isSilent,
-    });
+    const plan = compileStageForLive(doc, stageId, 0, style);
+    sections.push({ label: stageNode.label, bars: plan.bars, code: plan.code, isSilent: plan.isSilent });
   }
+  return sections;
+}
 
-  if (stagePlans.length === 0 || stagePlans.every((s) => s.isSilent)) {
+/** The comment above each part: the plain one for export, a numbered header with its bars for display. */
+function sectionComments(sections: readonly SongSection[], style: CodeStyle): string[] {
+  let startBar = 1;
+  return sections.map((section, index) => {
+    const comment = style.display
+      ? partHeader(index + 1, section.label, section.bars, startBar)
+      : `// ${section.label} (${section.bars} bars)`;
+    startBar += section.bars;
+    return `  ${comment}`;
+  });
+}
+
+/** The whole song as one `arrange(...)`. Pass `{ display: true }` for the readable CODE panel version. */
+export function compileFullSongPatternCode(doc: PatchDocument, style: CodeStyle = {}): string {
+  const header = songHeader(doc);
+  const sections = songSections(doc, style);
+  if (sections.length === 0 || sections.every((s) => s.isSilent)) {
     return `${header}\n\nsilence`;
   }
 
-  const sections = stagePlans.map((section) => {
-    const comment = `  // ${section.label} (${section.bars} bars)`;
+  const comments = sectionComments(sections, style);
+  const entries = sections.map((section, index) => {
+    const comment = comments[index];
     if (section.isSilent) {
       return `${comment}\n  [${section.bars}, silence]`;
     }
@@ -294,5 +332,5 @@ export function compileFullSongPatternCode(doc: PatchDocument): string {
     return `${comment}\n  [${section.bars}, ${indentedBody}]`;
   });
 
-  return `${header}\n\narrange(\n${sections.join(',\n')}\n)`;
+  return `${header}\n\narrange(\n${entries.join(',\n')}\n)`;
 }

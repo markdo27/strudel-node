@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import type { TrackRow, TrackVersion } from '../../model/arrangement';
 import { usePatchStore } from '../../store/usePatchStore';
+import { moveMenuFocus, useCloseOnOutside } from './menu-keys';
 import { TRACKS_LABELS as L } from './tracks-labels';
 
 export interface TrackCellProps {
@@ -16,28 +17,6 @@ export interface TrackCellProps {
 
 export function versionLabel(version: TrackVersion): string {
   return version.clean ? L.clean : version.fxLabels.join(L.versionArrow);
-}
-
-function useCloseOnOutside(open: boolean, close: () => void) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return undefined;
-    const onPointer = (event: PointerEvent) => {
-      if (!ref.current?.contains(event.target as Node)) close();
-    };
-    document.addEventListener('pointerdown', onPointer);
-    return () => document.removeEventListener('pointerdown', onPointer);
-  }, [open, close]);
-  return ref;
-}
-
-/** Arrow keys walk the open version menu, wrapping at the ends. */
-function moveMenuFocus(menu: HTMLElement | null, step: 1 | -1): void {
-  if (!menu) return;
-  const items = [...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
-  if (items.length === 0) return;
-  const index = items.indexOf(document.activeElement as HTMLElement);
-  items[(index + step + items.length) % items.length].focus();
 }
 
 /** Names of the FX versions playing in a cell; empty when only the clean sound plays. */

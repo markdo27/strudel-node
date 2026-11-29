@@ -109,9 +109,44 @@
   padding-left: 12px;
 }
 
+/* Two lines per name: the sound name gets the whole width, the fader sits under it, M and S
+   stay at the right. A name reads in full instead of "Warehou...". */
+.tracks-screen.is-compact .track-row-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-content: center;
+  column-gap: 6px;
+  row-gap: 2px;
+}
+
+.tracks-screen.is-compact .track-row-name {
+  grid-column: 1;
+  grid-row: 1;
+  padding: 0;
+}
+
+/* FX rows have no fader: the name sits in the middle of the row. */
+.tracks-screen.is-compact .track-row-head:not(:has(.level-fader)) .track-row-name {
+  grid-row: 1 / span 2;
+}
+
+.tracks-screen.is-compact .level-fader {
+  grid-column: 1;
+  grid-row: 2;
+  /* Under the name, past its colour dot. */
+  padding-left: 16px;
+}
+
 .tracks-screen.is-compact .level-input {
-  /* A shorter fader leaves the sound names readable in the narrow pane. */
-  width: 30px;
+  width: 64px;
+}
+
+.tracks-screen.is-compact .track-row-tools,
+.tracks-screen.is-compact .track-row-head .track-tag {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
 }
 
 .tracks-screen.is-compact .track-row-head {

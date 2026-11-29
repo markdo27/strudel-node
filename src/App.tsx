@@ -28,6 +28,7 @@ import { SplitView } from './components/layout/SplitView';
 import { useStudioShortcuts } from './components/shortcuts/useStudioShortcuts';
 import { ToastBanner } from './components/ToastBanner';
 import { GuideTour } from './components/tour/GuideTour';
+import { StudioFooter } from './components/StudioFooter';
 import { TransportBar } from './components/TransportBar';
 import { TracksScreen } from './components/tracks/TracksScreen';
 import { publishFrame } from './components/visual-bus';
@@ -186,6 +187,7 @@ function Studio({ transportActions }: AppProps) {
         <div className="studio-main">
           <StudioView />
           <CodeDock />
+          <StudioFooter />
         </div>
       </div>
       {exportOpen ? (

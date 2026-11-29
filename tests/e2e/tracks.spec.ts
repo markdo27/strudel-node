@@ -88,7 +88,7 @@ test('the playhead stays inside the part that is playing', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'STOP', exact: true })).toBeVisible();
 
   const playhead = page.locator('.track-playhead');
-  for (const stage of ['MAIN', 'BREAK']) {
+  for (const stage of ['MAIN', 'BUILD', 'BREAK']) {
     const launch = page.getByRole('button', { name: `Launch ${stage}`, exact: true });
     await launch.click();
     await expect.poll(() => page.locator('.clock').textContent(), { timeout: 20_000 }).toContain(stage);
@@ -107,5 +107,60 @@ test('the playhead stays inside the part that is playing', async ({ page }) => {
     expect(line.x).toBeLessThanOrEqual(head.x + head.width + 1);
   }
   await page.getByRole('button', { name: 'STOP', exact: true }).click();
+  expect(errors).toEqual([]);
+});
+
+/** The header of one part, matched by its exact name (BUILD, not BUILD 2). */
+const stageHeader = (page: Page, stage: string) =>
+  page.locator('.track-stage', { has: page.locator('.track-stage-name', { hasText: new RegExp(`^${stage}$`) }) });
+
+test('a short 8-bar part launches from its header, even with the mouse over it', async ({ page }) => {
+  const errors = captureErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await expect(page.locator('.tracks-grid')).toBeVisible();
+  const header = stageHeader(page, 'BUILD');
+  const bars = header.locator('select.track-bars');
+  await expect(bars).toHaveValue('8');
+
+  // At rest every part shows its whole name, short parts included.
+  const clippedNames = await page.locator('.track-stage-name').evaluateAll((names) =>
+    names.filter((name) => name.scrollWidth > name.clientWidth + 1).map((name) => name.textContent),
+  );
+  expect(clippedNames).toEqual([]);
+
+  // Hovering shows the part tools; the name must stay wide enough to hit with a real mouse.
+  await header.hover();
+  const launch = page.getByRole('button', { name: 'Launch BUILD', exact: true });
+  const box = await launch.boundingBox();
+  if (!box) throw new Error('Launch BUILD is not on screen');
+  expect(box.width).toBeGreaterThanOrEqual(36);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(header).toHaveClass(/\bfocus\b/);
+  await expect(page.locator('.clock')).toContainText('BUILD');
+
+  // The bars select next to it still opens and takes a value.
+  await expect(bars).toBeVisible();
+  const barsBox = await bars.boundingBox();
+  expect(barsBox?.width ?? 0).toBeGreaterThanOrEqual(28);
+  await bars.selectOption('16');
+  await expect(bars).toHaveValue('16');
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(bars).toHaveValue('8');
+
+  // The tools sit in one small menu: open it, move the part later, then Undo.
+  const order = () => page.locator('.track-stage-name').allInnerTexts();
+  const before = await order();
+  await header.hover();
+  await header.getByRole('button', { name: 'More for BUILD: duplicate, move or remove it', exact: true }).click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  await expect(page.getByRole('menuitem').first()).toBeFocused();
+  await page.getByRole('menuitem', { name: 'Move later' }).click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  const moved = await order();
+  expect(moved).not.toEqual(before);
+  expect(moved.indexOf('BUILD')).toBe(before.indexOf('BUILD') + 1);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.poll(order).toEqual(before);
   expect(errors).toEqual([]);
 });

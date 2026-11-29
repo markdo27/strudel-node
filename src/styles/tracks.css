@@ -130,30 +130,76 @@
   min-width: 0;
 }
 
-/* Move and remove sit over the right end of the header, shown on hover or keyboard focus. */
+/* One small menu button (duplicate, move, remove) over the header's right end, shown on hover,
+   keyboard focus or while its menu is open. It is the only tool there, so even an 8-bar column keeps
+   most of its width for the launch button. */
 .track-stage-tools {
   position: absolute;
   top: 50%;
   right: 0;
   display: flex;
-  gap: 3px;
-  padding-left: 6px;
+  padding-left: 4px;
   transform: translateY(-50%);
   background: var(--canvas);
   opacity: 0;
   pointer-events: none;
 }
 
+.track-stage.focus .track-stage-tools {
+  background: transparent;
+}
+
 .track-stage:hover .track-stage-tools,
-.track-stage:focus-within .track-stage-tools {
+.track-stage:focus-within .track-stage-tools,
+.track-stage-tools.open {
   opacity: 1;
   pointer-events: auto;
 }
 
-/* The tools sit over the header's right end; the name gives them room instead of hiding under them. */
+/* The name makes room for the button instead of hiding under it. */
 .track-stage:hover .track-stage-top .track-stage-launch,
-.track-stage:focus-within .track-stage-top .track-stage-launch {
-  max-width: calc(100% - 100px);
+.track-stage:focus-within .track-stage-top .track-stage-launch,
+.track-stage.menu-open .track-stage-top .track-stage-launch {
+  max-width: calc(100% - 26px);
+}
+
+.track-stage-tools .track-stage-more {
+  min-width: 22px;
+  height: 20px;
+  padding: 0 3px;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.track-stage-tools .track-stage-more[aria-expanded='true'] {
+  color: var(--ink);
+  border-color: var(--ink-2);
+}
+
+/* An open header stays over its neighbours. */
+.track-stage.menu-open {
+  z-index: 4;
+}
+
+.part-menu {
+  z-index: 20;
+  min-width: 168px;
+}
+
+.part-menu .track-menu-item:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.part-menu .track-menu-item:disabled:hover {
+  background: transparent;
+}
+
+.part-menu-icon {
+  flex: none;
+  width: 14px;
+  color: var(--ink-3);
+  text-align: center;
 }
 
 .track-stage-tools .track-icon {
@@ -164,7 +210,8 @@
 
 .track-stage-launch {
   flex: 0 1 auto;
-  min-width: 0;
+  /* Always wide enough to click, however short the part. */
+  min-width: 36px;
   display: flex;
   align-items: baseline;
   gap: 6px;
@@ -503,17 +550,27 @@
 
 /* ---------- SOUND screen: the part you hear ---------- */
 
+/* One line, always: in a narrow pane the strip scrolls sideways instead of wrapping its chips. */
 .part-strip {
+  flex: 0 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 4px;
   padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
   background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: 8px;
 }
 
+.part-strip::-webkit-scrollbar {
+  display: none;
+}
+
 .part-strip-label {
+  flex: none;
   padding: 0 4px;
   font: 9px var(--mono);
   letter-spacing: 0.08em;
@@ -521,6 +578,8 @@
 }
 
 .part-chip {
+  flex: none;
+  white-space: nowrap;
   padding: 4px 8px;
   border: 1px solid transparent;
   border-radius: 5px;
@@ -546,6 +605,8 @@
 }
 
 .part-strip-arrange {
+  flex: none;
+  white-space: nowrap;
   margin-left: 4px;
   font-size: 10px;
   padding: 4px 8px;

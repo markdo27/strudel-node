@@ -15,11 +15,15 @@ export const VIEW_LABELS = {
 
 export const TRACKS_LABELS = {
   region: 'Song tracks',
-  corner: 'SOUNDS',
-  hint: 'Click a cell to play a sound in that part. ▾ picks an FX version. Click a name to shape it in SOUND.',
+  corner: 'Sounds',
   empty: 'Add a kick from the list on the left. Then click a cell to play it in a part.',
   emptyArrow: '←',
-  totalBars: (bars: number) => `${bars} BARS IN THE SONG`,
+  totalBars: (bars: number) => `${bars} bars`,
+  songWord: 'Song',
+  songLength: (time: string, bpm: number) => `${time} at ${bpm} BPM`,
+  songTitle: 'Length of the whole song, from the first part to the last',
+  addSound: '+ Add sound',
+  addSoundTitle: 'Pick a sound from the list on the left',
   openRow: (name: string) => `Open ${name} in SOUND`,
   reorderRow: (name: string) => `Reorder ${name}`,
   reorderHint: 'Drag to reorder tracks, or focus here and press Arrow Up or Arrow Down',
@@ -34,12 +38,12 @@ export const TRACKS_LABELS = {
   cellOff: (name: string, stage: string) => `Play ${name} in ${stage}`,
   versionOpen: '▾',
   versionMenu: (name: string, stage: string) => `How ${name} sounds in ${stage}`,
-  clean: 'CLEAN',
+  clean: 'Clean',
   cleanTitle: 'The sound on its own, no FX',
   versionArrow: ' → ',
-  shared: 'SHARED',
+  shared: 'Shared',
   sharedTitle: 'Other sounds flow through this FX too, so they join this part as well.',
-  versionClose: 'DONE',
+  versionClose: 'Done',
   launch: (stage: string) => `Launch ${stage}`,
   launchTitle: 'Click to play this part of the song. Double-click to rename it.',
   renameInput: (stage: string) => `New name for ${stage}`,
@@ -60,8 +64,25 @@ export const TRACKS_LABELS = {
   removeItem: 'Remove',
   dragTitle: 'Drag a part to move it in the song',
   barsUnit: 'BARS',
+  fxBadge: 'FX',
+  fxMore: (count: number) => `+${count}`,
+  rulerTitle: (from: number, to: number) => `Bars ${from} to ${to} of the song`,
+  playheadCap: 'Now playing',
   barsTitle: 'Length of this part, in bars',
   playhead: 'Now playing',
+} as const;
+
+/** The add-a-part control in the TRACKS toolbar. Typed names are stored in capitals. */
+export const ADD_PART_LABELS = {
+  open: '+ Part',
+  openTitle: 'Add a new part to the end of the song',
+  defaultName: 'DROP 2',
+  name: 'New part name',
+  bars: 'New part length in bars',
+  barsOption: (bars: number) => `${bars} bars`,
+  add: 'Add',
+  cancel: 'Cancel',
+  needsName: 'Give the new part a name first.',
 } as const;
 
 export const LEVEL_LABELS = {

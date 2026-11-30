@@ -141,6 +141,7 @@ function TrackRowViewBase({ row, node, spans, tapIds, preferredTapId, focusStage
           tapIds={tapIds[index]}
           preferredTapId={preferredTapId}
           focused={span.id === focusStageId}
+          bars={span.bars}
         />
       ))}
     </div>

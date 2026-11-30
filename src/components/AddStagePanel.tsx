@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import type { StageBars } from '../model/schema';
 import { usePatchStore } from '../store/usePatchStore';
 import { STAGE_BAR_OPTIONS } from './nodes/stage-logic';
-import { ADD_STAGE_LABELS as L, STAGE_LABELS } from './ui-labels';
+import { ADD_PART_LABELS as L } from './tracks/tracks-labels';
 
 const DEFAULT_STAGE_NAME: string = L.defaultName;
 const DEFAULT_STAGE_BARS: StageBars = 16;
@@ -28,7 +28,7 @@ export function AddStagePanel() {
 
   if (!open) {
     return (
-      <button type="button" className="btn" onClick={() => setOpen(true)} title={L.openTitle}>
+      <button type="button" className="btn add-stage-open" onClick={() => setOpen(true)} title={L.openTitle}>
         {L.open}
       </button>
     );
@@ -37,7 +37,7 @@ export function AddStagePanel() {
   return (
     <form className="add-stage" onSubmit={submit}>
       <input
-        className="field"
+        className="field add-stage-name"
         aria-label={L.name}
         value={name}
         maxLength={MAX_STAGE_NAME_LENGTH}
@@ -55,7 +55,7 @@ export function AddStagePanel() {
       >
         {STAGE_BAR_OPTIONS.map((option) => (
           <option key={option} value={option}>
-            {STAGE_LABELS.bars(option)}
+            {L.barsOption(option)}
           </option>
         ))}
       </select>

@@ -33,6 +33,20 @@
   --cell-on: #d9b21c;
   --ok: #3ad27a; --warn: #ff9f43; --clip: #ff5a52;
 
+  /* State colours: recording, MIDI learn, solo, the position display, code colours */
+  --rec: #ff4d4d;
+  --rec-dim: rgb(255 77 77 / .16);
+  --learn: #b48cff;
+  --solo: #4da3ff;
+  --mute-ink: #5a5a63;
+  --lcd: #050506;
+  --err-ink: #ff8a7d;
+  --err-bg: rgb(255 90 82 / .10);
+  --err-line: rgb(255 90 82 / .40);
+  --tok-string: #9fd38a;
+  --tok-number: #f0a35e;
+  --scrim: rgb(5 5 6 / .78);
+
   /* Roles (dot / bar colour). Clip fill = 26% mix over s2, playing = 42%. */
   --role-kick: #e8705f; --role-bass: #e8904f; --role-acid: #a3cf55; --role-pad: #4fb895;
   --role-hats: #52b9d3; --role-perc: #8a9cf5; --role-stab: #c98be8; --role-fx: #8e8e99;
@@ -50,6 +64,9 @@
   --h-row: 44px;
   --h-toolbar: 40px;
   --h-status: 26px;
+  --topbar-h: var(--h-bar);
+  --status-h: var(--h-status);
+  --drawer-w: 256px;
 
   /* Elevation */
   --e-1: 0 1px 0 rgb(0 0 0 / .4);
@@ -73,6 +90,7 @@
   color-scheme: dark;
 }
 @media (prefers-reduced-motion: reduce) { :root { --d-fast: 0ms; --d-base: 0ms; --d-slow: 0ms; } }
+@media (max-width: 1300px) { :root { --drawer-w: 232px; } }
 
 * {
   box-sizing: border-box;
@@ -108,16 +126,21 @@ a:hover {
   color: var(--accent);
 }
 
+/* One focus ring for the whole app: 2px accent at a 2px offset. */
 :focus-visible {
-  outline: 1px solid var(--accent);
-  outline-offset: 1px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+:focus:not(:focus-visible) {
+  outline: none;
 }
 
 /* ---------- App frame ---------- */
 
 .app {
   display: grid;
-  grid-template-rows: 52px 1fr;
+  grid-template-rows: var(--topbar-h) minmax(0, 1fr);
   height: 100vh;
   min-width: 0;
 }

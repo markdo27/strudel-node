@@ -1,148 +1,302 @@
-/* Top transport bar: screens, play, LOOP|SONG, tempo, key, swing, clock, SET menu, undo/redo, export. */
+/*
+ * Top bar (48px) in three zones split by thin dividers, plus the shared button styles.
+ * Left: identity, screens, project menu. Centre: PLAY, LOOP|SONG, LCD, tempo, key, swing.
+ * Right: output level, CODE, MIDI, undo/redo, EXPORT.
+ * Every control is 28px tall. PLAY is the only filled-yellow control in the bar.
+ */
 
-/* ---------- Transport ---------- */
+/* ---------- Buttons (app-wide) ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--h-ctl);
+  padding: 0 10px;
+  border-radius: var(--r-2);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--t2);
+  font: 500 var(--fs-body) / 1 var(--sans);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--d-fast) ease, color var(--d-fast) ease, border-color var(--d-fast) ease;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--s3);
+  color: var(--t1);
+}
+
+.btn:disabled {
+  color: var(--t-off);
+  cursor: default;
+}
+
+/* Lit toggle (panel open, mode on): a raised surface, not a colour. */
+.btn.active {
+  background: var(--s4);
+  color: var(--t1);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* The one primary action of a surface. In the top bar only PLAY uses it. */
+.btn.accent {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-on);
+  font-weight: 600;
+}
+
+.btn.accent:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--accent-on);
+}
+
+.btn.accent:disabled {
+  background: var(--s3);
+  border-color: var(--s3);
+  color: var(--t-off);
+}
+
+.icon-btn {
+  width: var(--h-ctl);
+  padding: 0;
+}
+
+.segmented {
+  display: flex;
+  gap: 2px;
+}
+
+/* ---------- Bar and zones ---------- */
 
 .transport {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
-  padding: 0 14px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
-  overflow-x: auto;
-  scrollbar-width: none;
+  column-gap: 16px;
+  height: var(--topbar-h);
+  padding: 0 12px;
+  background: var(--s1);
+  border-bottom: 1px solid var(--hairline);
+  overflow: hidden;
   white-space: nowrap;
 }
 
-.transport::-webkit-scrollbar {
-  display: none;
-}
-
-.transport-group {
+.zone {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
 }
 
-.transport-spacer {
-  flex: 1;
+.zone-center {
+  justify-content: center;
+}
+
+.zone-sep {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: var(--line);
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  flex: none;
+  padding-right: 4px;
+  font: 600 var(--fs-body) var(--sans);
+  letter-spacing: 0.04em;
+  color: var(--t1);
 }
 
 .brand-dot {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 10px rgba(255, 210, 31, 0.55);
 }
 
-.btn {
-  font-family: var(--mono);
-  font-size: 11px;
-  padding: 6px 11px;
-  border-radius: 6px;
-  border: 1px solid var(--line-strong);
-  background: var(--surface-2);
-  color: var(--ink);
-  cursor: pointer;
+/* The name stays for screen readers; the dot carries the identity on screen. */
+.brand-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- View tabs (TRACKS / SPLIT / SOUND) ---------- */
+
+.transport .view-tabs {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  height: var(--h-ctl);
+  padding: 2px;
+  border: 0;
+  border-radius: var(--r-2);
+  background: var(--s0);
+}
+
+.transport .view-tab {
+  min-width: 64px;
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-1);
+  background: transparent;
+  color: var(--t3);
+  font: 500 var(--fs-body) / 1 var(--sans);
   letter-spacing: 0.04em;
-  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  cursor: pointer;
 }
 
-.btn:hover:not(:disabled) {
-  border-color: var(--ink-2);
+.transport .view-tab:hover {
+  color: var(--t1);
 }
 
-.btn:disabled {
-  opacity: 0.4;
-  cursor: default;
+.transport .view-tab.on {
+  background: var(--s4);
+  color: var(--t1);
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 
-.btn.accent {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #0a0a0b;
-  font-weight: 600;
+.transport .view-tab:focus-visible {
+  outline-offset: 0;
 }
 
-.btn.active {
-  background: var(--accent-dim);
-  border-color: var(--accent-border);
-  color: var(--accent);
-}
+/* ---------- PLAY ---------- */
 
 .play-btn {
-  min-width: 92px;
-  display: inline-flex;
-  align-items: center;
+  position: relative;
+  flex: none;
+  min-width: 80px;
   gap: 7px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  overflow: hidden;
 }
 
 .play-glyph {
-  font-size: 9px;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  background: currentColor;
 }
 
-/* While the set plays the button is lit: a solid yellow edge and a slow glow, so it never reads dimmer than idle. */
-.play-btn.active {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent), 0 0 14px rgba(255, 210, 31, 0.32);
-  animation: play-live 1.6s ease-in-out infinite;
+.play-glyph.is-play {
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 
-@keyframes play-live {
-  50% { box-shadow: 0 0 0 1px var(--accent), 0 0 4px rgba(255, 210, 31, 0.12); }
+.play-glyph.is-stop {
+  width: 9px;
+  height: 9px;
+  border-radius: 1px;
+}
+
+/* Playing: same yellow fill, square icon, and a run bar under the label that marks the beat. */
+.play-run {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--accent-on);
+  opacity: 0;
+}
+
+.play-btn.active .play-run[data-beat='down'] {
+  opacity: 0.6;
+}
+
+.play-btn.active .play-run[data-beat='off'] {
+  opacity: 0.3;
+}
+
+.play-btn.starting .play-label {
+  color: rgb(10 10 11 / 0.72);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .play-btn.active { animation: none; }
+  .play-btn.active .play-run[data-beat] {
+    opacity: 0.45;
+  }
 }
 
 /* The browser paused the sound while the set plays: PLAY plus a small note, one click resumes. */
 .play-paused {
-  padding: 1px 5px;
-  font: 600 9px var(--mono);
-  letter-spacing: 0.04em;
+  padding: 2px 5px;
+  font: 600 var(--fs-micro) var(--mono);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--ink);
-  background: #0006;
-  border-radius: 4px;
+  color: var(--accent);
+  background: var(--accent-on);
+  border-radius: var(--r-1);
 }
 
-.segmented {
-  display: flex;
-  gap: 4px;
+/* ---------- LOOP | SONG ---------- */
+
+.mode-switch {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  height: var(--h-ctl);
+  padding: 2px;
+  border-radius: var(--r-2);
+  background: var(--s0);
 }
+
+.mode-option {
+  height: 24px;
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--r-1);
+  background: transparent;
+  color: var(--t3);
+  font: 500 var(--fs-body) / 1 var(--sans);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.mode-option:hover {
+  color: var(--t1);
+}
+
+.mode-option.on {
+  background: var(--s4);
+  color: var(--t1);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.mode-option:focus-visible {
+  outline-offset: 0;
+}
+
+/* ---------- Readouts: tempo, key ---------- */
 
 .readout {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-family: var(--mono);
-  font-size: 11px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: #0d0d10;
-  border: 1px solid var(--line);
-  color: var(--ink);
-  min-height: 29px;
+  flex: none;
+  gap: 4px;
+  height: var(--h-ctl);
+  color: var(--t1);
 }
 
 .readout .unit {
-  color: var(--ink-3);
-  font-size: 10px;
-  letter-spacing: 0.06em;
+  color: var(--t3);
+  font: 500 var(--fs-micro) var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .readout .value {
@@ -150,15 +304,69 @@
   text-align: right;
 }
 
+.bpm .unit {
+  margin-left: 2px;
+}
+
+.bpm-input {
+  width: 44px;
+  height: var(--h-ctl);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--r-2);
+  background: var(--s0);
+  color: var(--t1);
+  font: 600 var(--fs-value) var(--mono);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.bpm-input:hover {
+  border-color: var(--line);
+}
+
+.bpm-input:focus {
+  border-color: var(--accent);
+}
+
+.step-btn {
+  width: 20px;
+  height: var(--h-ctl);
+  padding: 0;
+  border: none;
+  border-radius: var(--r-2);
+  background: transparent;
+  color: var(--t2);
+  font: 500 var(--fs-body) / 1 var(--mono);
+  cursor: pointer;
+}
+
+.step-btn:hover {
+  background: var(--s3);
+  color: var(--t1);
+}
+
 .readout select,
 .field {
-  font-family: var(--mono);
-  font-size: 11px;
-  background: #0d0d10;
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  padding: 3px 5px;
+  height: var(--h-ctl);
+  padding: 0 22px 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--r-2);
+  background: var(--s0) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath d='M1 1l3 3 3-3' fill='none' stroke='%238a8a93' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 8px center;
+  color: var(--t1);
+  font: 500 var(--fs-body) var(--sans);
+  appearance: none;
+  cursor: pointer;
+}
+
+.readout select:hover,
+.field:hover {
+  border-color: var(--line);
+}
+
+.readout select option {
+  background: var(--s2);
+  color: var(--t1);
 }
 
 /* Size each picker to the chosen option, not the longest one (Chromium; others fall back to normal width). */
@@ -166,142 +374,220 @@
   field-sizing: content;
 }
 
-.bpm-input {
-  width: 38px;
-  text-align: center;
-  background: transparent;
-  border: none;
+/* ---------- LCD: song position on top, part and its bar below ---------- */
+
+.clock.lcd {
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  width: 132px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--r-2);
+  background: var(--lcd);
+  box-shadow: inset 0 0 0 1px var(--hairline);
   font-family: var(--mono);
-  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+
+.clock-pos {
+  font-size: var(--fs-value);
   font-weight: 600;
-  padding: 0;
+  line-height: 16px;
+  letter-spacing: 0.04em;
+  color: var(--accent);
 }
 
-.step-btn {
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
-  border: 1px solid var(--line-strong);
-  background: var(--surface-2);
-  color: var(--ink-2);
-  cursor: pointer;
-  font-family: var(--mono);
-  font-size: 11px;
-  line-height: 1;
-  padding: 0;
+.clock-long {
+  max-width: 100%;
+  font-size: var(--fs-micro);
+  line-height: 12px;
+  letter-spacing: 0.06em;
+  color: var(--t2);
+  overflow: hidden;
+  white-space: nowrap;
 }
 
-.swing input[type='range'] {
-  width: 64px;
+/* ---------- Swing ---------- */
+
+.swing-btn {
+  flex: none;
+  min-width: 64px;
+  padding: 0 8px;
+  background: var(--s0);
+  color: var(--t1);
+  font: 500 var(--fs-body) var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.swing-pop {
+  z-index: 60;
+  display: grid;
+  gap: 10px;
+  width: 220px;
+  padding: 12px;
+  border-radius: var(--r-4);
+  background: var(--s2);
+  box-shadow: var(--e-3);
+}
+
+.swing-pop-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font: 500 var(--fs-label) var(--sans);
+  color: var(--t3);
+}
+
+.swing-pop-value {
+  font: 600 var(--fs-label) var(--mono);
+  color: var(--t1);
+  font-variant-numeric: tabular-nums;
+}
+
+.swing-range {
+  width: 100%;
   accent-color: var(--accent);
 }
 
-.clock {
-  min-width: 156px;
-  justify-content: center;
-  letter-spacing: 0.05em;
-  color: var(--ink-2);
-}
+/* ---------- Output meter ---------- */
 
-.clock-short {
-  display: none;
-}
-
-.swing-value {
-  color: var(--ink-2);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  min-width: 62px;
-}
-
-/* LOOP | SONG: one segmented switch, the lit half is the mode in use. */
-.mode-switch {
-  display: inline-flex;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
-  overflow: hidden;
-  background: #0d0d10;
-}
-
-.mode-option {
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  padding: 6px 10px;
-  border: none;
-  background: transparent;
-  color: var(--ink-3);
-  cursor: pointer;
-}
-
-.mode-option + .mode-option {
-  border-left: 1px solid var(--line-strong);
-}
-
-.mode-option:hover {
-  color: var(--ink);
-}
-
-.mode-option.on {
-  background: var(--accent-dim);
-  color: var(--accent);
-}
-
-.mode-option:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.icon-btn {
-  display: inline-flex;
+.top-meter {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 29px;
-  padding: 0;
+  flex: none;
+  gap: 6px;
+  height: var(--h-ctl);
 }
 
-/* SET menu: the set name plus everything about the whole set. */
+.meter-labels {
+  display: grid;
+  gap: 0;
+  font: 500 var(--fs-micro) / 6px var(--mono);
+  color: var(--t3);
+}
+
+.meter-rows {
+  display: grid;
+  gap: 2px;
+}
+
+.meter-row {
+  position: relative;
+  width: 96px;
+  height: 4px;
+  background: var(--s0);
+  overflow: hidden;
+}
+
+/* Hard colour stops, fixed to the whole track: green to -12 dB, amber to -3 dB, red above. */
+.meter-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: linear-gradient(
+    90deg,
+    var(--ok) 0 75%,
+    var(--warn) 75% 93.75%,
+    var(--clip) 93.75% 100%
+  );
+  background-size: 96px 100%;
+  background-repeat: no-repeat;
+}
+
+.meter-hold {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  margin-left: -1px;
+  background: var(--t1);
+  opacity: 0;
+}
+
+/* ---------- Right zone: EXPORT and the CODE marker ---------- */
+
+.export-btn {
+  flex: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--t1);
+}
+
+.export-btn.is-recording {
+  background: var(--rec-dim);
+  box-shadow: inset 0 0 0 1px var(--rec);
+  color: var(--rec);
+}
+
+.export-btn.is-recording:hover:not(:disabled) {
+  background: var(--rec-dim);
+  color: var(--rec);
+}
+
+/* The " *" in the CODE label draws as a small yellow dot (text stays for screen readers). */
+.code-custom-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--accent);
+  font-size: 0;
+  color: transparent;
+  overflow: hidden;
+}
+
+/* ---------- Project menu ---------- */
+
 .set-menu {
   position: relative;
-}
-
-.set-menu-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  max-width: 220px;
-}
-
-.set-menu-label {
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.set-menu-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--ink-2);
+  flex: none;
   min-width: 0;
 }
 
-.set-menu-caret {
-  color: var(--ink-3);
-  font-size: 9px;
+.set-menu-btn {
+  gap: 6px;
+  max-width: 200px;
+  padding: 0 8px 0 10px;
+  color: var(--t1);
 }
 
-/* Rendered on <body> with fixed coordinates from the button: the scrolling top bar cannot clip it. */
+/* "SET" stays in the accessible name; on screen the project name is the label. */
+.set-menu-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.set-menu-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: clip;
+  color: var(--t1);
+}
+
+.set-menu-caret {
+  color: var(--t3);
+  font-size: var(--fs-micro);
+}
+
+/* Rendered on <body> with fixed coordinates from the button: the top bar cannot clip it. */
 .set-menu-list {
   position: fixed;
   z-index: 60;
-  min-width: 230px;
+  min-width: 220px;
   display: flex;
   flex-direction: column;
-  padding: 5px;
-  border-radius: 8px;
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+  padding: 4px;
+  border-radius: var(--r-4);
+  background: var(--s2);
+  box-shadow: var(--e-3);
 }
 
 .set-menu-group {
@@ -309,45 +595,51 @@
   flex-direction: column;
   margin: 4px 0;
   padding: 4px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
 }
 
 .set-menu-heading {
-  font-family: var(--mono);
-  font-size: 9px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-  padding: 4px 9px 3px;
+  padding: 4px 10px 2px;
+  font: 500 var(--fs-label) var(--sans);
+  color: var(--t3);
+}
+
+.set-menu-divider {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--hairline);
 }
 
 .set-menu-item {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-family: var(--mono);
-  font-size: 11px;
-  text-align: left;
-  padding: 7px 9px;
+  min-height: var(--h-ctl);
+  padding: 0 10px;
   border: none;
-  border-radius: 5px;
+  border-radius: var(--r-2);
   background: transparent;
-  color: var(--ink);
+  color: var(--t1);
+  font: 400 var(--fs-body) var(--sans);
+  text-align: left;
   cursor: pointer;
 }
 
 .set-menu-item:hover,
 .set-menu-item:focus-visible {
-  background: var(--surface-2);
-  outline: none;
+  background: var(--s4);
+}
+
+.set-menu-item:focus-visible {
+  outline-offset: -2px;
 }
 
 .set-menu-check {
+  flex: none;
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  flex: none;
   border: 1px solid var(--line-strong);
 }
 
@@ -356,79 +648,115 @@
   border-color: var(--accent);
 }
 
-/* Narrow desktops: tighten the bar before it has to scroll. */
-@media (max-width: 1700px) {
+/* ---------- About dialog ---------- */
+
+.about-modal {
+  width: min(420px, calc(100vw - 32px));
+}
+
+.about-body {
+  display: grid;
+  gap: 12px;
+}
+
+.about-text {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.55;
+  color: var(--t2);
+}
+
+.about-head {
+  margin: 4px 0 0;
+  font: 500 var(--fs-label) var(--sans);
+  color: var(--t3);
+}
+
+.about-links {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-body);
+}
+
+.about-links a {
+  color: var(--t1);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+
+.about-links a:hover {
+  text-decoration-color: var(--accent);
+}
+
+/* ---------- Narrow desktops: tighten widths, never heights ---------- */
+
+@media (max-width: 1440px) {
   .transport {
-    gap: 8px;
+    column-gap: 12px;
   }
-  .brand {
-    font-size: 0;
-    gap: 0;
+  .zone {
+    gap: 6px;
   }
-  .clock {
-    min-width: 146px;
+  .meter-row {
+    width: 72px;
+  }
+  .meter-fill {
+    background-size: 72px 100%;
   }
 }
 
-/* Laptop widths: slimmer controls, same features. */
-@media (max-width: 1500px) {
+@media (max-width: 1300px) {
   .transport {
     padding: 0 10px;
-    gap: 6px;
+    column-gap: 10px;
   }
-  .transport-group {
-    gap: 6px;
+  .zone-sep {
+    margin: 0 2px;
+  }
+  .transport .view-tab {
+    min-width: 0;
+    padding: 0 9px;
+  }
+  .readout .unit,
+  .meter-labels {
+    display: none;
+  }
+  .clock.lcd {
+    width: 118px;
+    padding: 0 8px;
+  }
+  .meter-row {
+    width: 56px;
+  }
+  .meter-fill {
+    background-size: 56px 100%;
   }
   .set-menu-btn {
     max-width: 150px;
   }
-  .swing input[type='range'] {
-    width: 44px;
-  }
-  .readout .unit {
-    display: none;
-  }
-  .play-btn {
-    min-width: 78px;
+  .swing-btn {
+    min-width: 58px;
   }
   .btn {
-    padding: 6px 8px;
+    padding: 0 8px;
   }
-}
-
-/* Smallest supported desktops: the clock switches to its short form, it never disappears. */
-@media (max-width: 1300px) {
-  .clock {
-    min-width: 0;
-  }
-  .clock-long {
-    display: none;
-  }
-  .clock-short {
-    display: inline;
-  }
-  .set-menu-btn {
-    max-width: 118px;
-  }
-  .mode-option {
-    padding: 6px 8px;
+  .icon-btn {
+    padding: 0;
   }
 }
 
 @media (max-width: 1150px) {
-  .btn {
-    padding: 6px 6px;
+  .mode-option {
+    padding: 0 7px;
   }
-  .set-menu-name {
-    display: none;
+  .transport .view-tab {
+    padding: 0 7px;
   }
-  .swing-value {
-    min-width: 0;
-  }
-  .brand {
-    display: none;
-  }
-  .swing input[type='range'] {
-    width: 36px;
+  .set-menu-btn {
+    max-width: 120px;
   }
 }

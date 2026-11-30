@@ -31,10 +31,15 @@ export const TRANSPORT_LABELS = {
   redo: 'Redo',
   redoTitle: 'Redo (Ctrl+Shift+Z)',
   mySet: 'My set',
-  clockIdle: (stage: string) => `${stage} - READY`,
-  clockPlaying: (stage: string, bar: string, bars: string) => `${stage} - BAR ${bar} / ${bars}`,
-  clockIdleShort: (stage: string) => `${stage} READY`,
-  clockPlayingShort: (stage: string, bar: string, bars: string) => `${stage} ${bar}/${bars}`,
+  clockTitle: 'Where the song is: bar, beat and step on top, then the part and its bar',
+  clockIdlePosition: '---.-.-',
+  clockPosition: (bar: string, beat: number, step: number) => `${bar}.${beat}.${step}`,
+  clockIdle: (stage: string, bars: number) => `${stage} · ${bars} BARS`,
+  clockPlaying: (stage: string, bar: string, bars: string) => `${stage} · ${bar}/${bars}`,
+  meter: 'Output level',
+  meterTitle: 'Output level, left and right. The thin tick holds the last peak',
+  meterLeft: 'L',
+  meterRight: 'R',
 } as const;
 
 export const TEMPO_LABELS = {
@@ -52,6 +57,8 @@ export const TEMPO_LABELS = {
   swingTitle: 'Push every second hi-hat late for more groove',
   swingUnit: 'SWING',
   swingValue: (percent: number) => `SWING ${percent}%`,
+  swingShort: (percent: number) => `SW ${percent}%`,
+  swingPanel: 'Swing amount',
   swing: 'Swing',
 } as const;
 
@@ -150,12 +157,30 @@ export const NOTICE_LABELS = {
 } as const;
 
 export const FOOTER_LABELS = {
-  poweredBy: 'Powered by',
+  region: 'Status line',
+  credits: 'Credits and source',
   engine: 'Strudel',
-  license: '(AGPL-3.0) -',
+  engineTitle: 'The sound engine this studio runs on',
+  license: 'AGPL-3.0',
+  licenseTitle: 'Free software licence: the source stays open',
   source: 'Source code',
-  canvasBy: 'Canvas by',
+  sourceTitle: 'Read or copy the source of this studio',
   canvasLibrary: 'React Flow',
+  canvasTitle: 'The canvas library behind SOUND',
+} as const;
+
+export const ABOUT_LABELS = {
+  menuItem: 'About and credits',
+  menuItemTitle: 'Who made this, the licence and the source code',
+  title: 'About Strudel Node',
+  body: 'A studio for live techno sets. It is free software under the AGPL-3.0 licence, so the source code is always one click away.',
+  creditsHead: 'Built on',
+  engine: 'Strudel, the sound engine',
+  canvas: 'React Flow, the SOUND canvas',
+  source: 'Source code',
+  license: 'AGPL-3.0 licence',
+  close: 'Close',
+  closeTitle: 'Close (Esc)',
 } as const;
 
 export const DRAWER_LABELS = {
@@ -333,6 +358,7 @@ export const ALL_UI_LABELS = {
   TOAST_LABELS,
   NOTICE_LABELS,
   FOOTER_LABELS,
+  ABOUT_LABELS,
   DRAWER_LABELS,
   GUIDE_LABELS,
   EXPORT_LABELS,

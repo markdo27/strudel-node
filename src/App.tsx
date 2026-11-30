@@ -11,6 +11,7 @@ import './styles/onboarding.css';
 import './styles/tracks.css';
 import './styles/tracks-live.css';
 import './styles/layout.css';
+import './styles/status-line.css';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { liveEngine, preloadAudioModules } from './audio/live-engine';
 import { CanvasStage } from './components/CanvasStage';
@@ -28,6 +29,7 @@ import { SplitView } from './components/layout/SplitView';
 import { useStudioShortcuts } from './components/shortcuts/useStudioShortcuts';
 import { ToastBanner } from './components/ToastBanner';
 import { GuideTour } from './components/tour/GuideTour';
+import { GuideSuppressProvider } from './components/SmartGuidePill';
 import { StudioFooter } from './components/StudioFooter';
 import { TransportBar } from './components/TransportBar';
 import { TracksScreen } from './components/tracks/TracksScreen';
@@ -143,7 +145,7 @@ function ViewContent({ view }: { view: StudioViewId }) {
   return view === 'tracks' ? <TracksScreen /> : <CanvasStage />;
 }
 
-/** TRACKS (the song grid), SPLIT (both) or SOUND (the card canvas). Each screen docks the guide in its toolbar. */
+/** TRACKS (the song grid), SPLIT (both) or SOUND (the card canvas). The guide sits in the status line. */
 function StudioView() {
   const view = useViewStore((s) => s.view);
   return (
@@ -153,7 +155,10 @@ function StudioView() {
       role="tabpanel"
       aria-labelledby={`view-tab-${view}`}
     >
-      <ViewContent view={view} />
+      {/* The guide shows once, in the status line; the screens show their own hint instead. */}
+      <GuideSuppressProvider>
+        <ViewContent view={view} />
+      </GuideSuppressProvider>
     </div>
   );
 }
@@ -181,7 +186,7 @@ function Studio({ transportActions }: AppProps) {
   usePreloadAudioModules();
   return (
     <div className="app">
-      <TransportBar actions={<>{transportActions}<button type="button" className={`btn export-btn ${recording ? 'active' : 'accent'}`} title={EXPORT_LABELS.openTitle} onClick={() => setExportOpen(true)}>{recording ? EXPORT_LABELS.openRecording : EXPORT_LABELS.open}</button></>} />
+      <TransportBar actions={<>{transportActions}<button type="button" className={`btn export-btn ${recording ? 'is-recording' : ''}`} title={EXPORT_LABELS.openTitle} onClick={() => setExportOpen(true)}>{recording ? EXPORT_LABELS.openRecording : EXPORT_LABELS.open}</button></>} />
       <div className="workspace">
         <PresetDrawer />
         <div className="studio-main">

@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import type { ScaleName } from '../model/schema';
+import { stageSpans } from '../model/arrangement';
 import { ROOT_NOTES } from '../model/scales';
 import { clampBpm, stepBpm } from '../model/tempo';
 import { usePatchStore } from '../store/usePatchStore';
+import { useAnchoredPopover } from './anchored-popover';
 import { releaseFocusAfterPointerClick } from './keyboard';
 import { SCALE_LABELS, TEMPO_LABELS, TRANSPORT_LABELS } from './ui-labels';
 import { getTransportSnapshot, useFrameListener } from './visual-bus';
@@ -114,71 +117,143 @@ export function KeyControl() {
   );
 }
 
-export function SwingControl() {
+/** The swing range itself. The first move of a drag records one undo step; the rest ride along. */
+function SwingRange() {
   const swing = usePatchStore((s) => s.doc.meta.swing);
   const armed = useRef(true);
   const rearm = () => {
     armed.current = true;
   };
   return (
-    <label className="readout swing" title={TEMPO_LABELS.swingTitle}>
-      <span className="swing-value">{TEMPO_LABELS.swingValue(Math.round(swing * 100))}</span>
-      <input
-        type="range"
-        aria-label={TEMPO_LABELS.swing}
-        min={0}
-        max={SWING_MAX}
-        step={SWING_STEP}
-        value={Math.min(SWING_MAX, swing)}
-        onChange={(event) => {
-          const record = armed.current;
-          armed.current = false;
-          usePatchStore.getState().updateMeta({ swing: Number(event.currentTarget.value) }, record);
-        }}
-        onPointerUp={(event) => {
-          rearm();
-          event.currentTarget.blur();
-        }}
-        onKeyUp={rearm}
-        onBlur={rearm}
-      />
-    </label>
+    <input
+      type="range"
+      className="swing-range"
+      aria-label={TEMPO_LABELS.swing}
+      min={0}
+      max={SWING_MAX}
+      step={SWING_STEP}
+      value={Math.min(SWING_MAX, swing)}
+      onChange={(event) => {
+        const record = armed.current;
+        armed.current = false;
+        usePatchStore.getState().updateMeta({ swing: Number(event.currentTarget.value) }, record);
+      }}
+      onPointerUp={rearm}
+      onKeyUp={rearm}
+      onBlur={rearm}
+    />
   );
 }
 
-function pad2(value: number): string {
-  return String(Math.max(0, Math.floor(value))).padStart(2, '0');
+/** Swing as a compact SW n% button; the slider opens in a small panel under it. */
+export function SwingControl() {
+  const swing = usePatchStore((s) => s.doc.meta.swing);
+  const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const style = useAnchoredPopover(open, buttonRef, panelRef);
+  const percent = Math.round(swing * 100);
+
+  const close = (returnFocus: boolean) => {
+    setOpen(false);
+    if (returnFocus) buttonRef.current?.focus();
+  };
+
+  useEffect(() => {
+    if (!open) return undefined;
+    panelRef.current?.querySelector<HTMLInputElement>('input')?.focus();
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (panelRef.current?.contains(target) || buttonRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+  }, [open]);
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        className={`btn swing-btn ${open ? 'active' : ''}`}
+        title={TEMPO_LABELS.swingTitle}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={TEMPO_LABELS.swingValue(percent)}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span className="swing-value">{TEMPO_LABELS.swingShort(percent)}</span>
+      </button>
+      {open
+        ? createPortal(
+            <div
+              ref={panelRef}
+              className="swing-pop"
+              role="dialog"
+              aria-label={TEMPO_LABELS.swingPanel}
+              style={style}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  event.stopPropagation();
+                  close(true);
+                }
+              }}
+            >
+              <div className="swing-pop-head">
+                <span>{TEMPO_LABELS.swingPanel}</span>
+                <span className="swing-pop-value">{TEMPO_LABELS.swingValue(percent)}</span>
+              </div>
+              <SwingRange />
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
+  );
 }
 
-/** Where the song is right now, long and short (the short one shows on narrow screens). */
+function pad(value: number, width: number): string {
+  return String(Math.max(0, Math.floor(value))).padStart(width, '0');
+}
+
 interface ClockText {
-  long: string;
-  short: string;
+  position: string;
+  stage: string;
 }
 
-function idleClock(stage: string): ClockText {
-  return { long: TRANSPORT_LABELS.clockIdle(stage), short: TRANSPORT_LABELS.clockIdleShort(stage) };
-}
-
-/** Where the set is right now. Updated straight from audio frames, never through React state. */
+/**
+ * Where the set is right now, as a two-line LCD: song position (bar.beat.step) on top,
+ * then the part and its bar. Updated straight from audio frames, never through React state.
+ */
 export function ClockReadout() {
+  const posRef = useRef<HTMLSpanElement>(null);
   const longRef = useRef<HTMLSpanElement>(null);
-  const shortRef = useRef<HTMLSpanElement>(null);
-  const activeStageId = usePatchStore((s) => s.doc.transport.activeStageId);
-  const nodes = usePatchStore((s) => s.doc.nodes);
+  const doc = usePatchStore((s) => s.doc);
+  const activeStageId = doc.transport.activeStageId;
+  const spans = useMemo(() => stageSpans(doc).spans, [doc]);
   const lastText = useRef('');
 
+  const spanOf = (stageId: string) => spans.find((span) => span.id === stageId);
   const labelOf = (stageId: string): string => {
-    const stage = nodes.find((n) => n.id === stageId && n.kind === 'stage');
+    const stage = doc.nodes.find((n) => n.id === stageId && n.kind === 'stage');
     return stage ? stage.label.toUpperCase() : stageId.toUpperCase();
   };
-  const idle = idleClock(labelOf(activeStageId));
+
+  const activeSpan = spanOf(activeStageId);
+  const idle: ClockText = {
+    position: activeSpan
+      ? TRANSPORT_LABELS.clockPosition(pad(activeSpan.startBar + 1, 3), 1, 1)
+      : TRANSPORT_LABELS.clockIdlePosition,
+    stage: TRANSPORT_LABELS.clockIdle(labelOf(activeStageId), activeSpan?.bars ?? 0),
+  };
 
   const write = (text: ClockText) => {
-    if (!longRef.current || !shortRef.current || text.long === lastText.current) return;
-    lastText.current = text.long;
-    longRef.current.textContent = text.long;
-    shortRef.current.textContent = text.short;
+    const key = `${text.position}|${text.stage}`;
+    if (!posRef.current || !longRef.current || key === lastText.current) return;
+    lastText.current = key;
+    posRef.current.textContent = text.position;
+    longRef.current.textContent = text.stage;
   };
 
   useFrameListener((frame) => {
@@ -186,30 +261,35 @@ export function ClockReadout() {
       write(idle);
       return;
     }
-    const stage = labelOf(frame.currentStageId);
-    const bar = pad2(frame.barInStage + 1);
-    const bars = pad2(frame.stageBars);
+    const startBar = spanOf(frame.currentStageId)?.startBar ?? 0;
     write({
-      long: TRANSPORT_LABELS.clockPlaying(stage, bar, bars),
-      short: TRANSPORT_LABELS.clockPlayingShort(stage, bar, bars),
+      position: TRANSPORT_LABELS.clockPosition(
+        pad(startBar + frame.barInStage + 1, 3),
+        frame.beatInBar + 1,
+        (frame.step16 % 4) + 1,
+      ),
+      stage: TRANSPORT_LABELS.clockPlaying(
+        labelOf(frame.currentStageId),
+        pad(frame.barInStage + 1, 2),
+        pad(frame.stageBars, 2),
+      ),
     });
   });
 
   useEffect(() => {
-    if (getTransportSnapshot().playing || !longRef.current || !shortRef.current) return;
-    if (longRef.current.textContent === idle.long) return;
-    lastText.current = idle.long;
-    longRef.current.textContent = idle.long;
-    shortRef.current.textContent = idle.short;
-  }, [idle.long, idle.short]);
+    if (getTransportSnapshot().playing) return;
+    write(idle);
+    // write() dedupes, so this only touches the DOM when the idle text really changed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idle.position, idle.stage]);
 
   return (
-    <div className="readout clock" aria-live="off">
-      <span ref={longRef} className="clock-long">
-        {idle.long}
+    <div className="readout clock lcd" aria-live="off" title={TRANSPORT_LABELS.clockTitle}>
+      <span ref={posRef} className="clock-pos">
+        {idle.position}
       </span>
-      <span ref={shortRef} className="clock-short">
-        {idle.short}
+      <span ref={longRef} className="clock-long">
+        {idle.stage}
       </span>
     </div>
   );

@@ -3,7 +3,7 @@ import { releaseFocusAfterPointerClick } from '../keyboard';
 import { CODE_LABELS as L } from './code-labels';
 import { useCodeOverrides } from './code-override-hooks';
 
-/** Top-bar toggle for the CODE panel. A star marks a song where custom code plays. */
+/** Top-bar toggle for the CODE panel. A dot (the star in the text) marks a song where custom code plays. */
 export function CodeButton() {
   const open = useCodePanel((s) => s.open);
   const custom = useCodeOverrides().size > 0;
@@ -20,7 +20,9 @@ export function CodeButton() {
         releaseFocusAfterPointerClick(event);
       }}
     >
-      {custom ? L.buttonCustom : L.button}
+      {L.button}
+      {/* The star stays in the text ("CODE *") for screen readers and tests; it draws as a dot. */}
+      {custom ? <span className="code-custom-dot">{L.buttonCustom.slice(L.button.length)}</span> : null}
     </button>
   );
 }

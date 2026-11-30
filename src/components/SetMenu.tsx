@@ -8,7 +8,8 @@ import { PROJECT_LABELS as P } from './onboarding-labels';
 import { SHORTCUT_LABELS } from './shortcuts/shortcut-labels';
 import { useShortcutsOverlay } from './shortcuts/shortcuts-store';
 import { useTourStore } from './tour/tour-model';
-import { TRANSPORT_LABELS } from './ui-labels';
+import { AboutDialog } from './AboutDialog';
+import { ABOUT_LABELS, TRANSPORT_LABELS } from './ui-labels';
 
 const ITEM_SELECTOR = '[role^="menuitem"]';
 
@@ -39,9 +40,11 @@ function moveFocus(menu: HTMLElement | null, key: string): void {
 
 const NAV_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End']);
 
-/** One button for the whole set: new empty song, the starter sets, and the guide. */
+/** The project menu: new empty song, the starter sets, the guide, shortcuts, and about and credits. */
 export function SetMenu() {
   const [open, setOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const closeAbout = useCallback(() => setAboutOpen(false), []);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -159,9 +162,20 @@ export function SetMenu() {
           >
             {SHORTCUT_LABELS.menuItem}
           </button>
+          <div className="set-menu-divider" role="separator" />
+          <button
+            type="button"
+            role="menuitem"
+            className="set-menu-item"
+            title={ABOUT_LABELS.menuItemTitle}
+            onClick={() => run(() => setAboutOpen(true))}
+          >
+            {ABOUT_LABELS.menuItem}
+          </button>
         </div>,
         document.body,
       ) : null}
+      {aboutOpen ? createPortal(<AboutDialog onClose={closeAbout} />, document.body) : null}
     </div>
   );
 }

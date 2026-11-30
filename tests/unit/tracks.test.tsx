@@ -14,7 +14,9 @@ const engine = vi.hoisted(() => ({
 }));
 vi.mock('../../src/audio/live-engine', () => ({ liveEngine: engine, preloadAudioModules: vi.fn() }));
 
+import { partDisplayName } from '../../src/components/display-names';
 import { PartStrip } from '../../src/components/graph/PartStrip';
+import { SOUND_BAR_LABELS } from '../../src/components/sound-labels';
 import { TrackCell } from '../../src/components/tracks/TrackCell';
 import { reorderedStages } from '../../src/components/tracks/StageHeader';
 import {
@@ -243,11 +245,13 @@ describe('SOUND part strip', () => {
     engine.isPlaying.mockReturnValue(false);
   });
 
-  it('ARRANGE IN TRACKS switches back to the song grid', () => {
-    usePatchStore.setState({ doc: rigDoc('berlin-warehouse') });
-    useViewStore.getState().setView('sound');
+  it('keeps only the Part label and the part chips (the tabs go to TRACKS)', () => {
+    const doc = rigDoc('berlin-warehouse');
+    usePatchStore.setState({ doc });
     const host = mount(<PartStrip />);
-    act(() => host.querySelector<HTMLButtonElement>('.part-strip-arrange')?.click());
-    expect(useViewStore.getState().view).toBe('tracks');
+    expect(host.querySelector('.part-strip-arrange')).toBeNull();
+    expect(host.querySelector('.part-strip-label')?.textContent).toBe(SOUND_BAR_LABELS.part);
+    const names = [...host.querySelectorAll('.part-chip')].map((chip) => chip.textContent);
+    expect(names).toEqual(stageSpans(doc).spans.map((span) => partDisplayName(span.label)));
   });
 });

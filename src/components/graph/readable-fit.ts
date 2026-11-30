@@ -3,15 +3,17 @@ import { useReactFlow, useStoreApi, type Rect, type Viewport } from '@xyflow/rea
 import type { StudioFlowEdge, StudioFlowNode } from './flow-types';
 
 /**
- * The automatic framing never zooms out past this: below it the card labels get too small to read.
- * A bigger set is framed from its top-left corner and the rest is a pan or a scroll away.
- * Pinch or Ctrl+scroll can still zoom out further by hand (down to the canvas minimum).
+ * The automatic framing never zooms out past this. Every starter set (master card included) fits
+ * a 1280x800 window above it, so opening SOUND shows the whole rack with no wire running off
+ * screen. A bigger set (or a narrow SPLIT pane) is framed from its top-left corner and the rest is
+ * a pan or a scroll away. Pinch or Ctrl+scroll can still zoom out further by hand (down to the
+ * canvas minimum).
  */
-export const READABLE_FIT_ZOOM = 0.85;
+export const READABLE_FIT_ZOOM = 0.45;
 export const FIT_MAX_ZOOM = 1;
 
 export interface FitPadding {
-  /** Pixels kept free above the cards (room for the selection bar). */
+  /** Pixels kept free above the cards (the toolbar sits above the canvas, so only a margin). */
   top: number;
   /** Pixels kept free under the cards. */
   bottom: number;
@@ -26,7 +28,7 @@ export interface ViewSize {
 
 /** Room around the cards, scaled to the canvas so a narrow SPLIT pane keeps most of its width. */
 export function fitPadding(size: ViewSize): FitPadding {
-  return { top: 56, bottom: Math.round(size.height * 0.04), x: Math.round(Math.min(48, size.width * 0.04)) };
+  return { top: 24, bottom: Math.round(size.height * 0.04), x: Math.round(Math.min(48, size.width * 0.04)) };
 }
 
 /** Offset along one axis: centred when the cards fit, else their start edge at the padding. */

@@ -6,9 +6,12 @@ import type { NodeTone } from '../nodes/node-parts';
 export const HANDLE_OUT = 'out';
 export const HANDLE_IN = 'in';
 
-/** `unrouted`: the card reaches no stage, so it stays silent until it is wired in. */
-export type SoundCardData = { node: SoundNode; tone: NodeTone; unrouted: boolean };
-export type FxCardData = { node: FxNode; tone: NodeTone; shared: boolean; unrouted: boolean };
+/**
+ * `unrouted`: the card reaches no stage, so it stays silent until it is wired in.
+ * `absentFrom`: display name of the part being heard when this card plays in other parts only.
+ */
+export type SoundCardData = { node: SoundNode; tone: NodeTone; unrouted: boolean; absentFrom: string | null };
+export type FxCardData = { node: FxNode; tone: NodeTone; shared: boolean; unrouted: boolean; absentFrom: string | null };
 export type MasterCardData = { node: MasterNode; autoSidechain: boolean };
 
 export type SoundFlowNode = Node<SoundCardData, 'sound'>;

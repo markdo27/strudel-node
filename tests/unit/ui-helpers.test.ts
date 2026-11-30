@@ -8,7 +8,7 @@ import {
   shouldToggleOnSpace,
   type ShortcutKeyEvent,
 } from '../../src/components/keyboard';
-import { getCableVisualState, CABLE_ACCENT } from '../../src/components/edges/SignalCableEdge';
+import { getCableVisualState, CABLE_ACCENT, CABLE_ACTIVE, CABLE_IDLE, CABLE_SELECTED } from '../../src/components/edges/SignalCableEdge';
 import { COMPACT_KNOB_LABELS } from '../../src/components/nodes/knob-defs';
 import { waveformBarHeights } from '../../src/components/nodes/MasterNodeCard';
 import { BPM_MAX, BPM_MIN, parseBpm } from '../../src/components/transport-controls';
@@ -207,21 +207,31 @@ describe('focus after a click', () => {
 });
 
 describe('cable look', () => {
-  it('active cables are yellow and pulse; dimmed ones never pulse', () => {
+  it('active cables are a calm grey that pulses; dimmed ones never pulse', () => {
     const active = getCableVisualState({ belongsToActiveStage: true, hovered: false });
-    expect(active.stroke).toBe(CABLE_ACCENT);
+    expect(active.stroke).toBe(CABLE_ACTIVE);
+    expect(active.stroke).not.toBe(CABLE_ACCENT);
     expect(active.pulse).toBe(true);
-    expect(getCableVisualState({ belongsToActiveStage: false, hovered: false }).pulse).toBe(false);
+    const idle = getCableVisualState({ belongsToActiveStage: false, hovered: false });
+    expect(idle.stroke).toBe(CABLE_IDLE);
+    expect(idle.pulse).toBe(false);
   });
 
-  it('a cable an FX card is about to splice into is fully lit', () => {
-    expect(getCableVisualState({ belongsToActiveStage: false, hovered: false, spliceTarget: true }).opacity).toBe(1);
+  it('a cable an FX card is about to splice into is fully lit in the accent', () => {
+    const splice = getCableVisualState({ belongsToActiveStage: false, hovered: false, spliceTarget: true });
+    expect(splice.opacity).toBe(1);
+    expect(splice.stroke).toBe(CABLE_ACCENT);
   });
 
-  it('a selected cable stays visible even when it is not active', () => {
+  it('a selected cable is the one accent cable and stays fully visible', () => {
     const selected = getCableVisualState({ belongsToActiveStage: false, hovered: false, selected: true });
-    expect(selected.opacity).toBeGreaterThan(0.9);
-    expect(selected.stroke).not.toBe(CABLE_ACCENT);
+    expect(selected.opacity).toBe(1);
+    expect(selected.stroke).toBe(CABLE_SELECTED);
+    expect(selected.strokeWidth).toBeGreaterThan(getCableVisualState({ belongsToActiveStage: true, hovered: false }).strokeWidth);
+  });
+
+  it('cable colours are theme tokens, never raw hex', () => {
+    for (const stroke of [CABLE_ACCENT, CABLE_ACTIVE, CABLE_IDLE, CABLE_SELECTED]) expect(stroke).toMatch(/^var\(--/);
   });
 });
 

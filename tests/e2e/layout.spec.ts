@@ -116,7 +116,9 @@ test('SPLIT shows SOUND and TRACKS side by side with a divider that remembers', 
   await tab(page, 'SOUND').click();
   await expect(split).toHaveCount(0);
   await expect(page.locator('.react-flow')).toBeVisible();
-  await expect(page.locator('.part-strip-arrange')).toBeVisible();
+  // ARRANGE IN TRACKS is gone from SOUND: the tabs already go there.
+  await expect(page.locator('.part-strip-arrange')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Fit', exact: true })).toBeVisible();
   await page.locator('.react-flow__pane').click({ position: { x: 10, y: 10 } });
   await page.keyboard.press('b');
   await expect(split).toBeVisible();
@@ -227,30 +229,52 @@ test('custom code plays in place of a part until BACK TO NODES', async ({ page }
   expect(errors).toEqual([]);
 });
 
+/** True when every card on the canvas sits inside the given canvas box. */
+async function cardsInside(page: Page, area: { x: number; y: number; width: number; height: number }): Promise<boolean> {
+  const boxes = await page.locator('.react-flow__node').evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const rect = node.getBoundingClientRect();
+      return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
+    }),
+  );
+  return (
+    boxes.length > 0 &&
+    boxes.every(
+      (box) => box.left >= area.x - 1 && box.top >= area.y - 1 && box.right <= area.x + area.width + 1 && box.bottom <= area.y + area.height + 1,
+    )
+  );
+}
+
 /** The zoom React Flow applied to the cards, read from the viewport transform. */
 async function canvasZoom(page: Page): Promise<number> {
   return page.locator('.react-flow__viewport').evaluate((element) => new DOMMatrix(getComputedStyle(element).transform).a);
 }
 
-test('SOUND frames the cards at a readable size and the credit line covers nothing', async ({ page }) => {
+test('SOUND fits every card, master included, and the credit line covers nothing', async ({ page }) => {
   const errors = captureErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await tab(page, 'SOUND').click();
   await expect(page.locator('.react-flow__node-sound').first()).toBeVisible();
-  await expect.poll(() => canvasZoom(page)).toBeGreaterThanOrEqual(0.85);
-
-  // FIT VIEW keeps the readable size; zooming out by hand still goes further.
-  await page.getByRole('button', { name: 'FIT VIEW', exact: true }).click();
-  await expect.poll(() => canvasZoom(page)).toBeGreaterThanOrEqual(0.85);
+  await expect.poll(() => canvasZoom(page)).toBeGreaterThanOrEqual(0.45);
   const flow = page.locator('.react-flow');
   const area = await flow.boundingBox();
   if (!area) throw new Error('canvas is not on screen');
+  await expect(page.locator('.react-flow__node .master-card')).toBeInViewport({ ratio: 0.99 });
+  await expect.poll(() => cardsInside(page, area)).toBe(true);
+
+  // Fit frames everything again after a pan; zooming out by hand still goes further.
+  await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
+  await page.mouse.wheel(0, 600);
+  await page.getByRole('button', { name: 'Fit', exact: true }).click();
+  await expect.poll(() => cardsInside(page, area)).toBe(true);
+  const fitted = await canvasZoom(page);
+  expect(fitted).toBeGreaterThanOrEqual(0.45);
   await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
   await page.keyboard.down('Control');
   for (let step = 0; step < 6; step += 1) await page.mouse.wheel(0, 400);
   await page.keyboard.up('Control');
-  await expect.poll(() => canvasZoom(page)).toBeLessThan(0.8);
+  await expect.poll(() => canvasZoom(page)).toBeLessThan(fitted - 0.05);
 
   // The Strudel credit and source link (AGPL) sit on their own line under the canvas.
   const footer = page.locator('.studio-footer');

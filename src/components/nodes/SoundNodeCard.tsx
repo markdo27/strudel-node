@@ -7,6 +7,7 @@ import { HANDLE_OUT, type SoundFlowNode } from '../graph/flow-types';
 import { releaseFocusAfterPointerClick } from '../keyboard';
 import { WIRING_LABELS as W } from '../onboarding-labels';
 import { SOUND_CARD_LABELS as L } from '../ui-labels';
+import { SOUND_CARD_LABELS as SL } from '../sound-labels';
 import { ROLE_WORDS, roleKeyForNode, roleStyle } from '../role-colors';
 import { COMPACT_KNOBS, COMPACT_KNOB_LABELS, DEEP_CONTROLS } from './knob-defs';
 import { Knob, NO_DRAG, StepStrip, cardClassName, readNumber, useVoicePulse, type ParamChange } from './node-parts';
@@ -82,6 +83,11 @@ function ToolButton({
   );
 }
 
+/** Under a card that plays in other parts only: says which part it sits out. */
+export function PartCaption({ part }: { part: string | null }) {
+  return part ? <div className="part-caption">{SL.notInPart(part)}</div> : null;
+}
+
 /** Shown while a card plays in no part; a click opens TRACKS, where parts are switched on. */
 export function NotPlayingBadge() {
   return (
@@ -100,7 +106,7 @@ export function NotPlayingBadge() {
 }
 
 function SoundNodeCardView({ id, data }: NodeProps<SoundFlowNode>) {
-  const { node, tone, unrouted } = data;
+  const { node, tone, unrouted, absentFrom } = data;
   const rootRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   useVoicePulse(id, rootRef, stripRef);
@@ -144,10 +150,11 @@ function SoundNodeCardView({ id, data }: NodeProps<SoundFlowNode>) {
             {node.label}
           </span>
           <span className="role-badge role-tinted">{ROLE_WORDS[role]}</span>
+          {node.muted ? <span className="muted-tag">{SL.muted}</span> : null}
         </div>
         <div className="node-tools">
-          <ToolButton label={L.mute} title={L.muteTitle} active={node.muted} onClick={() => store().toggleNodeMute(id)} />
-          <ToolButton label={L.solo} title={L.soloTitle} active={node.solo} onClick={() => store().toggleNodeSolo(id)} />
+          <ToolButton label={L.mute} title={L.muteTitle} className="tool-mute" active={node.muted} onClick={() => store().toggleNodeMute(id)} />
+          <ToolButton label={L.solo} title={L.soloTitle} className="tool-solo" active={node.solo} onClick={() => store().toggleNodeSolo(id)} />
         </div>
       </div>
 
@@ -155,7 +162,7 @@ function SoundNodeCardView({ id, data }: NodeProps<SoundFlowNode>) {
         <PresetPicker node={node} />
         <div className="node-tools">
           <ToolButton label={L.inspire} title={L.inspireTitle} className="inspire" onClick={() => store().inspireNode(id)} />
-          <ToolButton label={L.deep} title={L.deepTitle} active={node.expanded} onClick={() => store().toggleNodeExpanded(id)} />
+          <ToolButton label={L.deep} title={L.deepTitle} className="tool-deep" active={node.expanded} onClick={() => store().toggleNodeExpanded(id)} />
         </div>
       </div>
 
@@ -175,6 +182,8 @@ function SoundNodeCardView({ id, data }: NodeProps<SoundFlowNode>) {
       ) : (
         <PadSummary node={node} />
       )}
+
+      <PartCaption part={absentFrom} />
 
       {node.expanded ? <SoundDeepPanel node={node} onParam={onParam} onPatch={onPatch} /> : null}
 

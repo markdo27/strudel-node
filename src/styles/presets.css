@@ -147,8 +147,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
-  padding: 0 4px 0 8px;
+  min-height: 32px;
+  padding: 4px 4px 4px 8px;
   border-radius: var(--r-3);
   cursor: grab;
 }
@@ -157,14 +157,12 @@
 .preset-item:focus-within { background: var(--s3); }
 .preset-item:active { cursor: grabbing; }
 
+/* Long names wrap at a word onto a second line instead of losing letters (decisions item 10). */
 .preset-name {
   flex: 1;
   min-width: 0;
-  font: 500 var(--fs-body) var(--sans);
+  font: 500 var(--fs-body) / 16px var(--sans);
   color: var(--t1);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .preset-tag {
@@ -238,11 +236,14 @@
 .drawer-empty-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .drawer-empty-actions .btn { height: var(--h-ctl-sm); font-size: var(--fs-label); padding: 0 8px; }
 
-/* The drag tip sits right under the list as its last row, not pinned to the bottom of the column. */
+/* The drag tip sits right under the list as its last row, not pinned to the bottom of the column.
+   Two short sentences, one per line, so neither wraps mid-thought at 1280 or 1440. */
 .drawer-hint {
+  display: grid;
+  gap: 2px;
   margin: 16px 8px 8px;
   color: var(--t3);
-  font: 400 var(--fs-label) / 1.45 var(--sans);
+  font: 400 var(--fs-label) / 16px var(--sans);
 }
 
 /* ---------- Collapsed rail ---------- */

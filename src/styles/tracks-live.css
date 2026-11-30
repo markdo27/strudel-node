@@ -1,27 +1,34 @@
 /* TRACKS, round two: selected row, volume fader, meter, rename box and the signs of life. */
 
-.track-row-head.selected {
+.track-row-head.selected,
+.tracks-screen.is-compact .track-row > .track-row-head.selected {
+  background: var(--s3);
   box-shadow: inset 2px 0 0 var(--accent);
-  background: linear-gradient(rgba(255, 210, 31, 0.04), rgba(255, 210, 31, 0.04)), var(--canvas);
 }
 
-.track-row-head,
-.track-corner {
-  padding-left: 8px;
-}
+/* ---------- Volume fader with its meter fused underneath, dB beside ---------- */
 
-/* ---------- Volume fader and peak meter ---------- */
+.track-row-head {
+  --fader-w: 132px;
+}
 
 .level-fader {
-  flex: none;
-  display: inline-flex;
+  display: grid;
+  /* Up to --fader-w; narrower only when the name column cannot hold it beside M/S. */
+  grid-template-columns: minmax(0, var(--fader-w)) auto;
+  grid-template-rows: 14px 3px;
+  column-gap: 6px;
   align-items: center;
-  gap: 4px;
+  justify-content: start;
+  min-width: 0;
 }
 
-.level-input {
+.level-input,
+.tracks-screen.is-compact .level-fader .level-input {
   --level: 0.8;
-  width: 48px;
+  grid-column: 1;
+  grid-row: 1;
+  width: 100%;
   height: 14px;
   margin: 0;
   background: transparent;
@@ -32,54 +39,61 @@
 
 .level-input::-webkit-slider-runnable-track {
   height: 3px;
-  border-radius: 2px;
+  border-radius: var(--r-1);
   background: linear-gradient(
     to right,
-    var(--role, var(--ink-2)) calc(var(--level) * 100%),
-    var(--line-strong) calc(var(--level) * 100%)
+    var(--role, var(--t2)) calc(var(--level) * 100%),
+    var(--s4) calc(var(--level) * 100%)
   );
 }
 
 .level-input::-moz-range-track {
   height: 3px;
-  border-radius: 2px;
+  border-radius: var(--r-1);
   background: linear-gradient(
     to right,
-    var(--role, var(--ink-2)) calc(var(--level) * 100%),
-    var(--line-strong) calc(var(--level) * 100%)
+    var(--role, var(--t2)) calc(var(--level) * 100%),
+    var(--s4) calc(var(--level) * 100%)
   );
 }
 
 .level-input::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 8px;
+  width: 3px;
   height: 12px;
   margin-top: -4.5px;
-  border-radius: 2px;
-  border: 1px solid var(--canvas);
-  background: var(--ink);
+  border: 0;
+  border-radius: 1px;
+  background: var(--t1);
 }
 
 .level-input::-moz-range-thumb {
-  width: 7px;
-  height: 11px;
-  border-radius: 2px;
-  border: 1px solid var(--canvas);
-  background: var(--ink);
+  width: 3px;
+  height: 12px;
+  border: 0;
+  border-radius: 1px;
+  background: var(--t1);
+}
+
+.level-input:hover::-webkit-slider-thumb {
+  height: 14px;
+  margin-top: -5.5px;
 }
 
 .level-input:focus-visible {
-  outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 3px;
+  border-radius: var(--r-1);
 }
 
+/* The meter: a 3px strip under the fader, green to amber to red, revealed from the left. */
 .level-meter {
+  grid-column: 1;
+  grid-row: 2;
   position: relative;
-  width: 3px;
-  height: 16px;
+  width: 100%;
+  height: 3px;
   border-radius: 1px;
-  background: var(--line);
+  background: var(--s2);
   overflow: hidden;
 }
 
@@ -87,40 +101,59 @@
   --meter: 0;
   position: absolute;
   inset: 0;
-  background: var(--role, var(--ink-2));
-  transform: scaleY(var(--meter));
-  transform-origin: bottom;
+  background: linear-gradient(to right, var(--ok) 0 70%, var(--warn) 70% 90%, var(--clip) 90% 100%);
+  clip-path: inset(0 calc((1 - var(--meter)) * 100%) 0 0);
 }
 
 .level-meter.is-clipping .level-meter-bar {
-  background: #ff6b65;
+  background: var(--clip);
+}
+
+.level-readout {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  min-width: 4.5ch;
+  font: 500 var(--fs-label) / 1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--t3);
+  white-space: nowrap;
+}
+
+@media (max-width: 1300px) {
+  .track-row-head {
+    --fader-w: 112px;
+  }
+}
+
+.tracks-screen.is-compact .track-row-head {
+  --fader-w: 100px;
 }
 
 /* ---------- Track row ordering ---------- */
 
+/* The grip is always there, quiet at rest and brighter under the pointer or keyboard. */
 .track-order-handle {
   flex: none;
   width: 18px;
   padding: 4px 0;
   border: 0;
-  border-radius: 3px;
-  color: var(--ink-3);
+  border-radius: var(--r-1);
+  color: var(--t-off);
   background: transparent;
-  font: 16px var(--sans);
+  font: 15px / 1 var(--sans);
   cursor: grab;
   touch-action: none;
 }
 
 .track-order-handle:hover,
 .track-order-handle:focus-visible {
-  color: var(--accent);
-  outline: 1px solid var(--accent);
+  color: var(--t3);
 }
 
 .track-order-handle:active { cursor: grabbing; }
 .track-row.is-dragging > * { opacity: 0.45; }
 .track-row.is-drop-target > * { box-shadow: inset 0 2px 0 var(--accent); }
-.track-row.is-drop-target .track-row-head { background: var(--surface); }
+.track-row.is-drop-target .track-row-head { background: var(--s2); }
 
 .track-reorder-announcement {
   position: absolute;
@@ -139,26 +172,34 @@
   min-width: 0;
   width: 100%;
   padding: 1px 4px;
-  font: 600 12px var(--mono);
-  letter-spacing: 0.05em;
-  color: var(--ink);
-  background: var(--well);
+  font: 600 var(--fs-title) var(--sans);
+  color: var(--t1);
+  background: var(--s0);
   border: 1px solid var(--accent-border);
-  border-radius: 4px;
+  border-radius: var(--r-2);
   outline: none;
 }
 
 /* ---------- Signs of life: every hit lights the row dot and the cell that plays ---------- */
 
 .track-row-dot {
-  box-shadow: 0 0 calc(var(--pulse, 0) * 9px) var(--role, transparent);
-  transform: scale(calc(1 + var(--pulse, 0) * 0.45));
+  box-shadow: 0 0 0 calc(var(--pulse, 0) * 3px) color-mix(in srgb, var(--role, transparent) 35%, transparent);
+  transform: scale(calc(1 + var(--pulse, 0) * 0.3));
 }
 
+/* The clip under the playhead: the stronger role fill and a 1px role outline, no glow. */
 .track-cell.on.playing .track-cell-toggle {
-  border-color: var(--role-ink, var(--ink));
-  box-shadow: 0 0 calc(var(--pulse, 0) * 12px) var(--role, transparent);
-  filter: brightness(calc(1 + var(--pulse, 0) * 0.4));
+  background: var(--role-fill-playing, var(--role-fill, var(--s3)));
+  box-shadow:
+    inset 3px 0 0 var(--role, var(--t2)),
+    inset 0 0 0 1px var(--role, var(--t2));
+}
+
+/* A muted sound's clips: a faint tint, softer text and a dimmer edge. */
+.track-cell.on.muted .track-cell-toggle {
+  background: color-mix(in srgb, var(--role, var(--t2)) 12%, var(--s1));
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--role, var(--t2)) 40%, var(--s1));
+  color: var(--t2);
 }
 
 /* ---------- Empty song ---------- */
@@ -167,7 +208,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  color: var(--ink-2);
+  color: var(--t2);
 }
 
 .tracks-empty-arrow {
@@ -187,11 +228,6 @@
     transform: none;
     box-shadow: none;
     opacity: calc(0.7 + var(--pulse, 0) * 0.3);
-  }
-
-  .track-cell.on.playing .track-cell-toggle {
-    box-shadow: none;
-    filter: none;
   }
 
   .tracks-empty-arrow {

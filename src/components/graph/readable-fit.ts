@@ -3,13 +3,13 @@ import { useReactFlow, useStoreApi, type Rect, type Viewport } from '@xyflow/rea
 import type { StudioFlowEdge, StudioFlowNode } from './flow-types';
 
 /**
- * The automatic framing never zooms out past this. Every starter set (master card included) fits
- * a 1280x800 window above it, so opening SOUND shows the whole rack with no wire running off
- * screen. A bigger set (or a narrow SPLIT pane) is framed from its top-left corner and the rest is
- * a pan or a scroll away. Pinch or Ctrl+scroll can still zoom out further by hand (down to the
- * canvas minimum).
+ * The automatic framing never zooms out past this: at 0.9 a card's 12px body text shows at about
+ * 11px and its 11px labels at about 10px, the smallest the type scale allows. A set that does not
+ * fit whole at this size fills the width instead and is framed from its top (master card on the
+ * right included when the width allows); the rest is a scroll or a pan away. Pinch or Ctrl+scroll
+ * can still zoom out further by hand (down to the canvas minimum).
  */
-export const READABLE_FIT_ZOOM = 0.45;
+export const READABLE_FIT_ZOOM = 0.9;
 export const FIT_MAX_ZOOM = 1;
 
 export interface FitPadding {
@@ -39,10 +39,10 @@ function axisOffset(start: number, length: number, zoom: number, padStart: numbe
 }
 
 /**
- * Where to put the viewport so every card shows, but never smaller than `minZoom`. When the set
- * does not fit at that zoom, its top-left corner is framed instead of its middle, so the first
- * sounds are on screen and the rest continues to the right and below. Null when there is nothing
- * to frame or no room to frame it in.
+ * Where to put the viewport so every card shows, but never smaller than `minZoom`. When the whole
+ * set does not fit at that zoom, the cards fill the width instead (still never below `minZoom`)
+ * and an axis that overflows starts at its edge, so the first sounds are on screen and the rest
+ * continues below or to the right. Null when there is nothing to frame or no room to frame it in.
  */
 export function readableViewport(
   bounds: Rect,
@@ -54,7 +54,9 @@ export function readableViewport(
   const roomX = size.width - padding.x * 2;
   const roomY = size.height - padding.top - padding.bottom;
   if (bounds.width <= 0 || bounds.height <= 0 || roomX <= 0 || roomY <= 0) return null;
-  const fitZoom = Math.min(roomX / bounds.width, roomY / bounds.height);
+  const widthZoom = roomX / bounds.width;
+  const wholeZoom = Math.min(widthZoom, roomY / bounds.height);
+  const fitZoom = wholeZoom >= minZoom ? wholeZoom : widthZoom;
   const zoom = Math.min(maxZoom, Math.max(minZoom, fitZoom));
   return {
     x: axisOffset(bounds.x, bounds.width, zoom, padding.x, roomX),

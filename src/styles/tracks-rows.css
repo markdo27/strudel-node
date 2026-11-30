@@ -1,0 +1,438 @@
+/* TRACKS grid body: sound row heads, clips, the version menu, the ghost row, the filler and the
+   playhead. Imported at the top of tracks.css; the live states (fader, meter, playing) are in
+   tracks-live.css. Phrase lines: one hairline every 4 bars, sized from the column's --bars. */
+
+/* ---------- Sound row head ---------- */
+
+/* Two lines beside the grip: dot + name on top, the fader with its meter and dB below and M/S
+   at the end of that line. The name owns the whole first line so starter names never wrap or
+   end in a mid-word ellipsis (decisions #10), and the two lines fit in --row-h (48px). */
+.track-row-head {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-content: center;
+  column-gap: 6px;
+  row-gap: 2px;
+  min-height: var(--row-h);
+  padding: 3px var(--sp-2);
+  background: var(--s1);
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.track-row-head .track-order-handle {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+.track-row-head .track-row-name {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.track-row-head .track-row-tools {
+  grid-column: 3;
+  grid-row: 1;
+  align-self: start;
+}
+
+.track-row-head .level-fader {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.track-row-head:has(.level-fader) .track-row-name {
+  grid-column: 2 / 4;
+}
+
+.track-row-head:has(.level-fader) .track-row-tools {
+  grid-row: 2;
+  align-self: center;
+}
+
+/* FX rows have no fader: the name and the FX tag sit in the middle of the row. */
+.track-row-head:not(:has(.level-fader)) .track-row-name {
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+.track-row-head .track-tag {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+/* SPLIT pane: layout.css pins the name to the middle column, stacks M/S over both lines and
+   indents the fader; keep them as above. */
+.tracks-screen.is-compact .track-row-head:has(.level-fader) .track-row-name {
+  grid-column: 2 / 4;
+}
+
+.tracks-screen.is-compact .track-row-head:has(.level-fader) .track-row-tools {
+  grid-row: 2;
+  align-self: center;
+}
+
+.tracks-screen.is-compact .track-row-head .level-fader {
+  grid-column: 2;
+  padding-left: 0;
+}
+
+.tracks-screen.is-compact .track-row > .track-row-head {
+  background: var(--s1);
+}
+
+.track-row-name {
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: 2px 0;
+  border: 0;
+  border-radius: var(--r-1);
+  background: transparent;
+  color: var(--t1);
+  font: 500 var(--fs-body) / 1.25 var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.track-row-name:hover .track-row-label {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Long names wrap at a word instead of losing their end to an ellipsis. */
+.track-row-label {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: normal;
+}
+
+.track-row-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 3.5px;
+  border-radius: var(--r-pill);
+  background: var(--role, var(--t2));
+}
+
+.track-row-head.role-fx .track-row-dot {
+  border-radius: var(--r-1);
+}
+
+/* A muted sound's name steps down the text ramp. */
+.track-row-head:has(.track-row-tools > .track-icon:first-child.on) .track-row-label {
+  color: var(--t3);
+}
+
+.track-row-tools {
+  display: flex;
+  gap: 2px;
+}
+
+.track-icon {
+  flex: none;
+  min-width: var(--h-ctl-sm);
+  height: var(--h-ctl-sm);
+  padding: 0 4px;
+  font: 600 var(--fs-label) / 1 var(--mono);
+  color: var(--t3);
+  background: transparent;
+  border: 0;
+  border-radius: var(--r-2);
+  cursor: pointer;
+}
+
+.track-icon:hover:not(:disabled) {
+  color: var(--t1);
+  background: var(--s3);
+}
+
+.track-icon:disabled {
+  color: var(--t-off);
+  cursor: default;
+}
+
+.track-icon.on,
+.track-icon.on:hover:not(:disabled) {
+  color: var(--accent-on);
+  background: var(--accent);
+}
+
+/* M is the first of the two: lit in amber, S in the app yellow. */
+.track-row-tools > .track-icon:first-child.on,
+.track-row-tools > .track-icon:first-child.on:hover:not(:disabled) {
+  color: var(--s0);
+  background: var(--warn);
+}
+
+.track-tag {
+  font: 600 var(--fs-micro) var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--t3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-1);
+  padding: 1px 4px;
+}
+
+/* ---------- Clip cells ---------- */
+
+.track-cell,
+.track-ghost-cell,
+.tracks-filler {
+  background-image: repeating-linear-gradient(to right, var(--hairline) 0 1px, transparent 1px 100%);
+  background-size: calc(400% / var(--bars, 4)) 100%;
+  background-repeat: repeat-x;
+}
+
+.track-cell {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: var(--row-h);
+  padding: var(--sp-1) 2px;
+  border-left: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* The selected part: its column steps up one surface. */
+.track-cell.focus {
+  background-color: var(--s1);
+}
+
+.track-cell-toggle {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 6px 5px 9px;
+  border: 0;
+  border-radius: var(--r-2);
+  background: transparent;
+  color: var(--t1);
+  /* useFittingLabel measures this font to pick the FX label that fits. */
+  font: 500 var(--fs-body) / 1.2 var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.track-cell-toggle:focus-visible {
+  outline-offset: 0;
+}
+
+/* Empty cell: a dashed box and a + on hover, so the whole cell reads as "click to add". */
+.track-cell:not(.on) .track-cell-toggle:hover::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px dashed var(--line-strong);
+  border-radius: inherit;
+}
+
+.track-cell:not(.on) .track-cell-toggle:hover::after {
+  content: '+';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 400 14px / 1 var(--mono);
+  color: var(--t3);
+}
+
+/* A lit clip: the role tint with a 3px role-colour edge, so a row reads as one instrument. */
+.track-cell.on .track-cell-toggle {
+  background: var(--role-fill, var(--s3));
+  box-shadow: inset 3px 0 0 var(--role, var(--t2));
+}
+
+.track-cell.on .track-cell-toggle:hover {
+  box-shadow:
+    inset 3px 0 0 var(--role, var(--t2)),
+    inset 0 0 0 1px color-mix(in srgb, var(--role, var(--t2)) 55%, transparent);
+}
+
+/* The FX name on a clip: plain text, the size that fits is picked in clip-fit.ts. */
+.track-cell-version {
+  min-width: 0;
+  white-space: nowrap;
+  color: inherit;
+}
+
+/* ▾ opens the version menu. It floats over the clip's top-right corner and shows on hover or focus. */
+.track-cell-more {
+  position: absolute;
+  top: calc(var(--sp-1) + 3px);
+  right: 5px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-2);
+  background: color-mix(in srgb, var(--s0) 55%, transparent);
+  color: var(--t2);
+  font: var(--fs-label) / 1 var(--sans);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--d-fast) ease;
+}
+
+.track-cell-more:hover {
+  color: var(--t1);
+}
+
+.track-cell:hover .track-cell-more,
+.track-cell:focus-within .track-cell-more,
+.track-cell.open .track-cell-more {
+  opacity: 1;
+}
+
+/* ---------- Version menu ---------- */
+
+.track-menu {
+  position: absolute;
+  top: calc(100% - 4px);
+  left: 4px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 200px;
+  padding: 6px;
+  background: var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-4);
+  box-shadow: var(--e-2);
+}
+
+.track-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--h-ctl);
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-2);
+  background: transparent;
+  color: var(--t1);
+  font: 500 var(--fs-body) var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.track-menu-item:hover {
+  background: var(--s3);
+}
+
+.track-menu-check {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-1);
+}
+
+.track-menu-item[aria-checked='true'] .track-menu-check {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.track-menu-name {
+  flex: 1;
+}
+
+.track-menu-shared {
+  font-size: var(--fs-label);
+  color: var(--t3);
+}
+
+.track-menu-done {
+  align-self: flex-end;
+  margin-top: var(--sp-1);
+  height: var(--h-ctl-sm);
+  padding: 0 var(--sp-2);
+}
+
+/* ---------- Ghost row, filler ---------- */
+
+.track-ghost-row {
+  display: contents;
+}
+
+.track-ghost-head,
+.tracks-filler-head {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: var(--s1);
+  border-right: 1px solid var(--line);
+}
+
+.track-ghost-head {
+  display: flex;
+  align-items: center;
+  min-height: var(--row-h);
+  padding: 0 var(--sp-2);
+  border-top: 1px dashed var(--hairline);
+}
+
+.track-ghost-add {
+  height: var(--h-ctl);
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-2);
+  background: transparent;
+  color: var(--t3);
+  font: 500 var(--fs-body) / 1 var(--sans);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--d-fast) ease, color var(--d-fast) ease;
+}
+
+.track-ghost-add:hover {
+  color: var(--t1);
+  background: var(--s3);
+}
+
+.track-ghost-cell {
+  border-left: 1px solid var(--hairline);
+  border-top: 1px dashed var(--hairline);
+}
+
+.tracks-filler {
+  border-left: 1px solid var(--hairline);
+}
+
+/* ---------- Playhead ---------- */
+
+/* Absolutely placed in its column, so it never takes a grid cell and shifts the cells after it. */
+.track-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  grid-row: auto;
+  pointer-events: none;
+  /* Under the sticky part headers and sound names, over the clips. */
+  z-index: 1;
+}
+
+.track-playhead-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--accent);
+}

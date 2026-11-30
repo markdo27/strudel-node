@@ -89,12 +89,13 @@ test('the playhead stays inside the part that is playing', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'STOP', exact: true })).toBeVisible();
 
   const playhead = page.locator('.track-playhead');
-  for (const stage of ['MAIN', 'BUILD', 'BREAK']) {
+  // Launch buttons keep the stored name; headers and the clock show the display name (decisions #6).
+  for (const [stage, shown] of [['MAIN', 'Main'], ['BUILD', 'Build'], ['BREAK', 'Break']]) {
     const launch = page.getByRole('button', { name: `Launch ${stage}`, exact: true });
     await launch.click();
-    await expect.poll(() => page.locator('.clock').textContent(), { timeout: 20_000 }).toContain(stage);
+    await expect.poll(() => page.locator('.clock').textContent(), { timeout: 20_000 }).toContain(shown);
     await expect(playhead).toBeVisible();
-    const header = page.locator('.track-stage', { has: page.locator('.track-stage-name', { hasText: new RegExp(`^${stage}$`) }) });
+    const header = stageHeader(page, shown);
     await expect.poll(async () => {
       const head = await header.boundingBox();
       const box = await playhead.boundingBox();
@@ -111,7 +112,7 @@ test('the playhead stays inside the part that is playing', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-/** The header of one part, matched by its exact name (BUILD, not BUILD 2). */
+/** The header of one part, matched by its exact shown name (Build, not Build 2). */
 const stageHeader = (page: Page, stage: string) =>
   page.locator('.track-stage', { has: page.locator('.track-stage-name', { hasText: new RegExp(`^${stage}$`) }) });
 
@@ -120,7 +121,7 @@ test('a short 8-bar part launches from its header, even with the mouse over it',
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await expect(page.locator('.tracks-grid')).toBeVisible();
-  const header = stageHeader(page, 'BUILD');
+  const header = stageHeader(page, 'Build');
   const bars = header.locator('select.track-bars');
   await expect(bars).toHaveValue('8');
 
@@ -138,7 +139,7 @@ test('a short 8-bar part launches from its header, even with the mouse over it',
   expect(box.width).toBeGreaterThanOrEqual(36);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(header).toHaveClass(/\bfocus\b/);
-  await expect(page.locator('.clock')).toContainText('BUILD');
+  await expect(page.locator('.clock')).toContainText('Build');
 
   // The bars select next to it still opens and takes a value.
   await expect(bars).toBeVisible();
@@ -160,7 +161,7 @@ test('a short 8-bar part launches from its header, even with the mouse over it',
   await expect(page.getByRole('menu')).toHaveCount(0);
   const moved = await order();
   expect(moved).not.toEqual(before);
-  expect(moved.indexOf('BUILD')).toBe(before.indexOf('BUILD') + 1);
+  expect(moved.indexOf('Build')).toBe(before.indexOf('Build') + 1);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect.poll(order).toEqual(before);
   expect(errors).toEqual([]);

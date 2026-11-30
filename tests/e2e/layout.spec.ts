@@ -237,12 +237,22 @@ async function cardsInside(page: Page, area: { x: number; y: number; width: numb
       return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
     }),
   );
+  // Readable framing fills the width and starts at the top; taller sets continue below the fold.
   return (
     boxes.length > 0 &&
-    boxes.every(
-      (box) => box.left >= area.x - 1 && box.top >= area.y - 1 && box.right <= area.x + area.width + 1 && box.bottom <= area.y + area.height + 1,
-    )
+    boxes.every((box) => box.left >= area.x - 1 && box.right <= area.x + area.width + 1) &&
+    Math.min(...boxes.map((box) => box.top)) >= area.y - 1
   );
+}
+
+/** Card text stays at about 10-11px on screen when the canvas frames itself (READABLE_FIT_ZOOM). */
+const READABLE_ZOOM = 0.89;
+
+/** True when the element is fully inside the window. */
+async function isInView(target: ReturnType<Page['locator']>): Promise<boolean> {
+  const box = await target.boundingBox();
+  const size = target.page().viewportSize();
+  return !!box && !!size && box.y >= 0 && box.y + box.height <= size.height && box.x >= 0 && box.x + box.width <= size.width;
 }
 
 /** The zoom React Flow applied to the cards, read from the viewport transform. */
@@ -250,18 +260,21 @@ async function canvasZoom(page: Page): Promise<number> {
   return page.locator('.react-flow__viewport').evaluate((element) => new DOMMatrix(getComputedStyle(element).transform).a);
 }
 
-test('SOUND fits every card, master included, and the credit line covers nothing', async ({ page }) => {
+test('SOUND frames the cards at a readable size, master a scroll away, and the credit line covers nothing', async ({ page }) => {
   const errors = captureErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await tab(page, 'SOUND').click();
   await expect(page.locator('.react-flow__node-sound').first()).toBeVisible();
-  await expect.poll(() => canvasZoom(page)).toBeGreaterThanOrEqual(0.45);
+  await expect.poll(() => canvasZoom(page)).toBeGreaterThanOrEqual(READABLE_ZOOM);
   const flow = page.locator('.react-flow');
   const area = await flow.boundingBox();
   if (!area) throw new Error('canvas is not on screen');
-  await expect(page.locator('.react-flow__node .master-card')).toBeInViewport({ ratio: 0.99 });
   await expect.poll(() => cardsInside(page, area)).toBe(true);
+  const master = page.locator('.react-flow__node .master-card');
+  await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
+  for (let step = 0; step < 4 && !(await isInView(master)); step += 1) await page.mouse.wheel(0, 300);
+  await expect(master).toBeInViewport({ ratio: 0.99 });
 
   // Fit frames everything again after a pan; zooming out by hand still goes further.
   await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
@@ -269,7 +282,7 @@ test('SOUND fits every card, master included, and the credit line covers nothing
   await page.getByRole('button', { name: 'Fit', exact: true }).click();
   await expect.poll(() => cardsInside(page, area)).toBe(true);
   const fitted = await canvasZoom(page);
-  expect(fitted).toBeGreaterThanOrEqual(0.45);
+  expect(fitted).toBeGreaterThanOrEqual(READABLE_ZOOM);
   await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
   await page.keyboard.down('Control');
   for (let step = 0; step < 6; step += 1) await page.mouse.wheel(0, 400);

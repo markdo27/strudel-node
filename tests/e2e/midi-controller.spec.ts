@@ -101,7 +101,7 @@ test('MIDI learn controls the chosen track, survives panel close and reload, and
   await send(page, [0x90, 40, 100]);
   await send(page, [0x90, 40, 0]);
   await send(page, [0x90, 40, 100]);
-  await expect(page.locator('.clock')).toContainText('BUILD');
+  await expect(page.locator('.clock')).toContainText('Build');
 
   await page.evaluate(() => (window as unknown as { plugMidi: (value: boolean) => void }).plugMidi(false));
   await expect(panel).toContainText('No MIDI inputs connected');

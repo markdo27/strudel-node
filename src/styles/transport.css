@@ -76,7 +76,8 @@
 
 .transport {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  /* Centre stays centred while the sides have room; a side never shrinks below its content. */
+  grid-template-columns: minmax(max-content, 1fr) max-content minmax(max-content, 1fr);
   align-items: center;
   column-gap: 16px;
   height: var(--topbar-h);
@@ -96,6 +97,10 @@
 
 .zone-center {
   justify-content: center;
+}
+
+.zone-right {
+  justify-content: flex-end;
 }
 
 .zone-sep {
@@ -148,7 +153,6 @@
 }
 
 .transport .view-tab {
-  min-width: 64px;
   height: 24px;
   padding: 0 10px;
   border: 0;
@@ -184,6 +188,10 @@
   font-weight: 600;
   letter-spacing: 0.06em;
   overflow: hidden;
+}
+
+.play-btn.active {
+  box-shadow: none;
 }
 
 .play-glyph {
@@ -257,7 +265,7 @@
 
 .mode-option {
   height: 24px;
-  padding: 0 10px;
+  padding: 0 9px;
   border: none;
   border-radius: var(--r-1);
   background: transparent;
@@ -287,14 +295,26 @@
   display: flex;
   align-items: center;
   flex: none;
-  gap: 4px;
+  gap: 2px;
   height: var(--h-ctl);
   color: var(--t1);
 }
 
+/* Tempo and key each sit in one well, their label inside it: no loose captions between controls. */
+.readout.bpm,
+.readout.key {
+  padding: 0 2px;
+  border-radius: var(--r-2);
+  background: var(--s0);
+}
+
+.readout.key {
+  padding-left: 8px;
+}
+
 .readout .unit {
   color: var(--t3);
-  font: 500 var(--fs-micro) var(--mono);
+  font: 500 var(--fs-micro) / 1 var(--mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -304,17 +324,23 @@
   text-align: right;
 }
 
-.bpm .unit {
-  margin-left: 2px;
+/* Visual order: - 134 BPM +. The unit is not focusable, so tab order is unchanged. */
+.bpm .step-btn:first-child { order: 0; }
+.bpm .bpm-input { order: 1; }
+.bpm .unit { order: 2; margin: 0 4px 0 0; }
+.bpm .step-btn:last-of-type { order: 3; }
+
+.key .unit {
+  margin-right: 2px;
 }
 
 .bpm-input {
-  width: 44px;
-  height: var(--h-ctl);
+  width: 40px;
+  height: 24px;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: var(--r-2);
-  background: var(--s0);
+  border-radius: var(--r-1);
+  background: transparent;
   color: var(--t1);
   font: 600 var(--fs-value) var(--mono);
   font-variant-numeric: tabular-nums;
@@ -331,10 +357,10 @@
 
 .step-btn {
   width: 20px;
-  height: var(--h-ctl);
+  height: 24px;
   padding: 0;
   border: none;
-  border-radius: var(--r-2);
+  border-radius: var(--r-1);
   background: transparent;
   color: var(--t2);
   font: 500 var(--fs-body) / 1 var(--mono);
@@ -364,6 +390,14 @@
   border-color: var(--line);
 }
 
+.readout.key select {
+  height: 24px;
+  padding: 0 18px 0 6px;
+  border-radius: var(--r-1);
+  background-color: transparent;
+  background-position: right 6px center;
+}
+
 .readout select option {
   background: var(--s2);
   color: var(--t1);
@@ -382,9 +416,9 @@
   align-items: flex-start;
   justify-content: center;
   gap: 1px;
-  width: 132px;
-  height: 36px;
-  padding: 0 10px;
+  width: 110px;
+  height: var(--h-ctl);
+  padding: 0 8px;
   border-radius: var(--r-2);
   background: var(--lcd);
   box-shadow: inset 0 0 0 1px var(--hairline);
@@ -394,9 +428,9 @@
 }
 
 .clock-pos {
-  font-size: var(--fs-value);
+  font-size: var(--fs-title);
   font-weight: 600;
-  line-height: 16px;
+  line-height: 14px;
   letter-spacing: 0.04em;
   color: var(--accent);
 }
@@ -404,7 +438,7 @@
 .clock-long {
   max-width: 100%;
   font-size: var(--fs-micro);
-  line-height: 12px;
+  line-height: 11px;
   letter-spacing: 0.06em;
   color: var(--t2);
   overflow: hidden;
@@ -415,8 +449,8 @@
 
 .swing-btn {
   flex: none;
-  min-width: 64px;
-  padding: 0 8px;
+  width: 56px;
+  padding: 0 6px;
   background: var(--s0);
   color: var(--t1);
   font: 500 var(--fs-body) var(--mono);
@@ -463,11 +497,10 @@
   height: var(--h-ctl);
 }
 
+
+/* The L / R captions are too small to read at bar height; the two rows and the title say it. */
 .meter-labels {
-  display: grid;
-  gap: 0;
-  font: 500 var(--fs-micro) / 6px var(--mono);
-  color: var(--t3);
+  display: none;
 }
 
 .meter-rows {
@@ -635,12 +668,13 @@
   outline-offset: -2px;
 }
 
+/* Only the current starter shows a dot; the others keep the column so names stay aligned. */
 .set-menu-check {
   flex: none;
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  border: 1px solid var(--line-strong);
+  border: 1px solid transparent;
 }
 
 .set-menu-rig[aria-checked='true'] .set-menu-check {
@@ -650,13 +684,15 @@
 
 /* ---------- About dialog ---------- */
 
-.about-modal {
-  width: min(420px, calc(100vw - 32px));
+/* export.css loads later and sets the export width; the class pair keeps About narrow. */
+.export-modal.about-modal {
+  width: min(440px, calc(100vw - 32px));
 }
 
 .about-body {
   display: grid;
-  gap: 12px;
+  gap: var(--sp-3);
+  padding: 18px 22px 22px;
 }
 
 .about-text {
@@ -667,7 +703,9 @@
 }
 
 .about-head {
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--hairline);
   font: 500 var(--fs-label) var(--sans);
   color: var(--t3);
 }
@@ -709,7 +747,8 @@
   }
 }
 
-@media (max-width: 1300px) {
+/* Below the width the full bar needs (about 1420px): hide the in-well units, tighten widths. */
+@media (max-width: 1420px) {
   .transport {
     padding: 0 10px;
     column-gap: 10px;
@@ -718,28 +757,31 @@
     margin: 0 2px;
   }
   .transport .view-tab {
-    min-width: 0;
-    padding: 0 9px;
+    padding: 0 8px;
   }
-  .readout .unit,
-  .meter-labels {
+  .readout .unit {
     display: none;
   }
   .clock.lcd {
-    width: 118px;
+    width: 100px;
+  }
+  .mode-option {
     padding: 0 8px;
   }
+  .play-btn {
+    min-width: 72px;
+  }
+  .readout.key {
+    padding-left: 2px;
+  }
   .meter-row {
-    width: 56px;
+    width: 48px;
   }
   .meter-fill {
-    background-size: 56px 100%;
+    background-size: 48px 100%;
   }
   .set-menu-btn {
     max-width: 150px;
-  }
-  .swing-btn {
-    min-width: 58px;
   }
   .btn {
     padding: 0 8px;

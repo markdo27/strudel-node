@@ -1,4 +1,6 @@
-/* The two screens: TRACKS (song grid) and the tabs that switch to SOUND (card canvas). */
+/* The two screens: TRACKS (song grid) and the tabs that switch to SOUND (card canvas).
+   The grid body (rows, clips, menus, ghost row, playhead) lives in tracks-rows.css. */
+@import './tracks-rows.css';
 
 /* ---------- Screen tabs in the top bar ---------- */
 
@@ -28,50 +30,138 @@
 
 .view-tab.on {
   background: var(--accent);
-  color: #0a0a0b;
+  color: var(--accent-on);
 }
 
 /* ---------- TRACKS screen ---------- */
 
+/* Grid sizes read by tracks-grid.ts: name column, narrowest part column, row height. */
 .tracks-screen {
+  --name-col: 248px;
+  --part-min: 96px;
+  --row-h: 48px;
+  --ruler-h: 20px;
+  --stage-pad-x: var(--sp-2);
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
-  background: var(--canvas);
+  background: var(--s0);
 }
 
 .tracks-toolbar {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 14px;
-  min-height: 49px;
-  padding: 6px 16px;
-  border-bottom: 1px solid var(--line);
+  gap: var(--sp-4);
+  min-height: var(--h-toolbar);
+  padding: 0 var(--sp-4);
+  background: var(--s1);
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* Song 96 bars · 2:52 at 134 BPM */
+.tracks-song {
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  white-space: nowrap;
+  font: 500 var(--fs-body) var(--sans);
+  color: var(--t3);
+}
+
+.tracks-song-word {
+  font: 600 var(--fs-title) var(--sans);
+  color: var(--t1);
 }
 
 .tracks-total {
-  font: 600 10px var(--mono);
-  letter-spacing: 0.08em;
-  color: var(--accent);
-  white-space: nowrap;
+  font: 500 var(--fs-body) var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--t2);
+}
+
+.tracks-song-dot {
+  align-self: center;
+  width: 3px;
+  height: 3px;
+  border-radius: var(--r-pill);
+  background: var(--t3);
+}
+
+.tracks-song-time {
+  font-variant-numeric: tabular-nums;
+  color: var(--t2);
 }
 
 .tracks-hint {
   flex: 1;
   min-width: 0;
-  font-size: 12px;
-  color: var(--ink-3);
+  font-size: var(--fs-body);
+  color: var(--t3);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* "+ Part" and its little form sit right after the song summary, next to the headers they add to. */
+.tracks-toolbar .add-stage-open {
+  color: var(--t2);
+  border-color: var(--line);
+}
+
+.tracks-toolbar .add-stage-open:hover {
+  border-color: var(--line-strong);
+}
+
+.tracks-toolbar .add-stage {
+  padding: 0;
+  gap: var(--sp-2);
+  background: transparent;
+  border: 0;
+}
+
+.tracks-toolbar .add-stage .field {
+  height: var(--h-ctl);
+  padding: 0 var(--sp-2);
+  font: 500 var(--fs-body) var(--sans);
+}
+
+/* ---------- Scroll area ---------- */
+
+.tracks-scroll-frame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A 24px fade on the right edge when columns run past it, so the cut reads as "scroll for more". */
+.tracks-scroll-frame::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: var(--scrollbar-w, 0px);
+  bottom: var(--scrollbar-h, 0px);
+  width: var(--sp-6);
+  background: linear-gradient(to right, transparent, var(--s0));
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--d-base) ease;
+  z-index: 7;
+}
+
+.tracks-scroll-frame[data-more-right]::after {
+  opacity: 1;
 }
 
 .tracks-scroll {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 0 16px 32px;
+  padding: 0 var(--sp-4) 0 0;
 }
 
 .tracks-grid {
@@ -83,42 +173,76 @@
   width: 100%;
 }
 
+/* The filler row (1fr) reaches the bottom of the screen, so the columns never stop in mid-air. */
+.tracks-grid.has-rows {
+  min-height: 100%;
+}
+
 .track-row {
   display: contents;
 }
+
+/* ---------- Corner and part headers ---------- */
 
 .track-corner,
 .track-stage {
   position: sticky;
   top: 0;
-  z-index: 2;
-  background: var(--canvas);
-  border-bottom: 1px solid var(--line-strong);
+  background: var(--s1);
+  border-bottom: 1px solid var(--line);
 }
 
 .track-corner {
   left: 0;
-  z-index: 3;
+  z-index: 5;
   display: flex;
   align-items: flex-end;
-  padding: 0 10px 10px 0;
-  font: 600 10px var(--mono);
-  letter-spacing: 0.1em;
-  color: var(--ink-3);
+  padding: 0 var(--sp-2) calc(var(--ruler-h) + 4px) var(--sp-2);
+  font: 600 var(--fs-micro) var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--t3);
 }
 
 .track-stage {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 8px 8px;
-  border-left: 1px solid var(--line);
+  z-index: 4;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'top top'
+    'bars energy'
+    'ruler ruler';
+  align-items: center;
+  column-gap: var(--sp-2);
+  row-gap: var(--sp-1);
+  min-width: 0;
+  padding: 6px var(--stage-pad-x) 0;
+  border-left: 1px solid var(--hairline);
   cursor: grab;
+  transition: background var(--d-fast) ease;
+}
+
+.track-stage:hover {
+  background: var(--s2);
 }
 
 .track-stage.focus {
-  background: linear-gradient(rgba(255, 210, 31, 0.045), rgba(255, 210, 31, 0.045)), var(--canvas);
+  background: var(--s2);
   box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.track-stage-top {
+  grid-area: top;
+}
+
+.track-stage-controls {
+  grid-area: bars;
+}
+
+.track-stage > .energy {
+  grid-area: energy;
+  min-width: 0;
+  margin: 0;
 }
 
 .track-stage-top,
@@ -126,27 +250,28 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   min-width: 0;
+  min-height: var(--h-ctl-sm);
 }
 
 /* One small menu button (duplicate, move, remove) over the header's right end, shown on hover,
-   keyboard focus or while its menu is open. It is the only tool there, so even an 8-bar column keeps
-   most of its width for the launch button. */
+   keyboard focus or while its menu is open. */
 .track-stage-tools {
   position: absolute;
   top: 50%;
   right: 0;
   display: flex;
-  padding-left: 4px;
+  padding-left: var(--sp-1);
   transform: translateY(-50%);
-  background: var(--canvas);
+  background: var(--s1);
   opacity: 0;
   pointer-events: none;
 }
 
+.track-stage:hover .track-stage-tools,
 .track-stage.focus .track-stage-tools {
-  background: transparent;
+  background: var(--s2);
 }
 
 .track-stage:hover .track-stage-tools,
@@ -164,21 +289,22 @@
 }
 
 .track-stage-tools .track-stage-more {
-  min-width: 22px;
-  height: 20px;
+  min-width: var(--h-ctl-sm);
+  height: var(--h-ctl-sm);
   padding: 0 3px;
-  font-size: 12px;
+  font-size: var(--fs-body);
   line-height: 1;
+  background: var(--s3);
 }
 
 .track-stage-tools .track-stage-more[aria-expanded='true'] {
-  color: var(--ink);
-  border-color: var(--ink-2);
+  color: var(--t1);
+  background: var(--s4);
 }
 
 /* An open header stays over its neighbours. */
 .track-stage.menu-open {
-  z-index: 4;
+  z-index: 6;
 }
 
 .part-menu {
@@ -187,7 +313,7 @@
 }
 
 .part-menu .track-menu-item:disabled {
-  opacity: 0.35;
+  color: var(--t-off);
   cursor: default;
 }
 
@@ -198,14 +324,8 @@
 .part-menu-icon {
   flex: none;
   width: 14px;
-  color: var(--ink-3);
+  color: var(--t3);
   text-align: center;
-}
-
-.track-stage-tools .track-icon {
-  min-width: 20px;
-  height: 20px;
-  padding: 0 4px;
 }
 
 .track-stage-launch {
@@ -217,335 +337,170 @@
   gap: 6px;
   padding: 2px 0;
   border: 0;
+  border-radius: var(--r-1);
   background: transparent;
-  color: var(--ink);
-  font: 600 12px var(--mono);
-  letter-spacing: 0.05em;
+  color: var(--t1);
+  font: 600 var(--fs-title) var(--sans);
   text-align: left;
   cursor: pointer;
 }
 
 .track-stage-num {
-  font-size: 9px;
-  color: var(--ink-3);
+  flex: none;
+  font: 500 var(--fs-micro) var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--t3);
 }
 
+/* Part names are short words ("Intro", "Drop 2"): clip at the column edge, never mid-word dots. */
 .track-stage-name {
+  min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.track-stage.focus .track-stage-launch {
+.track-stage.focus .track-stage-launch,
+.track-stage.focus .track-stage-num {
   color: var(--accent);
 }
 
 .track-stage-launch:hover .track-stage-name {
   text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .track-bars {
   flex: none;
   min-width: 0;
-  padding: 3px 4px;
-  font: 10px var(--mono);
-  color: var(--ink-2);
-  background: var(--surface-2);
-  border: 1px solid var(--line-strong);
-  border-radius: 4px;
+  height: var(--h-ctl-sm);
+  padding: 0 2px;
+  font: 500 var(--fs-body) var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--t2);
+  background: transparent;
+  border: 0;
+  border-radius: var(--r-1);
+  cursor: pointer;
+}
+
+.track-bars:hover {
+  background: var(--s3);
+  color: var(--t1);
+}
+
+.track-bars option {
+  background: var(--s2);
+  color: var(--t1);
 }
 
 .track-bars-unit {
-  font: 600 9px var(--mono);
+  font: 600 var(--fs-micro) var(--mono);
   letter-spacing: 0.08em;
-  color: var(--ink-3);
-}
-
-.track-stage .energy {
-  margin-bottom: 0;
+  color: var(--t3);
 }
 
 .track-stage.focus .eseg.on {
   background: var(--accent);
 }
 
-.track-icon {
-  flex: none;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 5px;
-  font: 600 10px var(--mono);
-  color: var(--ink-2);
-  background: transparent;
-  border: 1px solid var(--line-strong);
-  border-radius: 4px;
-  cursor: pointer;
-}
+/* ---------- Bar ruler under each part header ---------- */
 
-.track-icon:hover:not(:disabled) {
-  color: var(--ink);
-  border-color: var(--ink-2);
-}
-
-.track-icon:disabled {
-  opacity: 0.3;
-  cursor: default;
-}
-
-.track-icon.on {
-  color: #0a0a0b;
-  background: var(--accent);
-  border-color: var(--accent);
-}
-
-/* ---------- Rows ---------- */
-
-.track-row-head {
-  position: sticky;
-  left: 0;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 46px;
-  padding: 0 10px 0 0;
-  background: var(--canvas);
-  border-bottom: 1px solid var(--line);
-}
-
-.track-row-name {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  font: 12px var(--sans);
-  text-align: left;
-  cursor: pointer;
-}
-
-.track-row-name:hover .track-row-label {
-  color: var(--accent);
-}
-
-.track-row-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.track-row-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--role, var(--ink-2));
-}
-
-.track-row-head.role-fx .track-row-dot {
-  border-radius: 2px;
-}
-
-.track-row-tools {
-  display: flex;
-  gap: 3px;
-}
-
-.track-tag {
-  font: 9px var(--mono);
-  letter-spacing: 0.06em;
-  color: var(--ink-3);
-  border: 1px solid var(--line-strong);
-  border-radius: 3px;
-  padding: 1px 4px;
-}
-
-/* ---------- Cells ---------- */
-
-.track-cell {
+.track-ruler {
+  --tick: var(--line);
+  grid-area: ruler;
   position: relative;
-  display: flex;
-  min-height: 46px;
-  padding: 5px 4px;
-  border-left: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-
-/* The selected part: a faint column tint, plus the underline on its header. */
-.track-cell.focus {
-  background: rgba(255, 210, 31, 0.045);
-}
-
-.track-cell-toggle {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  padding: 0 6px;
-  border: 1px dashed transparent;
-  border-radius: 5px;
-  background: transparent;
-  color: #0a0a0b;
-  cursor: pointer;
-}
-
-.track-cell:not(.on) .track-cell-toggle:hover {
-  border-color: var(--line-strong);
-}
-
-/* A lit cell takes its sound's role colour, so a row reads as one instrument across the song. */
-.track-cell.on .track-cell-toggle {
-  background: var(--role-fill, var(--cell-on));
-  border: 1px solid transparent;
-}
-
-.track-cell.on .track-cell-toggle:hover {
-  background: var(--role, var(--cell-on));
-}
-
-.track-cell.on.muted .track-cell-toggle {
-  opacity: 0.4;
-}
-
-.track-cell.on:has(.track-cell-more) .track-cell-toggle {
-  border-radius: 5px 0 0 5px;
-}
-
-/* Small chip naming the FX, only when the cell plays an FX version. */
-.track-cell-version {
-  min-width: 0;
-  max-width: 100%;
-  padding: 2px 6px;
-  border-radius: 3px;
-  background: rgba(10, 10, 11, 0.78);
-  color: var(--role-ink, var(--cell-on));
-  font: 600 9px var(--mono);
-  letter-spacing: 0.04em;
+  height: var(--ruler-h);
+  margin: 2px calc(var(--stage-pad-x) * -1) 0;
+  border-top: 1px solid var(--hairline);
+  background-image:
+    repeating-linear-gradient(to right, var(--line-strong) 0 1px, transparent 1px 100%),
+    repeating-linear-gradient(to right, var(--tick) 0 1px, transparent 1px 100%);
+  background-size:
+    calc(400% / var(--bars, 4)) 8px,
+    calc(100% / var(--bars, 4)) 4px;
+  background-position: left bottom, left bottom;
+  background-repeat: repeat-x;
   overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.track-ruler-num {
+  position: absolute;
+  top: 3px;
+  padding-left: 4px;
+  font: 500 var(--fs-micro) / 1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--t3);
   white-space: nowrap;
-}
-
-.track-cell-more {
-  flex: none;
-  width: 22px;
-  padding: 0;
-  border: 1px solid var(--line-strong);
-  border-radius: 0 5px 5px 0;
-  background: var(--surface-2);
-  color: var(--ink-2);
-  font-size: 11px;
-  cursor: pointer;
-  opacity: 0;
-}
-
-.track-cell:not(.on) .track-cell-more {
-  border-radius: 5px;
-}
-
-.track-cell:hover .track-cell-more,
-.track-cell.on .track-cell-more,
-.track-cell.open .track-cell-more,
-.track-cell-more:focus-visible {
-  opacity: 1;
-}
-
-.track-menu {
-  position: absolute;
-  top: calc(100% - 4px);
-  left: 4px;
-  z-index: 6;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 200px;
-  padding: 6px;
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-  border-radius: 8px;
-  box-shadow: 0 10px 30px #000a;
-}
-
-.track-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 8px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--ink);
-  font: 11px var(--mono);
-  text-align: left;
-  cursor: pointer;
-}
-
-.track-menu-item:hover {
-  background: var(--surface-3);
-}
-
-.track-menu-check {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 3px;
-}
-
-.track-menu-item[aria-checked='true'] .track-menu-check {
-  background: var(--accent);
-  border-color: var(--accent);
-}
-
-.track-menu-name {
-  flex: 1;
-}
-
-.track-menu-shared {
-  font-size: 9px;
-  color: var(--accent);
-}
-
-.track-menu-done {
-  align-self: flex-end;
-  margin-top: 4px;
-  font-size: 10px;
-  padding: 4px 9px;
-}
-
-/* ---------- Playhead ---------- */
-
-/* Absolutely placed in its column, so it never takes a grid cell and shifts the cells after it. */
-.track-playhead {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  grid-row: auto;
   pointer-events: none;
-  /* Under the sticky part headers and sound names, over the cells. */
-  z-index: 1;
 }
 
-.track-playhead-line {
+.track-ruler-num.is-first {
+  color: var(--t2);
+}
+
+/* The playhead's cap: a small accent triangle, placed by the Playhead each frame. */
+.track-ruler-cap {
   position: absolute;
   top: 0;
-  bottom: 0;
-  width: 2px;
-  margin-left: -1px;
-  background: var(--accent);
-  box-shadow: 0 0 8px rgba(255, 210, 31, 0.6);
+  width: 0;
+  height: 0;
+  margin-left: -4px;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 6px solid var(--accent);
+  pointer-events: none;
 }
+
+.track-ruler-cap[hidden] {
+  display: none;
+}
+
+/* ---------- Empty song ---------- */
 
 .tracks-empty {
-  margin: 24px 0;
-  font-size: 13px;
-  color: var(--ink-3);
+  margin: var(--sp-6) var(--sp-4);
+  font-size: var(--fs-title);
+  color: var(--t3);
+}
+
+/* ---------- Narrower screens and the SPLIT pane ---------- */
+
+@media (max-width: 1300px) {
+  .tracks-screen {
+    --name-col: 224px;
+    --part-min: 84px;
+  }
+
+  .view-tab {
+    padding: 5px 9px;
+  }
+
+  .track-bars-unit {
+    display: none;
+  }
+}
+
+@media (max-width: 1200px) {
+  .tracks-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 1150px) {
+  .view-tab {
+    padding: 5px 7px;
+  }
+}
+
+.tracks-screen.is-compact {
+  --name-col: 200px;
+  --part-min: 72px;
+  --row-h: 44px;
+  --stage-pad-x: 6px;
+}
+
+.tracks-screen.is-compact .track-bars-unit {
+  display: none;
 }
 
 /* ---------- SOUND screen: the part you hear ---------- */
@@ -572,7 +527,7 @@
 .part-strip-label {
   flex: none;
   padding: 0 4px;
-  font: 9px var(--mono);
+  font: var(--fs-micro) var(--mono);
   letter-spacing: 0.08em;
   color: var(--ink-3);
 }
@@ -585,7 +540,7 @@
   border-radius: 5px;
   background: transparent;
   color: var(--ink-2);
-  font: 600 10px var(--mono);
+  font: 600 var(--fs-micro) var(--mono);
   letter-spacing: 0.05em;
   cursor: pointer;
 }
@@ -596,7 +551,7 @@
 }
 
 .part-chip.on {
-  color: #0a0a0b;
+  color: var(--accent-on);
   background: var(--accent);
 }
 
@@ -608,28 +563,11 @@
   flex: none;
   white-space: nowrap;
   margin-left: 4px;
-  font-size: 10px;
+  font-size: var(--fs-micro);
   padding: 4px 8px;
 }
 
-@media (max-width: 1200px) {
-  .tracks-hint {
-    display: none;
-  }
-}
-
-@media (max-width: 1300px) {
-  .view-tab {
-    padding: 5px 9px;
-  }
-
-  .track-bars-unit {
-    display: none;
-  }
-}
-
-@media (max-width: 1150px) {
-  .view-tab {
-    padding: 5px 7px;
-  }
+/* Narrow parts keep every other bar number (one per 8 bars) so neighbours never touch. */
+.tracks-screen.is-compact .track-ruler-num:not(.is-first):nth-child(even) {
+  display: none;
 }

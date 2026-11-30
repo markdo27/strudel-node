@@ -175,7 +175,10 @@ export function PresetDrawer() {
           onSearchEverywhere={() => setTab('suggested')}
         />
       </div>
-      <p className="drawer-hint">{DRAWER_LABELS.dragHint}</p>
+      <p className="drawer-hint">
+        <span>{DRAWER_LABELS.dragHint}</span>
+        <span>{DRAWER_LABELS.dragHintFx}</span>
+      </p>
     </aside>
   );
 }

@@ -6,6 +6,7 @@ import { ROOT_NOTES } from '../model/scales';
 import { clampBpm, stepBpm } from '../model/tempo';
 import { usePatchStore } from '../store/usePatchStore';
 import { useAnchoredPopover } from './anchored-popover';
+import { partDisplayName } from './display-names';
 import { releaseFocusAfterPointerClick } from './keyboard';
 import { SCALE_LABELS, TEMPO_LABELS, TRANSPORT_LABELS } from './ui-labels';
 import { getTransportSnapshot, useFrameListener } from './visual-bus';
@@ -237,7 +238,7 @@ export function ClockReadout() {
   const spanOf = (stageId: string) => spans.find((span) => span.id === stageId);
   const labelOf = (stageId: string): string => {
     const stage = doc.nodes.find((n) => n.id === stageId && n.kind === 'stage');
-    return stage ? stage.label.toUpperCase() : stageId.toUpperCase();
+    return partDisplayName(stage ? stage.label : stageId.toUpperCase());
   };
 
   const activeSpan = spanOf(activeStageId);

@@ -28,11 +28,19 @@ describe('readable canvas framing', () => {
     expect(viewport!.y + bounds.y * viewport!.zoom).toBeCloseTo(PADDING.top);
   });
 
-  it('centres the axis that fits while the other starts at its edge', () => {
-    const bounds = { x: 0, y: 0, width: 500, height: 2000 };
+  it('fills the width of a tall set and starts it at the top', () => {
+    const bounds = { x: 0, y: 0, width: 800, height: 2000 };
+    const viewport = readableViewport(bounds, VIEW, PADDING);
+    // room 960 wide: the cards fill it rather than shrinking to show the whole height
+    expect(viewport?.zoom).toBe(FIT_MAX_ZOOM);
+    expect(viewport?.x).toBeCloseTo(20 + (960 - 800) / 2);
+    expect(viewport?.y).toBe(PADDING.top);
+  });
+
+  it('keeps card text readable when filling the width would shrink it', () => {
+    const bounds = { x: 0, y: 0, width: 1250, height: 1300 };
     const viewport = readableViewport(bounds, VIEW, PADDING);
     expect(viewport?.zoom).toBe(READABLE_FIT_ZOOM);
-    expect(viewport?.x).toBeCloseTo(20 + (960 - 500 * READABLE_FIT_ZOOM) / 2);
     expect(viewport?.y).toBe(PADDING.top);
   });
 

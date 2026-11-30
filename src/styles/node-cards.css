@@ -50,9 +50,10 @@
   outline: none;
 }
 
+/* Keyboard focus: the shared 2px accent ring, kept apart from the selected border by its offset. */
 .react-flow__node:focus-visible .node-card {
-  border: 1px dashed var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* ---------- Header ---------- */
@@ -259,13 +260,19 @@
   margin-bottom: 0;
 }
 
+/* Label on its own line so a whole word always shows ("Brightness", not "Brightnes"); the value
+   sits right of the slider on the second line. */
 .knob {
   position: relative;
-  display: block;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 6px;
+  row-gap: 2px;
   min-width: 0;
   background: var(--s0);
   border-radius: var(--r-2);
-  padding: 6px 8px;
+  padding: 5px 6px;
   cursor: ew-resize;
 }
 
@@ -275,10 +282,7 @@
 }
 
 .knob-lbl {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px;
+  display: contents;
   font-family: var(--sans);
   font-size: var(--fs-label);
   line-height: 14px;
@@ -287,14 +291,18 @@
 }
 
 .knob-lbl span:first-child {
+  grid-column: 1 / -1;
+  grid-row: 1;
   min-width: 0;
   overflow: hidden;
 }
 
 .knob-lbl span:last-child {
-  flex: none;
+  grid-column: 2;
+  grid-row: 2;
   font-family: var(--mono);
   font-size: var(--fs-body);
+  line-height: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--t1);
 }
@@ -309,8 +317,9 @@
 
 .slider {
   display: block;
+  grid-column: 1;
+  grid-row: 2;
   height: 3px;
-  margin-top: 6px;
   background: var(--s4);
   border-radius: var(--r-1);
   overflow: hidden;
@@ -589,7 +598,7 @@
 }
 
 .deep-grid .knob {
-  padding: 4px 8px;
+  padding: 4px 6px;
 }
 
 .note-rows {

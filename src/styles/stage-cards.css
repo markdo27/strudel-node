@@ -104,9 +104,10 @@
   box-shadow: 0 0 0 1px var(--accent);
 }
 
+/* Keyboard focus: the shared 2px accent ring, kept apart from the selected border by its offset. */
 .react-flow__node:focus-visible .master-card {
-  border: 1px dashed var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .master-volume {

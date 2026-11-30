@@ -101,11 +101,12 @@ test('real live audio, deep controls, stage jumps and keyboard transport', async
   await acid.getByRole('button', { name: 'Vary: try a fresh take on this sound' }).click();
   await page.getByRole('button', { name: 'SONG', exact: true }).click();
   await openScreen(page, 'TRACKS');
-  for (const stage of ['BUILD', 'MAIN', 'BREAK']) {
+  // Launch buttons keep the stored name; the clock shows the display name (decisions #6).
+  for (const [stage, shown] of [['BUILD', 'Build'], ['MAIN', 'Main'], ['BREAK', 'Break']]) {
     const launch = page.getByRole('button', { name: `Launch ${stage}`, exact: true });
     await launch.focus();
     await launch.press('Enter');
-    await expect.poll(() => page.locator('.clock').textContent()).toContain(stage);
+    await expect.poll(() => page.locator('.clock').textContent()).toContain(shown);
   }
   await expect(page.getByRole('button', { name: 'SONG', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'LOOP', exact: true }).click();
@@ -125,12 +126,14 @@ test('empty canvas coaching, preset add, history and autosave', async ({ page })
   await page.goto('/');
   const setMenu = await openSetMenu(page);
   await setMenu.getByRole('menuitemradio', { name: 'Empty Guided Canvas' }).click();
-  // The guide lives on TRACKS (the SOUND header keeps only part chips, ? and Fit).
-  await openScreen(page, 'TRACKS');
-  await expect(page.getByRole('status', { name: 'Smart guide' })).toContainText(/kick/i);
-  await page.locator('[data-action="guide-add"]').click();
+  // An empty canvas coaches the first sound. The one guide lives in the footer status line on
+  // every view, SOUND included (decisions #3); the SOUND header keeps only part chips, ? and Fit.
   await openScreen(page, 'SOUND');
-  await expect(page.getByRole('status', { name: 'Smart guide' })).toHaveCount(0);
+  await expect(page.locator('.sound-card')).toHaveCount(0);
+  const guide = page.getByRole('status', { name: 'Smart guide' });
+  await expect(guide).toHaveCount(1);
+  await expect(page.locator('.status-line').getByRole('status', { name: 'Smart guide' })).toContainText(/kick/i);
+  await page.locator('[data-action="guide-add"]').click();
   await expect(page.locator('.sound-card')).toHaveCount(1);
   await page.getByRole('tab', { name: 'Drums', exact: true }).click();
   await page.locator('[data-preset-id="hat-berlin-offbeat"] [data-action="add"]').click();

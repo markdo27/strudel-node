@@ -1,6 +1,7 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { TrackRow, TrackVersion } from '../../model/arrangement';
 import { usePatchStore } from '../../store/usePatchStore';
+import { useFittingLabel } from './clip-fit';
 import { moveMenuFocus, useCloseOnOutside } from './menu-keys';
 import { TRACKS_LABELS as L } from './tracks-labels';
 
@@ -13,6 +14,8 @@ export interface TrackCellProps {
   /** The version a click on an empty cell turns on. */
   preferredTapId: string;
   focused: boolean;
+  /** Length of the part in bars; draws faint phrase lines behind the clip. */
+  bars?: number;
 }
 
 export function versionLabel(version: TrackVersion): string {
@@ -25,11 +28,40 @@ export function fxChipText(playing: readonly TrackVersion[]): string {
   return fxVersions.map(versionLabel).join(' + ');
 }
 
+function lastWords(label: string): string {
+  const words = label.trim().split(/\s+/);
+  const last = words[words.length - 1] ?? '';
+  return last.length <= 2 && 1 < words.length ? words.slice(-2).join(' ') : last;
+}
+
+/** A shorter clip text for narrow clips: the last word of the last FX on each version. */
+export function fxShortText(playing: readonly TrackVersion[]): string {
+  const fxVersions = playing.filter((version) => !version.clean && version.fxLabels.length > 0);
+  const words = fxVersions.map((version) => lastWords(version.fxLabels[version.fxLabels.length - 1]));
+  return words.join(' + ');
+}
+
+/** The narrowest clip text: an FX badge, with a count when more than one FX version plays. */
+export function fxBadgeText(playing: readonly TrackVersion[]): string {
+  const count = playing.filter((version) => !version.clean).length;
+  if (count === 0) return '';
+  return count > 1 ? `${L.fxBadge} ${L.fxMore(count - 1)}` : L.fxBadge;
+}
+
+/** Clip text from fullest to shortest; the clip shows the first one that fits. */
+function clipLadder(playing: readonly TrackVersion[]): string[] {
+  const full = fxChipText(playing);
+  if (!full) return [];
+  const steps = [full, fxShortText(playing), fxBadgeText(playing)].filter(Boolean);
+  return steps.filter((text, index) => steps.indexOf(text) === index);
+}
+
 /** One grid cell: is this sound in this part, and which version of it (clean or through FX). */
-function TrackCellView({ row, stageId, stageLabel, tapIds, preferredTapId, focused }: TrackCellProps) {
+function TrackCellView({ row, stageId, stageLabel, tapIds, preferredTapId, focused, bars }: TrackCellProps) {
   const [open, setOpen] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
   const ref = useCloseOnOutside(open, close);
   useEffect(() => {
@@ -45,6 +77,9 @@ function TrackCellView({ row, stageId, stageLabel, tapIds, preferredTapId, focus
     moreRef.current?.focus();
   };
   const chip = on ? fxChipText(playing) : '';
+  const ladder = on ? clipLadder(playing) : [];
+  const step = useFittingLabel(toggleRef, ladder);
+  const hasMore = row.versions.length > 1;
   const toggleText = on ? L.cellOn(row.label, stageLabel) : L.cellOff(row.label, stageLabel);
 
   return (
@@ -52,7 +87,15 @@ function TrackCellView({ row, stageId, stageLabel, tapIds, preferredTapId, focus
       ref={ref}
       role="gridcell"
       data-stage={stageId}
-      className={['track-cell', on ? 'on' : '', focused ? 'focus' : '', row.muted ? 'muted' : '', open ? 'open' : '']
+      style={bars ? ({ '--bars': bars } as CSSProperties) : undefined}
+      className={[
+        'track-cell',
+        on ? 'on' : '',
+        focused ? 'focus' : '',
+        row.muted ? 'muted' : '',
+        open ? 'open' : '',
+        hasMore ? 'has-more' : '',
+      ]
         .filter(Boolean)
         .join(' ')}
       onKeyDown={(event) => {
@@ -69,6 +112,7 @@ function TrackCellView({ row, stageId, stageLabel, tapIds, preferredTapId, focus
       }}
     >
       <button
+        ref={toggleRef}
         type="button"
         className="track-cell-toggle"
         aria-pressed={on}
@@ -77,12 +121,12 @@ function TrackCellView({ row, stageId, stageLabel, tapIds, preferredTapId, focus
         onClick={() => set(on ? [] : [preferredTapId])}
       >
         {chip ? (
-          <span className="track-cell-version" title={chip}>
-            {chip}
+          <span className="track-cell-version" title={chip} data-step={step}>
+            {ladder[step] ?? chip}
           </span>
         ) : null}
       </button>
-      {row.versions.length > 1 ? (
+      {hasMore ? (
         <button
           ref={moreRef}
           type="button"

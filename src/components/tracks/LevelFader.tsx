@@ -42,7 +42,7 @@ function PeakMeter({ nodeId }: { nodeId: string }) {
 
 /**
  * The track's volume. One drag or one key press is one undo step; double-click goes back to the
- * default level. The dB readout shows in the tooltip and to screen readers.
+ * default level. The dB readout shows beside the fader, in the tooltip and to screen readers.
  */
 export function LevelFader({ nodeId, name, db }: LevelFaderProps) {
   const armed = useRef(true);
@@ -80,6 +80,9 @@ export function LevelFader({ nodeId, name, db }: LevelFaderProps) {
         }}
       />
       <PeakMeter nodeId={nodeId} />
+      <span className="level-readout" aria-hidden="true">
+        {readout.replace(/ dB$/, '')}
+      </span>
     </span>
   );
 }

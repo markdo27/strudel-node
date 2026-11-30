@@ -2,12 +2,14 @@ import { useState, type DragEvent } from 'react';
 import type { StageBars } from '../../model/schema';
 import type { StageSpan } from '../../model/arrangement';
 import { usePatchStore } from '../../store/usePatchStore';
+import { partDisplayName } from '../display-names';
 import { releaseFocusAfterPointerClick } from '../keyboard';
 import { ENERGY_SEGMENTS, STAGE_BAR_OPTIONS, stageNumberLabel } from '../nodes/stage-logic';
 import { STAGE_LABELS } from '../ui-labels';
 import { launchPart } from './launch-part';
 import { PartMenu } from './PartMenu';
 import { PartNameInput } from './PartNameInput';
+import { TrackRuler } from './TrackRuler';
 import { TRACKS_LABELS as L } from './tracks-labels';
 
 /** Carries the dragged stage id between column headers; nothing else uses this type. */
@@ -58,6 +60,7 @@ export function StageHeader({ span, index, count, energy, focused, queued, stage
         .filter(Boolean)
         .join(' ')}
       role="columnheader"
+      data-stage-id={span.id}
       draggable={!renaming}
       title={L.dragTitle}
       onDragStart={(event) => {
@@ -85,7 +88,7 @@ export function StageHeader({ span, index, count, energy, focused, queued, stage
             onDoubleClick={() => setRenaming(true)}
           >
             <span className="track-stage-num">{stageNumberLabel(index + 1)}</span>
-            <span className="track-stage-name">{span.label}</span>
+            <span className="track-stage-name">{partDisplayName(span.label)}</span>
           </button>
         )}
         {queued ? <span className="queued-tag">{STAGE_LABELS.next}</span> : null}
@@ -122,6 +125,7 @@ export function StageHeader({ span, index, count, energy, focused, queued, stage
           <div key={i} className={`eseg ${i < energy ? 'on' : ''}`} />
         ))}
       </div>
+      <TrackRuler stageId={span.id} startBar={span.startBar} bars={span.bars} />
     </div>
   );
 }

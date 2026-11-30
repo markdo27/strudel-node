@@ -107,7 +107,10 @@ describe('role colours', () => {
   it('keeps every role readable on the dark screen', () => {
     for (const [role, color] of Object.entries(ROLE_COLORS)) {
       expect(contrast(color.dot, SURFACE), `${role} dot`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(color.fill, BG), `${role} lit cell`).toBeGreaterThanOrEqual(3);
+      // A lit cell is a quiet tint; its 3px role-colour edge is what separates it from the grid.
+      expect(contrast(color.dot, color.fill), `${role} edge on lit cell`).toBeGreaterThanOrEqual(3);
+      expect(contrast('#f2f2ee', color.fill), `${role} name on lit cell`).toBeGreaterThanOrEqual(7);
+      expect(contrast('#f2f2ee', color.fillPlaying), `${role} name on playing cell`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(color.ink, BG), `${role} chip text`).toBeGreaterThanOrEqual(7);
     }
   });
@@ -126,7 +129,8 @@ describe('role colours', () => {
     expect(roleKeyForRole('nonsense')).toBe('fx');
     expect(roleKeyForSound('darkPad', 'space', { mode: 'warehouseStab' })).toBe('stab');
     expect(roleKeyForSound('darkPad', 'space', {})).toBe('pad');
-    expect(roleKeyForSound('acid303', 'bass', null)).toBe('bass');
+    expect(roleKeyForSound('acid303', 'bass', null)).toBe('acid');
+    expect(roleKeyForSound('subBass', 'bass', null)).toBe('bass');
     expect(roleStyle('kick')).toMatchObject({ '--role': ROLE_COLORS.kick.dot, '--role-fill': ROLE_COLORS.kick.fill });
   });
 });

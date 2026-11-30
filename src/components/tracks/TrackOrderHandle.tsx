@@ -33,7 +33,7 @@ export function TrackOrderHandle({ id, name, controls }: { id: string; name: str
     <button
       type="button"
       className="track-order-handle"
-      draggable
+      draggable={true}
       aria-label={L.reorderRow(name)}
       aria-description={L.reorderHint}
       aria-keyshortcuts="ArrowUp ArrowDown"

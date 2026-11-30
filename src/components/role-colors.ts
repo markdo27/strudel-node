@@ -5,25 +5,28 @@ import type { MusicalRole, SoundNodeType, StudioNode } from '../model/schema';
  * One muted colour per instrument role, so a sound reads the same on TRACKS and SOUND.
  * Yellow stays the app's own colour (play, focus, selection), so no role uses it.
  */
-export type RoleKey = 'kick' | 'hats' | 'bass' | 'pad' | 'perc' | 'stab' | 'fx';
+export type RoleKey = 'kick' | 'hats' | 'bass' | 'acid' | 'pad' | 'perc' | 'stab' | 'fx';
 
 export interface RoleColor {
   /** Row dots, card accents and the card title bar. */
   dot: string;
-  /** A switched-on cell: solid but desaturated, never neon. */
+  /** A switched-on cell: the role colour mixed 26% over the card grey. */
   fill: string;
+  /** A playing cell: the same mix at 42%. */
+  fillPlaying: string;
   /** Text on the small dark chip that sits on a lit cell. */
   ink: string;
 }
 
 export const ROLE_COLORS: Readonly<Record<RoleKey, RoleColor>> = {
-  kick: { dot: '#d6a25a', fill: '#8f6d3c', ink: '#f0d3a4' },
-  hats: { dot: '#62b8c8', fill: '#3a7884', ink: '#ace0ea' },
-  bass: { dot: '#de7f52', fill: '#975238', ink: '#f4b99c' },
-  pad: { dot: '#54b39a', fill: '#2f7766', ink: '#a3dccb' },
-  perc: { dot: '#9f8ee0', fill: '#6a5ca8', ink: '#d0c6f4' },
-  stab: { dot: '#d687b2', fill: '#8c4f72', ink: '#f0c0da' },
-  fx: { dot: '#8f8f99', fill: '#6a6a75', ink: '#d4d4da' },
+  kick: { dot: '#e8705f', fill: '#4e2f2d', fillPlaying: '#6f3d38', ink: '#f6c3bb' },
+  hats: { dot: '#52b9d3', fill: '#27424c', fillPlaying: '#305c69', ink: '#ace0ea' },
+  bass: { dot: '#e8904f', fill: '#4e3729', fillPlaying: '#6f4a31', ink: '#f6c9a6' },
+  acid: { dot: '#a3cf55', fill: '#3c482b', fillPlaying: '#526534', ink: '#d6eaae' },
+  pad: { dot: '#4fb895', fill: '#26423b', fillPlaying: '#2f5b4f', ink: '#a3dccb' },
+  perc: { dot: '#8a9cf5', fill: '#363a54', fillPlaying: '#484f77', ink: '#cbd3fa' },
+  stab: { dot: '#c98be8', fill: '#463651', fillPlaying: '#624872', ink: '#e6c8f4' },
+  fx: { dot: '#8e8e99', fill: '#37373c', fillPlaying: '#4a4a50', ink: '#d4d4da' },
 };
 
 /** The word a musician uses for each role. */
@@ -31,6 +34,7 @@ export const ROLE_WORDS: Readonly<Record<RoleKey, string>> = {
   kick: 'KICK',
   hats: 'HATS',
   bass: 'BASS',
+  acid: 'ACID',
   pad: 'PAD',
   perc: 'PERC',
   stab: 'STAB',
@@ -49,7 +53,7 @@ const ROLE_BY_SOUND_TYPE: Readonly<Record<SoundNodeType, RoleKey>> = {
   kick: 'kick',
   hihat: 'hats',
   snare: 'perc',
-  acid303: 'bass',
+  acid303: 'acid',
   subBass: 'bass',
   darkPad: 'pad',
 };
@@ -64,6 +68,7 @@ export function roleKeyForRole(role: MusicalRole | 'fx' | string | undefined): R
 export function roleKeyForSound(soundType: SoundNodeType, role: MusicalRole, params: unknown): RoleKey {
   const mode = params && typeof params === 'object' ? (params as Record<string, unknown>).mode : undefined;
   if (soundType === 'darkPad' && mode === 'warehouseStab') return 'stab';
+  if (soundType === 'acid303') return 'acid';
   return ROLE_BY_MUSICAL_ROLE[role] ?? ROLE_BY_SOUND_TYPE[soundType] ?? 'fx';
 }
 
@@ -76,5 +81,10 @@ export function roleKeyForNode(node: StudioNode | undefined): RoleKey {
 /** CSS variables a row, cell or card reads its role colour from. */
 export function roleStyle(key: RoleKey): CSSProperties {
   const color = ROLE_COLORS[key];
-  return { '--role': color.dot, '--role-fill': color.fill, '--role-ink': color.ink } as CSSProperties;
+  return {
+    '--role': color.dot,
+    '--role-fill': color.fill,
+    '--role-fill-playing': color.fillPlaying,
+    '--role-ink': color.ink,
+  } as CSSProperties;
 }

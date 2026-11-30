@@ -1,28 +1,78 @@
 /* Strudel Node Studio theme. One accent (#FFD21F) on near-black. Sounds carry muted role colours (role-colors.ts). */
 
 :root {
-  --bg: #0a0a0b;
-  --canvas: #0b0b0d;
-  --surface: #121215;
-  --surface-2: #18181c;
-  --surface-3: #212127;
-  --card: #141418;
-  --well: #0e0e11;
-  --line: #27272e;
-  --line-strong: #3d3d46;
-  --ink: #f4f4f1;
-  --ink-2: #a0a0aa;
-  --ink-3: #8a8a94;
+  /* Surfaces: s0 canvas/wells -> s4 raised controls. Old names kept as aliases. */
+  --s0: #0b0b0d;
+  --s1: #111114;
+  --s2: #18181c;
+  --s3: #202025;
+  --s4: #2a2a30;
+  --bg: var(--s0); --canvas: var(--s0); --surface: var(--s1); --card: var(--s2);
+  --surface-2: var(--s3); --surface-3: var(--s4); --well: var(--s0);
+
+  /* Lines */
+  --hairline: #2a2a31;
+  --line: #3a3a43;
+  --line-strong: #4a4a54;
+  --line-focus: var(--accent);
+
+  /* Text ramp (ratios on s0 / s2 / s4) */
+  --t1: #f2f2ee;
+  --t2: #b6b6bf;
+  --t3: #8e8e99;   /* not on s4 */
+  --t-off: #5a5a63; /* disabled only */
+  --ink: var(--t1); --ink-2: var(--t2); --ink-3: var(--t3);
+
+  /* Accent: selection, focus, play state, primary action. Nothing else. */
   --accent: #ffd21f;
-  --accent-dim: rgba(255, 210, 31, 0.14);
-  --accent-border: rgba(255, 210, 31, 0.58);
-  /* Fill of a switched-on cell on TRACKS: the accent, a step calmer. */
+  --accent-hover: #ffdc4d;
+  --accent-dim: rgb(255 210 31 / .14);
+  --accent-line: rgb(255 210 31 / .55);
+  --accent-border: var(--accent-line);
+  --accent-on: #0b0b0d;
   --cell-on: #d9b21c;
-  --ok: #3ad27a;
+  --ok: #3ad27a; --warn: #ff9f43; --clip: #ff5a52;
+
+  /* Roles (dot / bar colour). Clip fill = 26% mix over s2, playing = 42%. */
+  --role-kick: #e8705f; --role-bass: #e8904f; --role-acid: #a3cf55; --role-pad: #4fb895;
+  --role-hats: #52b9d3; --role-perc: #8a9cf5; --role-stab: #c98be8; --role-fx: #8e8e99;
+
+  /* Radius */
+  --r-1: 2px; --r-2: 4px; --r-3: 6px; --r-4: 8px; --r-pill: 999px;
+
+  /* Spacing, 4px base */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-8: 32px;
+
+  /* Control heights */
+  --h-bar: 48px;
+  --h-ctl: 28px;
+  --h-ctl-sm: 22px;
+  --h-row: 44px;
+  --h-toolbar: 40px;
+  --h-status: 26px;
+
+  /* Elevation */
+  --e-1: 0 1px 0 rgb(0 0 0 / .4);
+  --e-2: 0 4px 12px rgb(0 0 0 / .45);
+  --e-3: 0 12px 32px rgb(0 0 0 / .55), 0 0 0 1px var(--line);
+
+  /* Motion */
+  --d-fast: 80ms; --d-base: 140ms; --d-slow: 220ms;
+  --ease-out: cubic-bezier(.2, .7, .2, 1);
+  --ease-in-out: cubic-bezier(.4, 0, .2, 1);
+
+  /* Type scale (see qa/pro-design/decisions.md) */
+  --fs-micro: 10px;  /* mono uppercase technical labels only */
+  --fs-label: 11px;
+  --fs-body: 12px;
+  --fs-title: 13px;
+  --fs-value: 14px;  /* mono tabular numbers */
+  --fs-h: 16px;
   --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
   --sans: 'Google Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   color-scheme: dark;
 }
+@media (prefers-reduced-motion: reduce) { :root { --d-fast: 0ms; --d-base: 0ms; --d-slow: 0ms; } }
 
 * {
   box-sizing: border-box;

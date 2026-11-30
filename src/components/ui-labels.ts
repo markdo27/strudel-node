@@ -220,6 +220,7 @@ export const DRAWER_LABELS = {
     hats: 'Hats',
     perc: 'Percussion',
     bass: 'Bass',
+    acid: 'Acid',
     pad: 'Pads',
     stab: 'Stabs',
     fx: 'Effects',

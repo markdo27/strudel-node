@@ -2,7 +2,7 @@
 import type { DrawerGroup, DrawerItem, DrawerTabId } from './preset-catalog';
 
 /** Headings run from the bottom of the mix up: drums, then bass and pads, then effects and kits. */
-export const DRAWER_GROUP_ORDER: readonly DrawerGroup[] = ['kick', 'hats', 'perc', 'bass', 'pad', 'stab', 'fx', 'kit'];
+export const DRAWER_GROUP_ORDER: readonly DrawerGroup[] = ['kick', 'hats', 'perc', 'bass', 'acid', 'pad', 'stab', 'fx', 'kit'];
 
 /** Words a producer might type for each group that the presets themselves may not use. */
 const GROUP_WORDS: Readonly<Record<DrawerGroup, string>> = {
@@ -10,6 +10,7 @@ const GROUP_WORDS: Readonly<Record<DrawerGroup, string>> = {
   hats: 'hats hat hihat hi-hat cymbal top',
   perc: 'perc percussion snare clap rim drum',
   bass: 'bass sub low',
+  acid: 'acid 303 squelch lead',
   pad: 'pad pads chord atmosphere space',
   stab: 'stab stabs chord',
   fx: 'fx effect effects',

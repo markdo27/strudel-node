@@ -33,7 +33,7 @@ export function CanvasHelp() {
     <div className="canvas-help">
       <button
         type="button"
-        className={`btn canvas-help-btn ${open ? 'on' : ''}`}
+        className={`sound-bar-btn canvas-help-btn ${open ? 'on' : ''}`}
         aria-expanded={open}
         aria-label={W.helpTitle}
         title={W.helpTitle}

@@ -1,5 +1,6 @@
 import type { PatchDocument, StudioNode } from '../../model/schema';
 import type { TopologyAnalysis } from '../../model/topology';
+import { partDisplayName } from '../display-names';
 import type { NodeTone } from '../nodes/node-parts';
 import { HANDLE_IN, HANDLE_OUT, type CableFlowEdge, type StudioFlowEdge, type StudioFlowNode } from './flow-types';
 import { collectBranch, type GraphBranch } from './highlight';
@@ -64,9 +65,22 @@ interface NodeContext {
   branch: GraphBranch;
   selected: ReadonlySet<string>;
   routed: ReadonlySet<string>;
+  /** Display name of the focused part, for the "Not in <part>" caption. */
+  partName: string;
 }
 
 type CanvasNode = Exclude<StudioNode, { kind: 'stage' }>;
+
+/** The part a routed card is missing from, or null when it plays there (or plays nowhere yet). */
+function absentFrom(nodeId: string, ctx: NodeContext): string | null {
+  if (ctx.focus.has(nodeId) || !ctx.routed.has(nodeId) || !ctx.partName) return null;
+  return ctx.partName;
+}
+
+function focusPartName(doc: PatchDocument, stageId: string): string {
+  const stage = doc.nodes.find((node) => node.id === stageId && node.kind === 'stage');
+  return stage && 'label' in stage ? partDisplayName(stage.label) : '';
+}
 
 function describeNode(node: CanvasNode, ctx: NodeContext): StudioFlowNode {
   const { input } = ctx;
@@ -81,7 +95,12 @@ function describeNode(node: CanvasNode, ctx: NodeContext): StudioFlowNode {
       ...base,
       type: 'sound',
       zIndex: node.expanded ? EXPANDED_Z_INDEX : 0,
-      data: { node, tone: nodeTone(node.id, ctx.focus, ctx.revealed, ctx.wired), unrouted: !ctx.routed.has(node.id) },
+      data: {
+        node,
+        tone: nodeTone(node.id, ctx.focus, ctx.revealed, ctx.wired),
+        unrouted: !ctx.routed.has(node.id),
+        absentFrom: absentFrom(node.id, ctx),
+      },
     };
   }
   if (node.kind === 'fx') {
@@ -94,6 +113,7 @@ function describeNode(node: CanvasNode, ctx: NodeContext): StudioFlowNode {
         tone: nodeTone(node.id, ctx.focus, ctx.revealed, ctx.wired),
         shared: input.topology.sharedFxIds.has(node.id),
         unrouted: !ctx.routed.has(node.id),
+        absentFrom: absentFrom(node.id, ctx),
       },
     };
   }
@@ -137,6 +157,7 @@ export function buildFlowNodes(input: FlowGraphInput): StudioFlowNode[] {
     branch,
     selected: selectedSet(input),
     routed: routedNodeIds(input.topology),
+    partName: focusPartName(input.doc, input.focusStageId),
   };
   return input.doc.nodes
     .filter((node): node is CanvasNode => node.kind !== 'stage')

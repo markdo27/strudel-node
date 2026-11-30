@@ -125,10 +125,12 @@ test('empty canvas coaching, preset add, history and autosave', async ({ page })
   await page.goto('/');
   const setMenu = await openSetMenu(page);
   await setMenu.getByRole('menuitemradio', { name: 'Empty Guided Canvas' }).click();
-  await openScreen(page, 'SOUND');
-  await expect(page.locator('.sound-card')).toHaveCount(0);
+  // The guide lives on TRACKS (the SOUND header keeps only part chips, ? and Fit).
+  await openScreen(page, 'TRACKS');
   await expect(page.getByRole('status', { name: 'Smart guide' })).toContainText(/kick/i);
   await page.locator('[data-action="guide-add"]').click();
+  await openScreen(page, 'SOUND');
+  await expect(page.getByRole('status', { name: 'Smart guide' })).toHaveCount(0);
   await expect(page.locator('.sound-card')).toHaveCount(1);
   await page.getByRole('tab', { name: 'Drums', exact: true }).click();
   await page.locator('[data-preset-id="hat-berlin-offbeat"] [data-action="add"]').click();

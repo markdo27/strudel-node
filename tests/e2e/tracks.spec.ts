@@ -64,12 +64,13 @@ test('TRACKS arranges the song, SOUND shapes it, and both stay in step', async (
   await expect(page.locator('.react-flow__node-sound').first()).toBeVisible();
   await expect(page.locator('.react-flow__node', { hasText: name }).first()).toBeInViewport();
 
-  // The part strip picks which part plays, and ARRANGE goes back to TRACKS.
+  // The part strip picks which part plays, and the TRACKS tab goes back to the grid.
   const chips = page.locator('.part-chip');
   await expect(chips.first()).toBeVisible();
   await chips.nth(1).click();
   await expect(chips.nth(1)).toHaveClass(/\bon\b/);
-  await page.locator('.part-strip-arrange').click();
+  await expect(page.locator('.part-strip-arrange')).toHaveCount(0);
+  await tracksTab.click();
   await expect(tracksTab).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('.track-stage.focus')).toHaveCount(1);
 

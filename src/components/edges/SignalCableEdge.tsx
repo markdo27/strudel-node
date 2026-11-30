@@ -1,16 +1,17 @@
-import { memo } from 'react';
+import { memo, type CSSProperties } from 'react';
 import { BaseEdge, getBezierPath, type EdgeProps } from '@xyflow/react';
 import type { CableFlowEdge } from '../graph/flow-types';
 
-export const CABLE_ACCENT = '#FFD21F';
-const CABLE_IDLE = '#3D3D46';
-const CABLE_SELECTED = '#F4F4F1';
-
-/** Anti-spaghetti: cables that do not feed the stage in focus fade back to this. */
-export const CABLE_DIM_OPACITY = 0.18;
-const CABLE_ACTIVE_OPACITY = 0.92;
-const CABLE_HOVER_OPACITY = 0.9;
+/** Cable strokes are theme tokens, so the canvas follows theme.css. */
+export const CABLE_ACCENT = 'var(--accent)';
+export const CABLE_IDLE = 'var(--line-strong)';
+export const CABLE_ACTIVE = 'var(--t3)';
+export const CABLE_HOVER = 'var(--t2)';
+export const CABLE_SELECTED = CABLE_ACCENT;
 const CABLE_HIT_WIDTH = 18;
+const CABLE_WIDTH = 1.5;
+const CABLE_SELECTED_WIDTH = 2;
+const CABLE_SPLICE_WIDTH = 2.5;
 
 export interface CableVisualInput {
   belongsToActiveStage: boolean;
@@ -20,33 +21,31 @@ export interface CableVisualInput {
 }
 
 export interface CableVisualState {
+  /** Cables never fade by opacity; inactive ones use a quieter line colour instead. */
   opacity: number;
   stroke: string;
   strokeWidth: number;
-  /** Whether the yellow cable carries the moving pulse overlay while the set is playing. */
+  /** Whether the cable carries the moving pulse overlay while the set is playing. */
   pulse: boolean;
 }
 
+/**
+ * Calm cables: grey lines, a lighter grey for the part being heard (with a moving pulse while
+ * playing), and the accent only for the one cable you picked or are splicing into.
+ */
 export function getCableVisualState(input: CableVisualInput): CableVisualState {
   if (input.spliceTarget) {
-    return { opacity: 1, stroke: CABLE_ACCENT, strokeWidth: 3.2, pulse: false };
+    return { opacity: 1, stroke: CABLE_ACCENT, strokeWidth: CABLE_SPLICE_WIDTH, pulse: false };
   }
-  const base: CableVisualState = input.belongsToActiveStage
-    ? { opacity: CABLE_ACTIVE_OPACITY, stroke: CABLE_ACCENT, strokeWidth: 2.2, pulse: true }
-    : input.hovered
-      ? { opacity: CABLE_HOVER_OPACITY, stroke: CABLE_ACCENT, strokeWidth: 2, pulse: false }
-      : { opacity: CABLE_DIM_OPACITY, stroke: CABLE_IDLE, strokeWidth: 1.15, pulse: false };
-  if (!input.selected) return base;
-  return {
-    ...base,
-    opacity: Math.max(base.opacity, 0.95),
-    stroke: CABLE_SELECTED,
-    strokeWidth: base.strokeWidth + 0.6,
-  };
+  const pulse = input.belongsToActiveStage;
+  if (input.selected) return { opacity: 1, stroke: CABLE_SELECTED, strokeWidth: CABLE_SELECTED_WIDTH, pulse };
+  if (input.belongsToActiveStage) return { opacity: 1, stroke: CABLE_ACTIVE, strokeWidth: CABLE_WIDTH, pulse };
+  if (input.hovered) return { opacity: 1, stroke: CABLE_HOVER, strokeWidth: CABLE_WIDTH, pulse: false };
+  return { opacity: 1, stroke: CABLE_IDLE, strokeWidth: CABLE_WIDTH, pulse: false };
 }
 
 /**
- * A display-only cable into MASTER OUT: faint and dashed, brighter when its sound plays in
+ * A display-only cable into master: faint and dashed, brighter when its sound plays in
  * the part in focus. While the set plays the dashes flow toward master.
  */
 function MasterCable({ id, path, active, spliceTarget }: { id: string; path: string; active: boolean; spliceTarget: boolean }) {
@@ -80,9 +79,9 @@ function SignalCableEdgeView({
       <BaseEdge
         id={id}
         path={path}
-        className="signal-cable"
+        className={data?.active && !selected ? 'signal-cable is-active' : 'signal-cable'}
         interactionWidth={CABLE_HIT_WIDTH}
-        style={{ stroke: visual.stroke, strokeWidth: visual.strokeWidth, opacity: visual.opacity }}
+        style={{ '--cable-stroke': visual.stroke, strokeWidth: visual.strokeWidth, opacity: visual.opacity } as CSSProperties}
       />
       {visual.pulse ? <path d={path} className="cable-pulse" fill="none" /> : null}
     </>

@@ -4,6 +4,7 @@ import { usePatchStore } from '../../store/usePatchStore';
 import { HANDLE_IN, type MasterFlowNode } from '../graph/flow-types';
 import { releaseFocusAfterPointerClick } from '../keyboard';
 import { MASTER_LABELS as L } from '../ui-labels';
+import { SOUND_MASTER_LABELS as ML } from '../sound-labels';
 import { useFrameListener } from '../visual-bus';
 import type { KnobDef } from './knob-defs';
 import { Knob, NO_DRAG } from './node-parts';
@@ -59,7 +60,7 @@ function MasterNodeCardView({ data }: NodeProps<MasterFlowNode>) {
       const state = level > HOT_PEAK ? 'hot' : frame.playing ? 'live' : 'idle';
       if (peak.dataset.state !== state) {
         peak.dataset.state = state;
-        peak.textContent = L[state];
+        peak.textContent = ML[state];
       }
     }
   });
@@ -68,10 +69,10 @@ function MasterNodeCardView({ data }: NodeProps<MasterFlowNode>) {
     <div className="master-card">
       {/* Only the display cables into master land here; nothing can be wired to it by hand. */}
       <Handle type="target" position={Position.Left} id={HANDLE_IN} className="port in master-in" isConnectable={false} />
-      <div className="stage-head">
-        <span className="stage-name">{L.title}</span>
+      <div className="master-head">
+        <span className="master-title">{ML.title}</span>
         <span className="master-state" ref={peakRef} data-state="idle">
-          {L.idle}
+          {ML.idle}
         </span>
       </div>
       <div className="meter-bars" ref={barsRef} aria-hidden="true">
@@ -99,7 +100,7 @@ function MasterNodeCardView({ data }: NodeProps<MasterFlowNode>) {
             releaseFocusAfterPointerClick(event);
           }}
         >
-          {L.sidechain(autoSidechain)}
+          {ML.sidechain(autoSidechain)}
         </button>
         <span className="master-chain" title={L.chainTitle}>
           {L.chain}

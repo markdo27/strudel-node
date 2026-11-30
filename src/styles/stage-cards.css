@@ -1,32 +1,17 @@
 /* The master output card, plus the energy meter and queued tag the TRACKS part headers reuse. */
 
-
-.stage-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  margin-bottom: 5px;
-}
-
-.stage-name {
-  font-family: var(--mono);
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .queued-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--r-2);
   font-family: var(--mono);
-  font-size: 9px;
-  color: #0a0a0b;
+  font-size: var(--fs-micro);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--accent-on);
   background: var(--accent);
-  border-radius: 3px;
-  padding: 1px 4px;
-  font-weight: 600;
 }
 
 .energy {
@@ -38,88 +23,153 @@
 
 .eseg {
   flex: 1;
-  background: #23232a;
+  background: var(--s3);
 }
 
 .eseg.on {
-  background: var(--ink-2);
+  background: var(--t2);
 }
 
 /* ---------- Master card ---------- */
 
 .master-card {
-  width: 230px;
-  background: #101013;
-  border: 1px solid var(--ink-2);
-  border-radius: 10px;
-  padding: 10px 12px;
+  width: 232px;
+  background: var(--s2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-3);
+  box-shadow: var(--e-1);
+  padding: var(--sp-3);
+  color: var(--t1);
+  font-family: var(--sans);
+}
+
+.master-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-height: 24px;
+}
+
+.master-title {
+  font-size: var(--fs-title);
+  font-weight: 600;
+  color: var(--t1);
 }
 
 .master-state {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--r-2);
   font-family: var(--mono);
-  font-size: 10px;
-  color: var(--ink-3);
+  font-size: var(--fs-micro);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--t3);
+  background: var(--s3);
 }
 
 .master-state[data-state='live'] {
   color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
 }
 
 .master-state[data-state='hot'] {
-  background: var(--accent);
-  color: var(--bg);
-  font-weight: 700;
-  padding: 1px 5px;
-  border-radius: 3px;
+  color: var(--clip);
+  background: color-mix(in srgb, var(--clip) 14%, transparent);
 }
 
 .meter-bars {
   display: flex;
   align-items: flex-end;
-  gap: 3px;
+  gap: 2px;
   height: 22px;
-  margin: 7px 0;
+  margin: var(--sp-2) 0;
+  padding: 2px;
+  background: var(--s0);
+  border-radius: var(--r-2);
 }
 
 .mbar {
   flex: 1;
-  background: var(--accent);
-  opacity: 0.85;
-  transition: height 0.06s linear;
+  background: var(--t3);
+  border-radius: 1px 1px 0 0;
+  transition: height 60ms linear;
+}
+
+.react-flow__node.selected .master-card {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.react-flow__node:focus-visible .master-card {
+  border: 1px dashed var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .master-volume {
-  margin-bottom: 8px;
+  margin-bottom: var(--sp-2);
 }
 
 .master-foot {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: var(--sp-2);
 }
 
 .master-toggle {
-  font-family: var(--mono);
-  font-size: 10px;
-  color: var(--ink-2);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  padding: 1px 4px;
-  margin-left: -4px;
+  display: inline-flex;
+  align-items: center;
+  height: var(--h-ctl-sm);
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-2);
+  background: var(--s3);
+  color: var(--t2);
+  font-family: var(--sans);
+  font-size: var(--fs-body);
+  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
 }
 
 .master-toggle:hover {
-  border-color: var(--line);
+  background: var(--s4);
+  color: var(--t1);
+}
+
+.master-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .master-toggle.on {
-  color: var(--ink);
+  color: var(--t1);
 }
 
 .master-chain {
-  font-family: var(--mono);
-  font-size: 10px;
-  color: var(--ok);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  font-size: var(--fs-body);
+  color: var(--t2);
+  white-space: nowrap;
+}
+
+.master-chain::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--ok);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mbar {
+    transition: none;
+  }
 }

@@ -30,8 +30,7 @@ import { releaseFocusAfterPointerClick } from './keyboard';
 import { FxNodeCard } from './nodes/FxNodeCard';
 import { MasterNodeCard } from './nodes/MasterNodeCard';
 import { SoundNodeCard } from './nodes/SoundNodeCard';
-import { SmartGuidePill } from './SmartGuidePill';
-import { CANVAS_LABELS } from './ui-labels';
+import { SOUND_BAR_LABELS } from './sound-labels';
 import { useTransportSnapshot } from './visual-bus';
 
 const NODE_TYPES: NodeTypes = {
@@ -48,7 +47,6 @@ const EDGE_TYPES: EdgeTypes = {
 const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 1.6;
 const BACKGROUND_GAP = 20;
-const BACKGROUND_DOT = '#24242b';
 /** Middle and right mouse buttons pan; a left drag on empty canvas draws a selection box. */
 const PAN_BUTTONS = [1, 2];
 /** The React Flow credit moves to the studio footer line, where it never covers a card. */
@@ -103,19 +101,19 @@ function useFocusRequestedNode(): void {
   }, [fitView, focusNodeId]);
 }
 
-/** FIT VIEW: frame the set again at a readable size (the same framing as opening the canvas). */
+/** FIT: frame every card again, master included (the same framing as opening the canvas). */
 function FitViewButton({ fit }: { fit: (duration: number) => void }) {
   return (
     <button
       type="button"
-      className="btn"
-      title={CANVAS_LABELS.fitViewTitle}
+      className="sound-bar-btn fit-btn"
+      title={SOUND_BAR_LABELS.fitTitle}
       onClick={(event) => {
         fit(FIT_VIEW_DURATION_MS);
         releaseFocusAfterPointerClick(event);
       }}
     >
-      {CANVAS_LABELS.fitView}
+      {SOUND_BAR_LABELS.fit}
     </button>
   );
 }
@@ -202,11 +200,10 @@ function CanvasStageInner() {
     <section className="sound-screen">
       <div className="sound-toolbar">
         <PartStrip />
-        <div className="toolbar-guide">
-          <SmartGuidePill />
+        <div className="sound-toolbar-end">
+          <CanvasHelp />
+          <FitViewButton fit={fit} />
         </div>
-        <CanvasHelp />
-        <FitViewButton fit={fit} />
       </div>
       <div className={className} onDragOver={onDragOver} onDrop={onDrop}>
         <ReactFlow<StudioFlowNode, StudioFlowEdge>
@@ -237,7 +234,7 @@ function CanvasStageInner() {
           colorMode="dark"
           proOptions={PRO_OPTIONS}
         >
-          <Background variant={BackgroundVariant.Dots} gap={BACKGROUND_GAP} color={BACKGROUND_DOT} />
+          <Background variant={BackgroundVariant.Dots} gap={BACKGROUND_GAP} className="canvas-dots" />
           <CanvasEmpty />
           <CanvasNotices wiringFrom={wiringFrom} />
         </ReactFlow>
